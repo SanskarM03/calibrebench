@@ -1,0 +1,403 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "nh35a",
+  "displayName": "Caliber NH35 / NH35A",
+  "manufacturer": "Seiko Instruments Inc. (SII / TMI)",
+  "silhouetteFamily": "round_automatic",
+  "dimensions": {
+    "diameterMm": 27.4,
+    "casingRingDiameterMm": 29.36,
+    "heightMm": 5.32,
+    "stemHeightFromDialSeatMm": {
+      "value": 2.3,
+      "assumed": true,
+      "note": "Approximate mid-range stem plane; verify exact SII technical drawing casing offset before Phase 3."
+    },
+    "handPinionPostSizesMm": {
+      "hour": 1.5,
+      "minute": 0.89,
+      "seconds": 0.21,
+      "assumed": true,
+      "note": "Standard NH-series nominal hand-hole sizes (1.50 / 0.88-0.89 / 0.198-0.21 mm); verify vendor tolerance specs."
+    }
+  },
+  "baselineSpecs": {
+    "beatRateVph": 21600,
+    "frequencyHz": 3,
+    "beatsPerSecond": 6,
+    "liftAngleDeg": 53,
+    "powerReserveHours": 41,
+    "powerReserveApprox": true,
+    "jewels": 24,
+    "totalPartsApprox": 169,
+    "officialToleranceSecPerDay": {
+      "min": -20,
+      "max": 40
+    },
+    "features": [
+      "hacking",
+      "handWinding",
+      "magicLeverBidirectional"
+    ]
+  },
+  "kinematics": {
+    "ratiosAreRepresentative": true,
+    "referenceView": "dial_side_clockwise_positive",
+    "masterClock": {
+      "driver": "phase",
+      "unit": "seconds_at_1x",
+      "ticksPerSecondAt1x": 6,
+      "cyclesPerSecondAt1x": 3
+    },
+    "escapeWheel": {
+      "teeth": 15,
+      "beatsPerTooth": 2,
+      "beatsPerRevolution": 30,
+      "revolutionsPerMinuteAt3Hz": 12,
+      "revolutionsPerHourAt3Hz": 720,
+      "rotationSign": -1
+    },
+    "stages": [
+      {
+        "id": "barrel_to_center",
+        "driver": "mainspring_barrel",
+        "driven": "center_wheel",
+        "driverTeeth": 72,
+        "drivenPinionLeaves": 12,
+        "ratioToNext": 6,
+        "driverRotationsPerHour": 0.16666666666666666,
+        "driverRotationSign": -1,
+        "drivenRotationSign": 1,
+        "isApproximate": true,
+        "note": "Representative barrel ratio yielding ~6.83 useful turns over ~41h approximate power reserve (~6.8 turns nominal)."
+      },
+      {
+        "id": "center_to_third",
+        "driver": "center_wheel",
+        "driven": "third_wheel",
+        "driverTeeth": 64,
+        "drivenPinionLeaves": 8,
+        "ratioToNext": 8,
+        "driverRotationsPerHour": 1,
+        "driverRotationSign": 1,
+        "drivenRotationSign": -1
+      },
+      {
+        "id": "third_to_fourth",
+        "driver": "third_wheel",
+        "driven": "fourth_wheel",
+        "driverTeeth": 60,
+        "drivenPinionLeaves": 8,
+        "ratioToNext": 7.5,
+        "driverRotationsPerHour": 8,
+        "driverRotationSign": -1,
+        "drivenRotationSign": 1,
+        "note": "Combined center-to-fourth reduction: (64/8) * (60/8) = 8 * 7.5 = 60:1."
+      },
+      {
+        "id": "fourth_to_escape",
+        "driver": "fourth_wheel",
+        "driven": "escape_wheel",
+        "driverTeeth": 84,
+        "drivenPinionLeaves": 7,
+        "ratioToNext": 12,
+        "driverRotationsPerHour": 60,
+        "driverRotationSign": 1,
+        "drivenRotationSign": -1,
+        "note": "Fourth wheel runs at 1 rev/min (60 rev/hr) -> 12:1 speedup yields 12 rev/min escape wheel (360 beats/min = 21,600 vph)."
+      }
+    ],
+    "motionWork": {
+      "driver": "cannon_pinion",
+      "driven": "hour_wheel",
+      "totalReductionRatio": 12,
+      "stages": [
+        {
+          "id": "cannon_to_minute_wheel",
+          "driver": "cannon_pinion",
+          "driven": "minute_wheel",
+          "driverTeeth": 12,
+          "drivenTeeth": 36,
+          "ratio": 3,
+          "driverRotationSign": 1,
+          "drivenRotationSign": -1
+        },
+        {
+          "id": "minute_pinion_to_hour",
+          "driver": "minute_pinion",
+          "driven": "hour_wheel",
+          "driverTeeth": 10,
+          "drivenTeeth": 40,
+          "ratio": 4,
+          "driverRotationSign": -1,
+          "drivenRotationSign": 1
+        }
+      ],
+      "note": "3:1 * 4:1 = 12:1 reduction from minute hand (1 rev/hr) to hour hand (1/12 rev/hr), preserving clockwise rotation."
+    },
+    "oscillator": {
+      "balanceWheelAmplitudeDegNominal": 280,
+      "balanceWheelAmplitudeRangeDeg": {
+        "minHealthy": 220,
+        "maxHealthy": 310
+      },
+      "palletForkThrowDeg": 10.5,
+      "palletForkNote": "Representative pallet fork angular throw synchronized to balance roller impulse window."
+    }
+  },
+  "explodedUnit": "mm",
+  "assemblySequence": [
+    {
+      "id": "mainplate",
+      "name": "Mainplate & Lower Jewel Bearings",
+      "layer": "foundation",
+      "dependsOn": [],
+      "requiredTool": "tweezers",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "No structural foundation or lower pivot seats; train wheels cannot register concentrically.",
+      "explodedOffsetY": 0
+    },
+    {
+      "id": "mainspring_barrel",
+      "name": "Mainspring Barrel & Arbor",
+      "layer": "power",
+      "dependsOn": ["mainplate"],
+      "requiredTool": "tweezers",
+      "requiresOil": true,
+      "oilType": "Moebius 8200 / HP-1300 (barrel wall braking & arbor pivots)",
+      "consequenceIfSkippedOrWrong": "Dry barrel arbor increases friction, collapses amplitude (<200 deg), and causes premature power-reserve drop.",
+      "explodedOffsetY": 2.2
+    },
+    {
+      "id": "center_wheel",
+      "name": "Center Wheel & Cannon Pinion",
+      "layer": "going_train",
+      "dependsOn": ["mainplate"],
+      "requiredTool": "tweezers",
+      "requiresOil": true,
+      "oilType": "Moebius HP-1300 (center arbor & cannon pinion friction fit)",
+      "consequenceIfSkippedOrWrong": "Minute hand slips during setting or stalls under high torque load.",
+      "explodedOffsetY": 3.4
+    },
+    {
+      "id": "going_train_wheels",
+      "name": "Third, Fourth & Escape Wheels",
+      "layer": "going_train",
+      "dependsOn": ["mainspring_barrel", "center_wheel"],
+      "requiredTool": "tweezers",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "Broken power transmission chain from barrel to escapement; seconds hand remains frozen.",
+      "explodedOffsetY": 4.8
+    },
+    {
+      "id": "train_wheel_bridge",
+      "name": "Train Wheel & Barrel Bridge",
+      "layer": "going_train",
+      "dependsOn": ["going_train_wheels"],
+      "requiredTool": "screwdriver",
+      "requiresOil": true,
+      "oilType": "Moebius 9010 (upper train & escape wheel jewel pivots)",
+      "consequenceIfSkippedOrWrong": "Unsecured or dry upper pivots bind gear train endshake, causing irregular rate spikes and train stoppage.",
+      "explodedOffsetY": 6.4
+    },
+    {
+      "id": "keyless_works",
+      "name": "Keyless Works & Winding Pinion",
+      "layer": "winding_setting",
+      "dependsOn": ["mainplate", "mainspring_barrel"],
+      "requiredTool": "tweezers",
+      "requiresOil": true,
+      "oilType": "Moebius 9504 / HP-1300 (sliding clutch, yoke & setting lever)",
+      "consequenceIfSkippedOrWrong": "Rough crown winding, jammed time-setting detent, or failed hacking lever engagement.",
+      "explodedOffsetY": 2.8
+    },
+    {
+      "id": "motion_work",
+      "name": "Motion Work & Date Drive Ring",
+      "layer": "dial_hands",
+      "dependsOn": ["center_wheel", "keyless_works"],
+      "requiredTool": "tweezers",
+      "requiresOil": true,
+      "oilType": "Moebius 9010 / HP-1300 (minute wheel post)",
+      "consequenceIfSkippedOrWrong": "Hour hand fails to advance at 12:1 reduction or binds near midnight date changeover.",
+      "explodedOffsetY": -1.8
+    },
+    {
+      "id": "pallet_fork_bridge",
+      "name": "Pallet Fork & Pallet Bridge",
+      "layer": "escapement",
+      "dependsOn": ["train_wheel_bridge"],
+      "requiredTool": "oiler",
+      "requiresOil": true,
+      "oilType": "Moebius 9415 (escape wheel teeth / pallet jewel impulse faces)",
+      "consequenceIfSkippedOrWrong": "Dry pallet stones cause rapid wear, poor impulse transfer, amplitude loss, and audible beat irregularity.",
+      "explodedOffsetY": 7.6
+    },
+    {
+      "id": "balance_assembly",
+      "name": "Balance Wheel, Hairspring & Balance Cock",
+      "layer": "oscillator",
+      "dependsOn": ["pallet_fork_bridge"],
+      "requiredTool": "screwdriver",
+      "requiresOil": true,
+      "oilType": "Moebius 9010 (Diashock cap jewels, top & bottom)",
+      "consequenceIfSkippedOrWrong": "Unseated or dry cap jewels create positional rate swings (>60 s/day), severe beat error, or stopped oscillation.",
+      "explodedOffsetY": 9.2
+    },
+    {
+      "id": "automatic_module",
+      "name": "Magic Lever & Automatic Winding Bridge",
+      "layer": "automatic",
+      "dependsOn": ["train_wheel_bridge", "keyless_works"],
+      "requiredTool": "screwdriver",
+      "requiresOil": true,
+      "oilType": "Moebius HP-1300 (magic lever pawls & reduction wheel pivots)",
+      "consequenceIfSkippedOrWrong": "Manual winding still works, but wrist motion fails to wind the mainspring efficiently.",
+      "explodedOffsetY": 10.6
+    },
+    {
+      "id": "oscillating_weight",
+      "name": "Oscillating Rotor & Center Screw",
+      "layer": "automatic",
+      "dependsOn": ["automatic_module"],
+      "requiredTool": "screwdriver",
+      "requiresOil": true,
+      "oilType": "Moebius 9010 (minimal rotor ball-bearing service)",
+      "consequenceIfSkippedOrWrong": "Loose rotor scrapes caseback or stalls bidirectional winding.",
+      "explodedOffsetY": 12.2
+    },
+    {
+      "id": "dial",
+      "name": "Dial & Spacer Ring Alignment",
+      "layer": "dial_hands",
+      "dependsOn": ["motion_work", "balance_assembly"],
+      "requiredTool": "tweezers",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "Misaligned dial feet tilt chapter index alignment and foul hour hand clearance.",
+      "explodedOffsetY": -3.4
+    },
+    {
+      "id": "hour_hand",
+      "name": "Hour Hand (1.50 mm Post)",
+      "layer": "dial_hands",
+      "dependsOn": ["dial"],
+      "requiredTool": "hand_press",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "Tilted press angle causes hour hand to drag against dial indices or collide with minute hand.",
+      "explodedOffsetY": -4.6
+    },
+    {
+      "id": "minute_hand",
+      "name": "Minute Hand (0.89 mm Post)",
+      "layer": "dial_hands",
+      "dependsOn": ["hour_hand"],
+      "requiredTool": "hand_press",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "Improper seating misaligns 12:00 synchronization or catches the seconds hand.",
+      "explodedOffsetY": -5.6
+    },
+    {
+      "id": "seconds_hand",
+      "name": "Seconds Hand (0.21 mm Pinion)",
+      "layer": "dial_hands",
+      "dependsOn": ["minute_hand"],
+      "requiredTool": "hand_press",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "Bent seconds pivot or contact against inner crystal stops the sweep seconds train.",
+      "explodedOffsetY": -6.6
+    },
+    {
+      "id": "case_crown_stem",
+      "name": "Case Housing, Gasket & Trimmed Crown Stem",
+      "layer": "casing",
+      "dependsOn": ["seconds_hand", "oscillating_weight"],
+      "requiredTool": "stem_cutter",
+      "requiresOil": true,
+      "oilType": "Silicone Fomblin/DC-111 grease (crown tube & caseback O-rings)",
+      "consequenceIfSkippedOrWrong": "Over-long stem prevents crown screw-down; short stem fails to engage winding position; dry gasket compromises water resistance.",
+      "explodedOffsetY": -8.2
+    },
+    {
+      "id": "caseback",
+      "name": "Exhibition / Solid Caseback",
+      "layer": "casing",
+      "dependsOn": ["case_crown_stem"],
+      "requiredTool": "case_opener",
+      "requiresOil": false,
+      "oilType": null,
+      "consequenceIfSkippedOrWrong": "Unsealed caseback exposes oiled movement to dust ingress and moisture.",
+      "explodedOffsetY": 14.0
+    }
+  ],
+  "secondaryProfiles": [
+    {
+      "id": "high_beat_28800",
+      "displayName": "High-Beat Mechanical Calibration Profile (4 Hz)",
+      "silhouetteFamily": "round_automatic",
+      "isPlaceholderProfile": true,
+      "dimensions": {
+        "diameterMm": 27.4,
+        "heightMm": 5.32,
+        "dimensionsAssumed": true
+      },
+      "baselineSpecs": {
+        "beatRateVph": 28800,
+        "frequencyHz": 4,
+        "beatsPerSecond": 8,
+        "liftAngleDeg": 51,
+        "officialToleranceSecPerDay": {
+          "min": -10,
+          "max": 15
+        }
+      },
+      "kinematics": {
+        "ratiosAreRepresentative": true,
+        "escapeWheelTeeth": 15,
+        "escapeWheelRevolutionsPerMinute": 16,
+        "fourthToEscapeRatio": 16,
+        "note": "Placeholder 4 Hz calibration profile: 15T escape wheel (30 beats/rev) at 8 beats/sec runs at 16 rev/min (16:1 fourth-to-escape ratio)."
+      }
+    },
+    {
+      "id": "tank_quartz_compact",
+      "displayName": "Compact Rectangular Tank Quartz Profile",
+      "silhouetteFamily": "rectangular_tank",
+      "isPlaceholderProfile": true,
+      "dimensionsAssumed": true,
+      "dimensions": {
+        "widthMm": 15.15,
+        "lengthMm": 18.2,
+        "heightMm": 2.45,
+        "stemHeightFromDialSeatMm": 1.15,
+        "handPinionPostSizesMm": {
+          "hour": 1.2,
+          "minute": 0.7,
+          "seconds": null
+        },
+        "note": "Assumed compact 2-hand Tank quartz silhouette (modeled after 6-3/4 x 8 ligne class movements); replace with exact chosen vendor datasheet values before Phase 3."
+      },
+      "baselineSpecs": {
+        "beatRateVph": 3600,
+        "frequencyHz": 0.5,
+        "beatsPerSecond": 1,
+        "steppingMotorPulseHz": 1,
+        "quartzCrystalHz": 32768,
+        "officialToleranceSecPerMonth": {
+          "min": -15,
+          "max": 20
+        },
+        "features": [
+          "twoHandDress",
+          "steppingMotor1Hz",
+          "zeroHairspring"
+        ]
+      }
+    }
+  ]
+}

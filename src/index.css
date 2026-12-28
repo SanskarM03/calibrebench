@@ -1,0 +1,274 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --wl-bg: #121417;
+  --wl-surface: #1A1D22;
+  --wl-surface-alt: #15181D;
+  --wl-border: #2A2F38;
+  --wl-accent: #C8A96A;
+  --wl-accent-tech: #7CC4FA;
+  --wl-text: #E6E8EC;
+  --wl-text-muted: #949BA8;
+  --wl-slider-track: #2A2F38;
+  --wl-tech-glow: rgba(124, 196, 250, 0.34);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --wl-bg: #F8F8F8;
+  --wl-surface: #FFFFFF;
+  --wl-surface-alt: #F1F3F6;
+  --wl-border: #E2E5E9;
+  --wl-accent: #9A7B3E;
+  --wl-accent-tech: #2563EB;
+  --wl-text: #181A1F;
+  --wl-text-muted: #444444;
+  --wl-slider-track: #DCE1E7;
+  --wl-tech-glow: rgba(37, 99, 235, 0.28);
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--wl-bg);
+  color: var(--wl-text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 260ms ease, color 260ms ease;
+}
+
+[data-theme] header,
+[data-theme] nav,
+[data-theme] aside,
+[data-theme] section {
+  transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease;
+}
+
+/* Brand-only display typography — strictly applied to the CalibreBench wordmark */
+.wl-brand-wordmark {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.wl-brand-emblem {
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.wl-brand-trigger:hover .wl-brand-emblem {
+  transform: rotate(90deg);
+}
+
+/* Tactile controls & smooth progress fills */
+button:not(:disabled) {
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+div.rounded-full[style*="width"] {
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+div.rounded-xl[class*="border-[var(--wl-border)]"] {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 260ms ease;
+}
+
+/* Global Horology Range Sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+
+input[type="range"]:focus {
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    var(--wl-accent) 0%,
+    var(--wl-accent) var(--wl-slider-pct, 0%),
+    var(--wl-slider-track) var(--wl-slider-pct, 0%),
+    var(--wl-slider-track) 100%
+  );
+  transition: background-color 200ms ease;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: var(--wl-accent);
+  border: 2px solid var(--wl-surface);
+  box-shadow:
+    0 0 0 1px var(--wl-accent),
+    0 2px 5px rgba(0, 0, 0, 0.32);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms ease,
+    background-color 180ms ease;
+}
+
+input[type="range"]:hover:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow:
+    0 0 0 1.5px var(--wl-accent),
+    0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+input[type="range"]:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 1.5px var(--wl-accent),
+    0 0 0 5px var(--wl-tech-glow);
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 1.5px var(--wl-accent),
+    0 0 0 4px var(--wl-tech-glow);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--wl-slider-track);
+}
+
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--wl-accent);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--wl-accent);
+  border: 2px solid var(--wl-surface);
+  box-shadow:
+    0 0 0 1px var(--wl-accent),
+    0 2px 5px rgba(0, 0, 0, 0.32);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms ease;
+}
+
+input[type="range"]:hover:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.16);
+}
+
+input[type="range"]:active:not(:disabled)::-moz-range-thumb {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 0 1.5px var(--wl-accent),
+    0 0 0 5px var(--wl-tech-glow);
+}
+
+input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 1.5px var(--wl-accent),
+    0 0 0 4px var(--wl-tech-glow);
+}
+
+input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Keyframes & View Transitions */
+@keyframes wl-fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes wl-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wl-view-enter {
+  animation: wl-fade-slide-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wl-pop-in {
+  animation: wl-pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wl-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.animate-wl-shake {
+  animation: wl-shake 0.34s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  #root,
+  [data-theme] header,
+  [data-theme] nav,
+  [data-theme] aside,
+  [data-theme] section,
+  .wl-brand-emblem,
+  button:not(:disabled),
+  div.rounded-full[style*="width"],
+  div.rounded-xl[class*="border-[var(--wl-border)]"],
+  input[type="range"]::-webkit-slider-runnable-track,
+  input[type="range"]::-webkit-slider-thumb,
+  input[type="range"]::-moz-range-thumb {
+    transition: none !important;
+  }
+
+  .wl-view-enter,
+  .wl-pop-in,
+  .animate-wl-shake {
+    animation: none !important;
+  }
+}

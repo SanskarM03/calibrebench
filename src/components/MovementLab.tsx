@@ -1,0 +1,2056 @@
+/**
+ * WatchLab — Interactive NH35 Movement Lab (Learn Mode).
+ *
+ * Renders a procedural 3D React Three Fiber movement cutaway with:
+ * - Educational color-coded vs. Realistic Metallic PBR material modes
+ * - Procedural Lightformer studio reflections (zero external HDR assets)
+ * - Subsystem camera focus bar without locking user orbit/zoom
+ * - Clickable part inspection card with representative NH35 ratios & live RPM
+ * - Automatic WebGL ErrorBoundary + context-loss detection falling back seamlessly
+ *   to an interactive 2D HTML5 <canvas> schematic driven by computeGearPose()
+ */
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Environment, Lightformer, OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+import {
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  Gauge,
+  Info,
+  Layers,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Wrench,
+} from 'lucide-react'
+import {
+  computeGearPose,
+  NH35_TRAIN_SPEC,
+  type BeatRateVph,
+  type GearPose,
+} from '../engine/kinematics'
+import { tickAudioEngine } from '../engine/timegrapher'
+import { findCaliber, SHOWCASE_CALIBERS } from '../data/calibers'
+import {
+  useWatchStore,
+  type FocusSubsystem,
+  type LayerVisibility,
+} from '../store/watchStore'
+import { getCaliberVisualPalette } from './HauteCaliber3D'
+import { DedicatedMovement3D } from './movements'
+import {
+  EDUCATIONAL_COLORS,
+  getHandStyleColors,
+  HAND_FINISH_OPTIONS,
+  MOVEMENT_PARTS_CATALOG,
+  NH35_LAYOUT,
+} from './gearGeometry'
+import {
+  WatchHandsAssembly,
+  WorkbenchGrounding,
+} from './MovementParts3D'
+import { WebGLViewportGuard } from './WebGLViewportGuard'
+
+interface SubsystemPreset {
+  id: FocusSubsystem
+  label: string
+  position: [number, number, number]
+  target: [number, number, number]
+  zoom2D: number
+  center2D: [number, number]
+}
+
+const SUBSYSTEM_PRESETS: SubsystemPreset[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    position: [0, 27, 21],
+    target: [0, 1.4, 0],
+    zoom2D: 1,
+    center2D: [0, 0],
+  },
+  {
+    id: 'power',
+    label: 'Power',
+    position: [-8.5, 14.5, 6.5],
+    target: [-5.05, 1.6, -5.05],
+    zoom2D: 1.9,
+    center2D: [-4.6, -4.6],
+  },
+  {
+    id: 'gears',
+    label: 'Gears',
+    position: [6.5, 15.5, 11.5],
+    target: [3.2, 1.6, 0.4],
+    zoom2D: 1.85,
+    center2D: [3.0, 0.5],
+  },
+  {
+    id: 'escapement',
+    label: 'Escapement',
+    position: [2.8, 11.2, 14.8],
+    target: [1.5, 2.5, 6.6],
+    zoom2D: 2.5,
+    center2D: [1.3, 6.5],
+  },
+  {
+    id: 'balance',
+    label: 'Balance',
+    position: [-5.8, 12.2, 15.8],
+    target: [-4.45, 3.1, 7.25],
+    zoom2D: 2.2,
+    center2D: [-4.1, 7.0],
+  },
+  {
+    id: 'keyless',
+    label: 'Keyless',
+    position: [-19.5, 10.5, 9],
+    target: [-11.5, 0.8, -0.5],
+    zoom2D: 2.1,
+    center2D: [-10.0, -0.8],
+  },
+  {
+    id: 'automatic',
+    label: 'Automatic',
+    position: [5.5, 22, 14],
+    target: [0, 3.8, 0],
+    zoom2D: 1.15,
+    center2D: [0, 0],
+  },
+]
+
+/**
+ * Smooth camera transition controller that releases immediately when user grabs OrbitControls.
+ */
+function CameraRig({
+  focusSubsystem,
+}: {
+  focusSubsystem: FocusSubsystem
+}) {
+  const controlsRef = useRef<OrbitControlsImpl | null>(null)
+  const { camera } = useThree()
+  const isAnimatingRef = useRef(false)
+  const desiredPosRef = useRef(new THREE.Vector3(0, 27, 21))
+  const desiredTargetRef = useRef(new THREE.Vector3(0, 1.4, 0))
+
+  useEffect(() => {
+    const preset =
+      SUBSYSTEM_PRESETS.find((p) => p.id === focusSubsystem) ?? SUBSYSTEM_PRESETS[0]
+    const yLift = useWatchStore.getState().explodeAmount * 3.8
+    desiredPosRef.current.set(
+      preset.position[0],
+      preset.position[1] + yLift,
+      preset.position[2],
+    )
+    desiredTargetRef.current.set(
+      preset.target[0],
+      preset.target[1] + yLift * 0.55,
+      preset.target[2],
+    )
+    isAnimatingRef.current = true
+  }, [focusSubsystem])
+
+  useFrame((_, delta) => {
+    if (!isAnimatingRef.current || !controlsRef.current) return
+    const alpha = Math.min(1, delta * 5.2)
+    camera.position.lerp(desiredPosRef.current, alpha)
+    controlsRef.current.target.lerp(desiredTargetRef.current, alpha)
+    controlsRef.current.update()
+
+    if (
+      camera.position.distanceTo(desiredPosRef.current) < 0.06 &&
+      controlsRef.current.target.distanceTo(desiredTargetRef.current) < 0.06
+    ) {
+      isAnimatingRef.current = false
+    }
+  })
+
+  return (
+    <OrbitControls
+      ref={controlsRef}
+      makeDefault
+      enableDamping
+      dampingFactor={0.08}
+      minDistance={7.5}
+      maxDistance={62}
+      maxPolarAngle={Math.PI * 0.94}
+      minPolarAngle={0.06}
+      onStart={() => {
+        isAnimatingRef.current = false
+      }}
+    />
+  )
+}
+
+function NH35MovementScene() {
+  const theme = useWatchStore((s) => s.theme)
+  const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
+  const materialMode = useWatchStore((s) => s.materialMode)
+  const handFinish = useWatchStore((s) => s.handFinish)
+  const explodeAmount = useWatchStore((s) => s.explodeAmount)
+  const layerVisibility = useWatchStore((s) => s.layerVisibility)
+  const focusSubsystem = useWatchStore((s) => s.focusSubsystem)
+  const selectedPartId = useWatchStore((s) => s.selectedPartId)
+  const assemblyInstalledCount = useWatchStore(
+    (s) => s.assembly.installedPartIds.length,
+  )
+  const movementHealthAmp = useWatchStore(
+    (s) => s.assembly.movementHealth.simulatedAmplitudeDeg,
+  )
+  const setSelectedPartId = useWatchStore((s) => s.setSelectedPartId)
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.body.style.cursor = 'auto'
+      }
+    }
+  }, [])
+
+  const sceneBg = theme === 'dark' ? '#121417' : '#F8F8F8'
+  const isRealistic = materialMode === 'realistic'
+  const activeCal = useMemo(() => findCaliber(activeCaliberId), [activeCaliberId])
+
+  const hourHandRef = useRef<THREE.Group | null>(null)
+  const minuteHandRef = useRef<THREE.Group | null>(null)
+  const secondsHandRef = useRef<THREE.Group | null>(null)
+
+  useFrame((_, delta) => {
+    const state = useWatchStore.getState()
+    state.tickSimulation(delta)
+
+    const updated = useWatchStore.getState()
+    const cal = findCaliber(updated.activeCaliberId)
+    const hasBenchBuild = updated.assembly.installedPartIds.length > 0
+    const pose = computeGearPose({
+      phase: updated.phase,
+      powerReservePct: updated.powerReservePct,
+      beatRateVph: updated.beatRateVph,
+      crownPosition: updated.crownPosition,
+      isPlaying: updated.isPlaying,
+      speedMultiplier: updated.speedMultiplier,
+      manualCrownAngleRad: updated.manualCrownAngleRad,
+      steppedEscapement: updated.steppedEscapement,
+      rotorAngleRad: updated.rotorAngleRad,
+      engineType: cal.engineType,
+      chronoRunning: updated.chronoRunning,
+      chronoElapsedSeconds: updated.chronoElapsedSeconds,
+      chronoResetAgeSec: updated.chronoResetAtMs
+        ? (Date.now() - updated.chronoResetAtMs) / 1000
+        : 99,
+      amplitudeOverrideDeg:
+        hasBenchBuild && cal.isMechanical
+          ? updated.assembly.movementHealth.simulatedAmplitudeDeg
+          : undefined,
+    })
+
+    if (hourHandRef.current) {
+      hourHandRef.current.rotation.y = pose.hourWheelAngleRad
+    }
+    if (minuteHandRef.current) {
+      minuteHandRef.current.rotation.y = pose.centerWheelAngleRad
+    }
+    if (secondsHandRef.current) {
+      secondsHandRef.current.rotation.y =
+        cal.engineType === 'meca_quartz'
+          ? pose.chronoSecondsAngleRad
+          : cal.engineType === 'quartz'
+            ? pose.quartzSecondsAngleRad
+            : pose.fourthWheelAngleRad
+    }
+  })
+
+  const e = explodeAmount
+  const vScale =
+    activeCaliberId === 'jlc_899'
+      ? 0.65
+      : activeCaliberId === 'seiko_7n42'
+        ? 0.62
+        : 1
+  const yMotion = (-0.45 - e * 1.8) * vScale
+  const yHour = (-0.78 - e * 3.1) * vScale
+  const yMinute = (-0.98 - e * 4.1) * vScale
+  const ySeconds = (-1.18 - e * 5.1) * vScale
+
+  return (
+    <>
+      <color attach="background" args={[sceneBg]} />
+
+      <ambientLight intensity={theme === 'dark' ? 0.5 : 0.74} />
+      <directionalLight
+        position={[14, 24, 16]}
+        intensity={theme === 'dark' ? 1.65 : 1.4}
+        castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+      />
+      <directionalLight
+        position={[-16, -10, -12]}
+        intensity={theme === 'dark' ? 0.7 : 0.55}
+        color={theme === 'dark' ? '#7CC4FA' : '#FFFFFF'}
+      />
+
+      {/* Procedural Lightformer studio reflections (no external HDR downloads) */}
+      <Environment resolution={256} frames={1}>
+        <Lightformer
+          form="rect"
+          intensity={isRealistic ? 2.8 : 1.5}
+          position={[0, 18, 0]}
+          scale={[18, 18, 1]}
+          rotation={[Math.PI / 2, 0, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={isRealistic ? 2.2 : 1.1}
+          position={[-16, 8, -8]}
+          scale={[18, 8, 1]}
+          rotation={[0, Math.PI / 3, 0]}
+          color="#FFF5E6"
+        />
+        <Lightformer
+          form="rect"
+          intensity={isRealistic ? 2.0 : 1.0}
+          position={[16, 8, 8]}
+          scale={[18, 8, 1]}
+          rotation={[0, -Math.PI / 3, 0]}
+          color="#E6F2FF"
+        />
+      </Environment>
+
+      <CameraRig focusSubsystem={focusSubsystem} />
+
+      <WorkbenchGrounding theme={theme} />
+
+      <DedicatedMovement3D
+        caliberId={activeCaliberId}
+        mode={materialMode}
+        theme={theme}
+        explodeAmount={explodeAmount}
+        layerVisibility={layerVisibility}
+        selectedPartId={selectedPartId}
+        onSelectPart={setSelectedPartId}
+        amplitudeOverrideDeg={
+          assemblyInstalledCount > 0 && activeCal.isMechanical
+            ? movementHealthAmp
+            : undefined
+        }
+      />
+
+      {/* Dial-Side Reference Track & Hands (-Y facing) */}
+      {layerVisibility.hands && activeCaliberId !== 'jacob_jcam11' && (
+        <group>
+          <group position={[0, yMotion - 0.12, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[12.1, 13.3, 64]} />
+              <meshStandardMaterial
+                color={theme === 'dark' ? '#2B313B' : '#D5D9E0'}
+                side={THREE.DoubleSide}
+                transparent
+                opacity={0.62}
+              />
+            </mesh>
+            {[0, 3, 6, 9].map((hourIdx) => {
+              const a = (hourIdx / 12) * Math.PI * 2
+              return (
+                <mesh
+                  key={hourIdx}
+                  position={[Math.sin(a) * 12.7, -0.04, -Math.cos(a) * 12.7]}
+                  rotation={[0, -a, 0]}
+                >
+                  <boxGeometry args={[hourIdx === 0 ? 0.52 : 0.3, 0.1, 1.05]} />
+                  <meshStandardMaterial color="#C8A96A" metalness={0.7} roughness={0.3} />
+                </mesh>
+              )
+            })}
+          </group>
+          <WatchHandsAssembly
+            handFinish={handFinish}
+            yHour={yHour}
+            yMinute={yMinute}
+            ySeconds={ySeconds}
+            hourRef={hourHandRef}
+            minuteRef={minuteHandRef}
+            secondsRef={secondsHandRef}
+          />
+        </group>
+      )}
+    </>
+  )
+}
+
+/**
+ * Interactive 2D HTML5 <canvas> schematic fallback driven by the exact same `computeGearPose()`.
+ * Automatically displayed if WebGL / WebGL2 is unavailable or context is lost.
+ */
+function MovementSchematic2D({ reason }: { reason: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const theme = useWatchStore((s) => s.theme)
+  const materialMode = useWatchStore((s) => s.materialMode)
+  const layerVisibility = useWatchStore((s) => s.layerVisibility)
+  const focusSubsystem = useWatchStore((s) => s.focusSubsystem)
+  const selectedPartId = useWatchStore((s) => s.selectedPartId)
+  const setSelectedPartId = useWatchStore((s) => s.setSelectedPartId)
+
+  const cameraStateRef = useRef({ zoom: 1, cx: 0, cy: 0 })
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    let rafId = 0
+    let lastTime = performance.now()
+
+    const drawGear = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      radius: number,
+      teeth: number,
+      angleRad: number,
+      color: string,
+      selected: boolean,
+      spokes = 5,
+    ) => {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(-angleRad) // matches Three.js +Y top-down convention 1:1
+
+      ctx.beginPath()
+      const innerR = radius * 0.87
+      const step = (Math.PI * 2) / teeth
+      for (let i = 0; i < teeth; i += 1) {
+        const a0 = i * step
+        const a1 = a0 + step * 0.25
+        const a2 = a0 + step * 0.38
+        const a3 = a0 + step * 0.62
+        const a4 = a0 + step * 0.75
+        if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR)
+        else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR)
+        ctx.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR)
+        ctx.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius)
+        ctx.lineTo(Math.cos(a3) * radius, Math.sin(a3) * radius)
+        ctx.lineTo(Math.cos(a4) * innerR, Math.sin(a4) * innerR)
+      }
+      ctx.closePath()
+      ctx.fillStyle = color
+      ctx.globalAlpha = 0.86
+      ctx.fill()
+      ctx.globalAlpha = 1
+      ctx.lineWidth = selected ? 0.22 : 0.08
+      ctx.strokeStyle = selected ? '#7CC4FA' : '#1F242B'
+      ctx.stroke()
+
+      if (spokes > 0 && radius > 2.2) {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.fillStyle = theme === 'dark' ? '#171B21' : '#ECEFF4'
+        for (let s = 0; s < spokes; s += 1) {
+          const sa = (s * Math.PI * 2) / spokes + 0.16
+          const ea = ((s + 1) * Math.PI * 2) / spokes - 0.16
+          ctx.beginPath()
+          ctx.arc(0, 0, radius * 0.72, sa, ea)
+          ctx.arc(0, 0, radius * 0.28, ea, sa, true)
+          ctx.closePath()
+          ctx.fill()
+        }
+      }
+
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.max(0.28, radius * 0.1), 0, Math.PI * 2)
+      ctx.fillStyle = EDUCATIONAL_COLORS.jewel
+      ctx.fill()
+      ctx.restore()
+    }
+
+    const renderFrame = (now: number) => {
+      const dt = Math.min(0.08, (now - lastTime) / 1000)
+      lastTime = now
+
+      const state = useWatchStore.getState()
+      state.tickSimulation(dt)
+      const updated = useWatchStore.getState()
+      const cal = findCaliber(updated.activeCaliberId)
+      const hasBenchBuild = updated.assembly.installedPartIds.length > 0
+      const pose = computeGearPose({
+        phase: updated.phase,
+        powerReservePct: updated.powerReservePct,
+        beatRateVph: updated.beatRateVph,
+        crownPosition: updated.crownPosition,
+        isPlaying: updated.isPlaying,
+        speedMultiplier: updated.speedMultiplier,
+        manualCrownAngleRad: updated.manualCrownAngleRad,
+        steppedEscapement: updated.steppedEscapement,
+        rotorAngleRad: updated.rotorAngleRad,
+        engineType: cal.engineType,
+        chronoRunning: updated.chronoRunning,
+        chronoElapsedSeconds: updated.chronoElapsedSeconds,
+        chronoResetAgeSec: updated.chronoResetAtMs
+          ? (Date.now() - updated.chronoResetAtMs) / 1000
+          : 99,
+        amplitudeOverrideDeg:
+          hasBenchBuild && cal.isMechanical
+            ? updated.assembly.movementHealth.simulatedAmplitudeDeg
+            : undefined,
+      })
+
+      const palette = getCaliberVisualPalette(updated.activeCaliberId, updated.materialMode)
+      const rect = canvas.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      if (
+        canvas.width !== Math.round(rect.width * dpr) ||
+        canvas.height !== Math.round(rect.height * dpr)
+      ) {
+        canvas.width = Math.max(1, Math.round(rect.width * dpr))
+        canvas.height = Math.max(1, Math.round(rect.height * dpr))
+      }
+
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+
+      const preset =
+        SUBSYSTEM_PRESETS.find((p) => p.id === updated.focusSubsystem) ??
+        SUBSYSTEM_PRESETS[0]
+      const cam = cameraStateRef.current
+      cam.zoom += (preset.zoom2D - cam.zoom) * 0.12
+      cam.cx += (preset.center2D[0] - cam.cx) * 0.12
+      cam.cy += (preset.center2D[1] - cam.cy) * 0.12
+
+      ctx.save()
+      ctx.scale(dpr, dpr)
+      ctx.fillStyle = updated.theme === 'dark' ? '#121417' : '#F8F8F8'
+      ctx.fillRect(0, 0, rect.width, rect.height)
+
+      const baseScale = (Math.min(rect.width, rect.height) / 34) * cam.zoom
+      ctx.translate(rect.width / 2, rect.height / 2)
+      ctx.scale(baseScale, baseScale)
+      ctx.translate(-cam.cx, -cam.cy)
+
+      if (updated.activeCaliberId === 'seiko_7n42') {
+        // Seiko Quartz 7N42 2D Schematic
+        ctx.beginPath()
+        ctx.arc(0, 0, 12.6, 0, Math.PI * 2)
+        ctx.fillStyle = updated.theme === 'dark' ? '#1E293B' : '#CBD5E1'
+        ctx.fill()
+        ctx.lineWidth = 0.28
+        ctx.strokeStyle = '#475569'
+        ctx.stroke()
+
+        ctx.beginPath()
+        ctx.arc(-5.0, -4.4, 3.7, 0, Math.PI * 2)
+        ctx.fillStyle = '#E2E8F0'
+        ctx.fill()
+        ctx.strokeStyle = '#94A3B8'
+        ctx.stroke()
+
+        ctx.fillStyle = '#15803D'
+        ctx.fillRect(-7.5, -0.5, 8.8, 7.6)
+        ctx.fillStyle = '#111827'
+        ctx.fillRect(-5.6, 1.4, 3.6, 2.8)
+        ctx.fillStyle = '#CBD5E1'
+        ctx.fillRect(-2.0, 4.6, 3.2, 1.3)
+
+        ctx.fillStyle = '#B87333'
+        ctx.fillRect(2.6, -7.0, 4.4, 4.8)
+        ctx.strokeStyle = '#94A3B8'
+        ctx.lineWidth = 0.55
+        ctx.strokeRect(2.4, -2.0, 4.8, 6.2)
+
+        ctx.save()
+        ctx.translate(4.8, 1.6)
+        ctx.rotate(-pose.lavetStepperAngleRad)
+        ctx.beginPath()
+        ctx.arc(0, 0, 1.45, 0, Math.PI)
+        ctx.fillStyle = '#EF4444'
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(0, 0, 1.45, Math.PI, Math.PI * 2)
+        ctx.fillStyle = '#38BDF8'
+        ctx.fill()
+        ctx.restore()
+
+        if (pose.quartzPulseWave > 0.15) {
+          ctx.beginPath()
+          ctx.moveTo(-3.8, 2.8)
+          ctx.lineTo(4.8, -4.6)
+          ctx.strokeStyle = `rgba(250, 204, 21, ${pose.quartzPulseWave.toFixed(2)})`
+          ctx.lineWidth = 0.35
+          ctx.stroke()
+        }
+
+        drawGear(ctx, 0, 0, 3.2, 48, pose.centerWheelAngleRad, palette.centerWheel, false, 4)
+
+        if (updated.layerVisibility.hands) {
+          const hColors = getHandStyleColors(updated.handFinish)
+          const drawHand = (angleRad: number, len: number, width: number, color: string) => {
+            ctx.save()
+            ctx.rotate(-angleRad)
+            ctx.beginPath()
+            ctx.moveTo(0, 1.4)
+            ctx.lineTo(0, -len)
+            ctx.lineWidth = width
+            ctx.lineCap = 'round'
+            ctx.strokeStyle = color
+            ctx.stroke()
+            ctx.restore()
+          }
+          drawHand(pose.hourWheelAngleRad, 6.4, 0.55, hColors.hourMinuteBody)
+          drawHand(pose.centerWheelAngleRad, 10.0, 0.36, hColors.hourMinuteBody)
+          drawHand(pose.quartzSecondsAngleRad, 11.2, 0.18, hColors.secondsTip)
+        }
+        ctx.restore()
+        ctx.restore()
+        rafId = window.requestAnimationFrame(renderFrame)
+        return
+      }
+
+      if (updated.activeCaliberId === 'seiko_vk63') {
+        // Seiko Meca-Quartz Chrono VK63 2D Schematic
+        ctx.beginPath()
+        ctx.arc(0, 0, 13.8, 0, Math.PI * 2)
+        ctx.fillStyle = updated.theme === 'dark' ? '#1F2937' : '#D5DCE4'
+        ctx.fill()
+        ctx.strokeStyle = '#64748B'
+        ctx.lineWidth = 0.28
+        ctx.stroke()
+
+        ctx.fillStyle = '#15803D'
+        ctx.fillRect(-8.5, 2.2, 11.2, 6.2)
+        ctx.fillStyle = '#B87333'
+        ctx.fillRect(4.2, -5.8, 3.8, 4.2)
+        ctx.fillRect(4.0, 3.8, 3.8, 4.2)
+        ctx.beginPath()
+        ctx.arc(-5.2, -5.2, 3.2, 0, Math.PI * 2)
+        ctx.fillStyle = '#E2E8F0'
+        ctx.fill()
+
+        const drawHeartCam = (cx: number, cy: number, ang: number) => {
+          ctx.save()
+          ctx.translate(cx, cy)
+          ctx.rotate(-ang)
+          ctx.beginPath()
+          ctx.moveTo(0, -1.6)
+          ctx.bezierCurveTo(1.5, -0.5, 1.4, 1.4, 0, 1.5)
+          ctx.bezierCurveTo(-1.4, 1.4, -1.5, -0.5, 0, -1.6)
+          ctx.fillStyle = '#E2E8F0'
+          ctx.fill()
+          ctx.strokeStyle = '#334155'
+          ctx.lineWidth = 0.14
+          ctx.stroke()
+          ctx.restore()
+        }
+        drawHeartCam(0, 0, pose.chronoSecondsAngleRad)
+        drawHeartCam(-6.2, 0, pose.chronoMinutesAngleRad)
+        drawHeartCam(6.2, 0, pose.hourWheelAngleRad * 0.5)
+
+        ctx.save()
+        ctx.translate(6.6, -3.2)
+        ctx.rotate(pose.chronoLeverAngleRad)
+        ctx.fillStyle = updated.chronoRunning ? '#10B981' : '#94A3B8'
+        ctx.fillRect(-5.2, -0.4, 6.4, 0.8)
+        ctx.restore()
+
+        ctx.save()
+        ctx.translate(-1.5, 2.2)
+        ctx.rotate(pose.resetHammerAngleRad * 1.4)
+        ctx.fillStyle = '#F06449'
+        ctx.fillRect(-4.8, -0.55, 7.2, 1.1)
+        ctx.restore()
+
+        if (updated.layerVisibility.hands) {
+          const hColors = getHandStyleColors(updated.handFinish)
+          const drawHand = (angleRad: number, len: number, width: number, color: string) => {
+            ctx.save()
+            ctx.rotate(-angleRad)
+            ctx.beginPath()
+            ctx.moveTo(0, 1.4)
+            ctx.lineTo(0, -len)
+            ctx.lineWidth = width
+            ctx.lineCap = 'round'
+            ctx.strokeStyle = color
+            ctx.stroke()
+            ctx.restore()
+          }
+          drawHand(pose.hourWheelAngleRad, 6.4, 0.55, hColors.hourMinuteBody)
+          drawHand(pose.centerWheelAngleRad, 10.0, 0.36, hColors.hourMinuteBody)
+          drawHand(pose.chronoSecondsAngleRad, 11.4, 0.2, hColors.secondsTip)
+        }
+        ctx.restore()
+        ctx.restore()
+        rafId = window.requestAnimationFrame(renderFrame)
+        return
+      }
+
+      if (updated.activeCaliberId === 'gs_9r65') {
+        // Grand Seiko Spring Drive 9R65 2D Schematic
+        ctx.beginPath()
+        ctx.arc(0, 0, 13.6, 0, Math.PI * 2)
+        ctx.fillStyle = '#CBD5E1'
+        ctx.fill()
+        ctx.strokeStyle = '#94A3B8'
+        ctx.lineWidth = 0.26
+        ctx.stroke()
+
+        drawGear(ctx, -5.0, -5.0, 5.2, 72, pose.barrelAngleRad, palette.barrel, false, 0)
+        drawGear(ctx, 0, 0, 4.4, 60, pose.centerWheelAngleRad, palette.centerWheel, false, 5)
+        drawGear(ctx, 3.6, 1.8, 3.2, 48, pose.thirdWheelAngleRad, palette.thirdWheel, false, 5)
+
+        ctx.beginPath()
+        ctx.arc(2.8, 6.8, 3.2, -0.3, Math.PI + 0.3)
+        ctx.strokeStyle = '#B87333'
+        ctx.lineWidth = 1.25
+        ctx.stroke()
+
+        ctx.save()
+        ctx.translate(2.8, 6.8)
+        ctx.rotate(-pose.glideWheelAngleRad)
+        ctx.strokeStyle = '#7CC4FA'
+        ctx.lineWidth = 0.38
+        ctx.beginPath()
+        ctx.arc(0, 0, 1.9, 0, Math.PI * 2)
+        ctx.stroke()
+        for (let k = 0; k < 3; k += 1) {
+          const a = (k * Math.PI * 2) / 3
+          ctx.beginPath()
+          ctx.moveTo(0, 0)
+          ctx.lineTo(Math.cos(a) * 1.9, Math.sin(a) * 1.9)
+          ctx.stroke()
+        }
+        ctx.restore()
+
+        ctx.fillStyle = '#D4AF63'
+        ctx.fillRect(-3.6, 6.0, 3.2, 2.2)
+
+        if (updated.layerVisibility.hands) {
+          const hColors = getHandStyleColors(updated.handFinish)
+          const drawHand = (angleRad: number, len: number, width: number, color: string) => {
+            ctx.save()
+            ctx.rotate(-angleRad)
+            ctx.beginPath()
+            ctx.moveTo(0, 1.4)
+            ctx.lineTo(0, -len)
+            ctx.lineWidth = width
+            ctx.lineCap = 'round'
+            ctx.strokeStyle = color
+            ctx.stroke()
+            ctx.restore()
+          }
+          drawHand(pose.hourWheelAngleRad, 6.4, 0.55, hColors.hourMinuteBody)
+          drawHand(pose.centerWheelAngleRad, 10.0, 0.36, hColors.hourMinuteBody)
+          drawHand(pose.fourthWheelAngleRad, 11.4, 0.18, '#2563EB')
+        }
+        ctx.restore()
+        ctx.restore()
+        rafId = window.requestAnimationFrame(renderFrame)
+        return
+      }
+
+      if (updated.activeCaliberId === 'jacob_jcam11') {
+        // Astronomia 2D schematic view
+        ctx.beginPath()
+        ctx.arc(0, 0, 13.4, 0, Math.PI * 2)
+        ctx.fillStyle = '#172554'
+        ctx.fill()
+        ctx.lineWidth = 0.35
+        ctx.strokeStyle = '#DDA08E'
+        ctx.stroke()
+
+        // Orbital 4-arm carrier
+        ctx.save()
+        ctx.rotate(-pose.orbitalCarrierAngleRad)
+        ctx.strokeStyle = '#DDA08E'
+        ctx.lineWidth = 0.72
+        ctx.beginPath()
+        ctx.moveTo(-7.2, 0)
+        ctx.lineTo(7.2, 0)
+        ctx.moveTo(0, -7.2)
+        ctx.lineTo(0, 7.2)
+        ctx.stroke()
+
+        // Arm 1 (+X): 60s Flying Tourbillon Cage + Balance
+        ctx.save()
+        ctx.translate(7.2, 0)
+        ctx.rotate(-pose.tourbillonCageAngleRad)
+        ctx.beginPath()
+        ctx.arc(0, 0, 2.2, 0, Math.PI * 2)
+        ctx.lineWidth = 0.25
+        ctx.strokeStyle = '#E8EEF5'
+        ctx.stroke()
+        ctx.rotate(-pose.balanceWheelAngleRad)
+        ctx.beginPath()
+        ctx.arc(0, 0, 1.5, 0, Math.PI * 2)
+        ctx.strokeStyle = '#E3C068'
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(-1.5, 0)
+        ctx.lineTo(1.5, 0)
+        ctx.stroke()
+        ctx.restore()
+
+        // Arm 2 (+Z): Rotating Earth Globe
+        ctx.save()
+        ctx.translate(0, 7.2)
+        ctx.beginPath()
+        ctx.arc(0, 0, 1.9, 0, Math.PI * 2)
+        ctx.fillStyle = '#1D4ED8'
+        ctx.fill()
+        ctx.strokeStyle = '#34D399'
+        ctx.lineWidth = 0.35
+        ctx.stroke()
+        ctx.restore()
+
+        // Arm 3 (-X): Counter-rotated upright mini dial
+        ctx.save()
+        ctx.translate(-7.2, 0)
+        ctx.rotate(-pose.differentialDialCounterAngleRad)
+        ctx.beginPath()
+        ctx.arc(0, 0, 2.3, 0, Math.PI * 2)
+        ctx.fillStyle = '#0F172A'
+        ctx.fill()
+        ctx.lineWidth = 0.25
+        ctx.strokeStyle = '#DDA08E'
+        ctx.stroke()
+        ctx.save()
+        ctx.rotate(pose.hourWheelAngleRad)
+        ctx.strokeStyle = '#38BDF8'
+        ctx.lineWidth = 0.22
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0, -1.2)
+        ctx.stroke()
+        ctx.restore()
+        ctx.save()
+        ctx.rotate(pose.centerWheelAngleRad)
+        ctx.strokeStyle = '#F8FAFC'
+        ctx.lineWidth = 0.16
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0, -1.7)
+        ctx.stroke()
+        ctx.restore()
+        ctx.restore()
+
+        // Arm 4 (-Z): Diamond
+        ctx.save()
+        ctx.translate(0, -7.2)
+        ctx.rotate(pose.globeSpinAngleRad)
+        ctx.beginPath()
+        ctx.moveTo(0, -1.8)
+        ctx.lineTo(1.5, 0)
+        ctx.lineTo(0, 1.8)
+        ctx.lineTo(-1.5, 0)
+        ctx.closePath()
+        ctx.fillStyle = '#F8FAFC'
+        ctx.fill()
+        ctx.restore()
+
+        ctx.restore()
+        ctx.restore()
+        rafId = window.requestAnimationFrame(renderFrame)
+        return
+      }
+
+      // Mainplate
+      if (updated.layerVisibility.mainplate) {
+        ctx.beginPath()
+        ctx.arc(0, 0, NH35_LAYOUT.mainplateRadius, 0, Math.PI * 2)
+        ctx.fillStyle =
+          updated.activeCaliberId === 'fpj_1300_3'
+            ? '#B57B6B'
+            : updated.theme === 'dark'
+              ? '#1E232B'
+              : '#E5E8EE'
+        ctx.fill()
+        ctx.lineWidth = 0.22
+        ctx.strokeStyle = palette.bridge
+        ctx.stroke()
+      }
+
+      const { meshOffsets, radii } = NH35_LAYOUT
+
+      // Keyless Crown
+      const pullX = updated.crownPosition * 1.15
+      const crownX = -14.8 - pullX
+      const isTurning = Date.now() < updated.windingActivityUntilMs
+      const crownColor =
+        isTurning && updated.materialMode === 'educational'
+          ? EDUCATIONAL_COLORS.turnHighlight
+          : updated.crownPosition > 0 && updated.materialMode === 'educational'
+            ? EDUCATIONAL_COLORS.pullHighlight
+            : palette.crown
+
+      ctx.fillStyle = crownColor
+      ctx.fillRect(crownX, -0.32, 6.2, 0.64)
+      ctx.fillRect(crownX - 0.85, -1.55, 1.45, 3.1)
+
+      // Barrel + Secondary Twin Barrel (Omega 8900)
+      drawGear(
+        ctx,
+        NH35_LAYOUT.barrel[0],
+        NH35_LAYOUT.barrel[1],
+        radii.barrelOuter * (updated.activeCaliberId === 'fpj_1300_3' ? 1.14 : 1),
+        NH35_TRAIN_SPEC.barrelTeeth,
+        meshOffsets.barrel + pose.barrelAngleRad,
+        palette.barrel,
+        updated.selectedPartId === 'mainspring_barrel',
+        0,
+      )
+      if (updated.activeCaliberId === 'omega_8900') {
+        drawGear(
+          ctx,
+          3.8,
+          -6.2,
+          radii.barrelOuter * 0.78,
+          NH35_TRAIN_SPEC.barrelTeeth,
+          pose.barrel2AngleRad,
+          palette.barrel,
+          false,
+          0,
+        )
+      }
+      if (updated.activeCaliberId === 'rolex_3235') {
+        drawGear(ctx, -2.9, -7.4, 1.5, 22, pose.reversingWheel1AngleRad, '#E11D48', false, 0)
+        drawGear(ctx, 0.0, -7.7, 1.5, 22, pose.reversingWheel2AngleRad, '#E11D48', false, 0)
+      }
+      // Mainspring coil inside barrel
+      ctx.save()
+      ctx.translate(NH35_LAYOUT.barrel[0], NH35_LAYOUT.barrel[1])
+      ctx.rotate(-pose.ratchetAngleRad)
+      ctx.beginPath()
+      const coilScale = 1 - pose.mainspringTension * 0.22
+      for (let i = 0; i <= 140; i += 1) {
+        const t = i / 140
+        const a = t * 5 * Math.PI * 2
+        const r = (0.9 + 4.1 * t) * coilScale
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+      }
+      ctx.lineWidth = 0.14
+      ctx.strokeStyle = palette.mainspring
+      ctx.stroke()
+      ctx.restore()
+
+      // Center, Third, Fourth, Escape
+      drawGear(
+        ctx,
+        NH35_LAYOUT.center[0],
+        NH35_LAYOUT.center[1],
+        radii.centerPitch + 0.18,
+        NH35_TRAIN_SPEC.centerWheelTeeth,
+        meshOffsets.center + pose.centerWheelAngleRad,
+        palette.centerWheel,
+        updated.selectedPartId === 'center_wheel',
+      )
+      drawGear(
+        ctx,
+        NH35_LAYOUT.third[0],
+        NH35_LAYOUT.third[1],
+        radii.thirdPitch + 0.16,
+        NH35_TRAIN_SPEC.thirdWheelTeeth,
+        meshOffsets.third + pose.thirdWheelAngleRad,
+        palette.thirdWheel,
+        updated.selectedPartId === 'third_wheel',
+      )
+      drawGear(
+        ctx,
+        NH35_LAYOUT.fourth[0],
+        NH35_LAYOUT.fourth[1],
+        radii.fourthPitch + 0.14,
+        NH35_TRAIN_SPEC.fourthWheelTeeth,
+        meshOffsets.fourth + pose.fourthWheelAngleRad,
+        palette.fourthWheel,
+        updated.selectedPartId === 'fourth_wheel',
+      )
+      drawGear(
+        ctx,
+        NH35_LAYOUT.escape[0],
+        NH35_LAYOUT.escape[1],
+        radii.escapeOuter,
+        NH35_TRAIN_SPEC.escapeWheelTeeth,
+        meshOffsets.escape + pose.escapeWheelAngleRad,
+        palette.escapeWheel,
+        updated.selectedPartId === 'escape_wheel',
+        3,
+      )
+
+      // Pallet Fork
+      ctx.save()
+      ctx.translate(NH35_LAYOUT.pallet[0], NH35_LAYOUT.pallet[1])
+      ctx.rotate(-pose.palletForkAngleRad)
+      ctx.strokeStyle = palette.palletFork
+      ctx.lineWidth = 0.34
+      ctx.beginPath()
+      ctx.moveTo(-3.55, 0)
+      ctx.lineTo(0.2, 0)
+      ctx.lineTo(1.3, -1.1)
+      ctx.moveTo(0.2, 0)
+      ctx.lineTo(1.5, 0.7)
+      ctx.stroke()
+      ctx.fillStyle = palette.jewel
+      ctx.beginPath()
+      ctx.arc(0, 0, 0.22, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+
+      // Balance Wheel & Hairspring
+      ctx.save()
+      ctx.translate(NH35_LAYOUT.balance[0], NH35_LAYOUT.balance[1])
+      ctx.save()
+      ctx.rotate(-pose.balanceWheelAngleRad)
+      ctx.beginPath()
+      ctx.arc(0, 0, radii.balanceOuter - 0.3, 0, Math.PI * 2)
+      ctx.lineWidth = 0.55
+      ctx.strokeStyle = palette.balanceWheel
+      ctx.stroke()
+      for (let s = 0; s < 3; s += 1) {
+        const a = (s * Math.PI * 2) / 3
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(Math.cos(a) * (radii.balanceOuter - 0.3), Math.sin(a) * (radii.balanceOuter - 0.3))
+        ctx.lineWidth = 0.32
+        ctx.stroke()
+      }
+      ctx.restore()
+      // Hairspring
+      ctx.beginPath()
+      for (let i = 0; i <= 100; i += 1) {
+        const t = i / 100
+        const a = t * 5 * Math.PI * 2
+        const r = (0.4 + 1.9 * t) * pose.hairspringScale
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+      }
+      ctx.lineWidth = 0.09
+      ctx.strokeStyle = palette.hairspring
+      ctx.stroke()
+      ctx.restore()
+
+      // Semi-transparent rotor arc if visible
+      if (updated.layerVisibility.rotor) {
+        ctx.save()
+        if (updated.activeCaliberId === 'fpj_1300_3') ctx.translate(2.4, -1.8)
+        ctx.rotate(-pose.rotorAngleRad)
+        ctx.beginPath()
+        if (updated.activeCaliberId === 'jlc_899') {
+          ctx.arc(0, 0, 12.8, -Math.PI * 0.45, Math.PI * 0.45)
+          ctx.arc(0, 0, 10.4, Math.PI * 0.45, -Math.PI * 0.45, true)
+        } else {
+          const rOuter = updated.activeCaliberId === 'fpj_1300_3' ? 9.6 : 12.6
+          ctx.arc(0, 0, rOuter, -Math.PI * 0.45, Math.PI * 0.45)
+          ctx.arc(0, 0, 1.8, Math.PI * 0.45, -Math.PI * 0.45, true)
+        }
+        ctx.closePath()
+        ctx.fillStyle = palette.rotor
+        ctx.globalAlpha = 0.28
+        ctx.fill()
+        ctx.restore()
+      }
+
+      // High-contrast ghost hands overlay when enabled
+      if (updated.layerVisibility.hands) {
+        const hColors = getHandStyleColors(updated.handFinish)
+        const drawHand = (angleRad: number, len: number, width: number, color: string) => {
+          ctx.save()
+          ctx.rotate(-angleRad)
+          ctx.beginPath()
+          ctx.moveTo(0, 1.4)
+          ctx.lineTo(0, -len)
+          ctx.lineWidth = width
+          ctx.lineCap = 'round'
+          ctx.strokeStyle = color
+          ctx.globalAlpha = 0.72
+          ctx.stroke()
+          ctx.restore()
+        }
+        drawHand(pose.hourWheelAngleRad, 6.6, 0.55, hColors.hourMinuteBody)
+        drawHand(pose.centerWheelAngleRad, 10.2, 0.36, hColors.hourMinuteBody)
+        drawHand(pose.fourthWheelAngleRad, 11.4, 0.18, hColors.secondsTip)
+      }
+
+      ctx.restore()
+      rafId = window.requestAnimationFrame(renderFrame)
+    }
+
+    rafId = window.requestAnimationFrame(renderFrame)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [theme, materialMode, layerVisibility, focusSubsystem, selectedPartId])
+
+  const handleCanvasClick = (ev: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const cam = cameraStateRef.current
+    const baseScale = (Math.min(rect.width, rect.height) / 34) * cam.zoom
+    const mx = (ev.clientX - rect.left - rect.width / 2) / baseScale + cam.cx
+    const mz = (ev.clientY - rect.top - rect.height / 2) / baseScale + cam.cy
+
+    const targets: Array<{ id: string; pos: readonly [number, number]; r: number }> = [
+      { id: 'balance_wheel', pos: NH35_LAYOUT.balance, r: 4.8 },
+      { id: 'escape_wheel', pos: NH35_LAYOUT.escape, r: 2.3 },
+      { id: 'pallet_fork', pos: NH35_LAYOUT.pallet, r: 2.0 },
+      { id: 'fourth_wheel', pos: NH35_LAYOUT.fourth, r: 3.9 },
+      { id: 'third_wheel', pos: NH35_LAYOUT.third, r: 4.3 },
+      { id: 'center_wheel', pos: NH35_LAYOUT.center, r: 5.2 },
+      { id: 'mainspring_barrel', pos: NH35_LAYOUT.barrel, r: 6.2 },
+      { id: 'crown_stem', pos: [-15.2, 0], r: 2.4 },
+    ]
+    const hit = targets.find(
+      (t) => Math.hypot(mx - t.pos[0], mz - t.pos[1]) <= t.r,
+    )
+    if (hit) setSelectedPartId(hit.id)
+  }
+
+  return (
+    <div className="relative h-full w-full select-none">
+      <canvas
+        ref={canvasRef}
+        onClick={handleCanvasClick}
+        className="h-full w-full cursor-pointer block"
+      />
+      <div className="pointer-events-none absolute top-3 right-3 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] font-medium text-[var(--wl-text-muted)] backdrop-blur">
+        2D Schematic Mode — {reason}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Computes instantaneous RPM string for the selected part metadata card.
+ */
+function formatPartTelemetry(
+  partId: string,
+  pose: GearPose,
+  beatRateVph: BeatRateVph,
+  caliberId?: string,
+): string {
+  switch (partId) {
+    case 'mainspring_barrel':
+      return `${pose.rpm.barrel.toFixed(4)} RPM · ${(pose.mainspringTension * 100).toFixed(0)}% wound`
+    case 'ratchet_wheel':
+      return `${(pose.mainspringTension * NH35_TRAIN_SPEC.usefulBarrelTurns).toFixed(2)} / ~6.8 turns wound`
+    case 'center_wheel':
+      return `${pose.rpm.center.toFixed(3)} RPM · 1 rev/hr`
+    case 'third_wheel':
+      return `${pose.rpm.third.toFixed(3)} RPM · 8:1 step-up`
+    case 'fourth_wheel':
+      return caliberId === 'gs_9r65'
+        ? `${pose.rpm.fourth.toFixed(2)} RPM · Continuous silent glide`
+        : `${pose.rpm.fourth.toFixed(2)} RPM · 60:1 vs center`
+    case 'escape_wheel':
+      return `${pose.rpm.escape.toFixed(1)} RPM · ${pose.beatsPerSecond} bps`
+    case 'pallet_fork':
+      return `±5.5° throw · ${pose.beatsPerSecond} impulses/s`
+    case 'balance_wheel':
+    case 'blue_parachrom':
+      return `${beatRateVph.toLocaleString()} vph (${pose.frequencyHz} Hz) · ${pose.balanceAmplitudeDeg.toFixed(0)}° amp`
+    case 'crown_stem':
+      return 'Pos 0 Wind · Pos 1 Date · Pos 2 Hack'
+    case 'automatic_rotor':
+    case 'peripheral_rotor':
+      return caliberId === 'jacob_jcam11'
+        ? 'Astronomia Diamond Satellite'
+        : 'Click rotor in 3D or use Wind to charge'
+    case 'copper_coil':
+      return '0.014 mm enameled bobbin · 1 Hz / 5 bps pulse'
+    case 'pcb_ic':
+      return '15-stage binary divider (2¹⁵ = 32,768)'
+    case 'quartz_canister':
+      return '32,768 Hz vacuum tuning-fork crystal'
+    case 'coin_battery':
+      return caliberId === 'seiko_vk63' ? '1.55V Ag₂O (~3 yr life)' : '1.55V SR920SW (~5 yr life)'
+    case 'lavet_rotor':
+      return '180° alternating flip every 1.000 s (1 Hz)'
+    case 'heart_cams':
+    case 'reset_hammer':
+      return 'Instant <0.02 s mechanical snap-to-zero'
+    case 'start_stop_lever':
+      return '2h pusher tactile mechanical coupling'
+    case 'glide_wheel':
+      return `${pose.glideWheelRpm.toFixed(0)} RPM (8 rps) · 0 dB electromagnetic brake`
+    case 'tri_synchro_coil':
+      return '~25 nW induced power · zero battery'
+    case 'reserve_diff':
+      return 'Tracks ~72h mainspring torque diff'
+    default:
+      return `${pose.frequencyHz} Hz / ${pose.beatsPerSecond} bps`
+  }
+}
+
+export function MovementLab() {
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  const windIntervalRef = useRef<number | null>(null)
+
+  const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
+  const setActiveCaliber = useWatchStore((s) => s.setActiveCaliber)
+  const theme = useWatchStore((s) => s.theme)
+  const materialMode = useWatchStore((s) => s.materialMode)
+  const handFinish = useWatchStore((s) => s.handFinish)
+  const isPlaying = useWatchStore((s) => s.isPlaying)
+  const speedMultiplier = useWatchStore((s) => s.speedMultiplier)
+  const beatRateVph = useWatchStore((s) => s.beatRateVph)
+  const crownPosition = useWatchStore((s) => s.crownPosition)
+  const powerReservePct = useWatchStore((s) => s.powerReservePct)
+  const manualCrownAngleRad = useWatchStore((s) => s.manualCrownAngleRad)
+  const explodeAmount = useWatchStore((s) => s.explodeAmount)
+  const layerVisibility = useWatchStore((s) => s.layerVisibility)
+  const focusSubsystem = useWatchStore((s) => s.focusSubsystem)
+  const soundEnabled = useWatchStore((s) => s.soundEnabled)
+  const selectedPartId = useWatchStore((s) => s.selectedPartId)
+  const phase = useWatchStore((s) => s.phase)
+  const lastBeatPolarity = useWatchStore((s) => s.lastBeatPolarity)
+  const chronoRunning = useWatchStore((s) => s.chronoRunning)
+  const chronoElapsedSeconds = useWatchStore((s) => s.chronoElapsedSeconds)
+  const chronoResetAtMs = useWatchStore((s) => s.chronoResetAtMs)
+  const assemblyInstalledCount = useWatchStore(
+    (s) => s.assembly.installedPartIds.length,
+  )
+  const movementHealth = useWatchStore((s) => s.assembly.movementHealth)
+  const regulationSaved = useWatchStore((s) => s.timegrapher.regulationSaved)
+
+  const setMaterialMode = useWatchStore((s) => s.setMaterialMode)
+  const setHandFinish = useWatchStore((s) => s.setHandFinish)
+  const togglePlaying = useWatchStore((s) => s.togglePlaying)
+  const setSpeedMultiplier = useWatchStore((s) => s.setSpeedMultiplier)
+  const setBeatRateVph = useWatchStore((s) => s.setBeatRateVph)
+  const setCrownPosition = useWatchStore((s) => s.setCrownPosition)
+  const setManualCrownAngleRad = useWatchStore((s) => s.setManualCrownAngleRad)
+  const windMainspring = useWatchStore((s) => s.windMainspring)
+  const setExplodeAmount = useWatchStore((s) => s.setExplodeAmount)
+  const toggleLayerVisibility = useWatchStore((s) => s.toggleLayerVisibility)
+  const setFocusSubsystem = useWatchStore((s) => s.setFocusSubsystem)
+  const toggleSound = useWatchStore((s) => s.toggleSound)
+  const setSelectedPartId = useWatchStore((s) => s.setSelectedPartId)
+  const triggerSingleBeat = useWatchStore((s) => s.triggerSingleBeat)
+  const resetClockPose = useWatchStore((s) => s.resetClockPose)
+  const toggleChrono = useWatchStore((s) => s.toggleChrono)
+  const resetChrono = useWatchStore((s) => s.resetChrono)
+
+  const activeCal = useMemo(() => findCaliber(activeCaliberId), [activeCaliberId])
+
+  const livePose = useMemo(
+    () =>
+      computeGearPose({
+        phase,
+        powerReservePct,
+        beatRateVph,
+        crownPosition,
+        isPlaying,
+        speedMultiplier,
+        manualCrownAngleRad,
+        engineType: activeCal.engineType,
+        chronoRunning,
+        chronoElapsedSeconds,
+        chronoResetAgeSec: chronoResetAtMs
+          ? (Date.now() - chronoResetAtMs) / 1000
+          : 99,
+        amplitudeOverrideDeg:
+          assemblyInstalledCount > 0 && activeCal.isMechanical
+            ? movementHealth.simulatedAmplitudeDeg
+            : undefined,
+      }),
+    [
+      phase,
+      powerReservePct,
+      beatRateVph,
+      crownPosition,
+      isPlaying,
+      speedMultiplier,
+      manualCrownAngleRad,
+      activeCal.engineType,
+      activeCal.isMechanical,
+      chronoRunning,
+      chronoElapsedSeconds,
+      chronoResetAtMs,
+      assemblyInstalledCount,
+      movementHealth.simulatedAmplitudeDeg,
+    ],
+  )
+
+  const stopContinuousWind = () => {
+    if (windIntervalRef.current !== null) {
+      window.clearInterval(windIntervalRef.current)
+      windIntervalRef.current = null
+    }
+  }
+
+  const startContinuousWind = () => {
+    windMainspring(4)
+    stopContinuousWind()
+    windIntervalRef.current = window.setInterval(() => {
+      useWatchStore.getState().windMainspring(3.2)
+    }, 110)
+  }
+
+  useEffect(() => stopContinuousWind, [])
+
+  const selectedMeta = selectedPartId
+    ? MOVEMENT_PARTS_CATALOG[selectedPartId] ?? null
+    : null
+
+  const stepOneQuartzSecond = () => {
+    const s = useWatchStore.getState()
+    if (s.soundEnabled) {
+      tickAudioEngine.unlock()
+      tickAudioEngine.triggerQuartzTick(true)
+    }
+    const nextSec = Math.floor(s.phase) + 1
+    useWatchStore.setState({
+      isPlaying: false,
+      phase: nextSec,
+      beatCount: nextSec,
+    })
+  }
+
+  const chronoMins = Math.floor(chronoElapsedSeconds / 60)
+  const chronoSecs = Math.floor(chronoElapsedSeconds % 60)
+  const chronoFifths = Math.floor((chronoElapsedSeconds * 5) % 5) * 2
+
+  const hoursRemaining = ((powerReservePct / 100) * activeCal.powerReserveHours).toFixed(1)
+  const audioSilencedReason = !soundEnabled
+    ? null
+    : crownPosition === 2
+      ? 'Muted: Crown Hacked'
+      : powerReservePct <= 0
+        ? 'Muted: Reserve Empty'
+        : !isPlaying
+          ? 'Paused (Click Tick/Tock)'
+          : speedMultiplier < 0.25
+            ? 'Slow-Mo <0.25x (Tick/Tock active)'
+            : speedMultiplier > 8
+              ? 'Time-Lapse 60x'
+              : null
+
+  const controlsBody = (
+    <div className="space-y-4 text-xs">
+      {/* Caliber Signature Tech Highlight */}
+      <section
+        className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-1.5"
+        style={{ borderLeftWidth: 3, borderLeftColor: activeCal.accentHex }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-[var(--wl-text)]">
+            {activeCal.name}
+          </span>
+          <span className="rounded bg-[var(--wl-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wl-accent)]">
+            {activeCal.specName}
+          </span>
+        </div>
+        <p className="text-[11px] font-medium text-[var(--wl-accent-tech)]">
+          {activeCal.architectureLabel} · {activeCal.jewels} Jewels · {activeCal.reserveLabel}
+        </p>
+        <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
+          {activeCal.signatureTech}
+        </p>
+      </section>
+
+      {/* Playback & Audio */}
+      <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+            Playback & Impulse
+          </span>
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label="Toggle mechanical tick audio"
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+              soundEnabled
+                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+            }`}
+          >
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            {soundEnabled ? 'Sound On' : 'Muted'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={togglePlaying}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--wl-accent)] px-2.5 py-1.5 font-semibold text-[#121417] transition hover:brightness-105"
+          >
+            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {isPlaying ? 'Pause' : 'Play'}
+          </button>
+          {activeCal.engineType === 'quartz' || activeCal.engineType === 'meca_quartz' ? (
+            <button
+              type="button"
+              onClick={stepOneQuartzSecond}
+              disabled={crownPosition === 2}
+              className="col-span-2 rounded-md border border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 px-2 py-1.5 font-semibold text-[var(--wl-accent-tech)] transition hover:brightness-110 disabled:opacity-40"
+            >
+              Step +1 Sec (1 Hz Lavet Pulse)
+            </button>
+          ) : activeCal.engineType === 'spring_drive' ? (
+            <div className="col-span-2 flex items-center justify-center rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-1.5 text-[10px] font-medium text-[var(--wl-accent-tech)]">
+              0 dB Continuous Glide (Zero Tick)
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => triggerSingleBeat('tick')}
+                disabled={crownPosition === 2 || powerReservePct <= 0}
+                className={`rounded-md border px-2 py-1.5 font-medium transition disabled:opacity-40 ${
+                  lastBeatPolarity === 'tick' && !isPlaying
+                    ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                    : 'border-[var(--wl-border)] text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]'
+                }`}
+              >
+                Tick
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerSingleBeat('tock')}
+                disabled={crownPosition === 2 || powerReservePct <= 0}
+                className={`rounded-md border px-2 py-1.5 font-medium transition disabled:opacity-40 ${
+                  lastBeatPolarity === 'tock' && !isPlaying
+                    ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                    : 'border-[var(--wl-border)] text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]'
+                }`}
+              >
+                Tock
+              </button>
+            </>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="text-[var(--wl-text-muted)]">Time Scale</span>
+            <span className="font-mono font-semibold text-[var(--wl-text)]">
+              {speedMultiplier >= 30 ? '60× Lapse' : `${speedMultiplier.toFixed(2)}×`}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.02}
+            max={1}
+            step={0.01}
+            value={Math.min(1, speedMultiplier)}
+            onChange={(ev) => setSpeedMultiplier(parseFloat(ev.target.value))}
+            className="w-full accent-[var(--wl-accent)]"
+          />
+          <div className="mt-1.5 grid grid-cols-4 gap-1">
+            {[0.05, 0.25, 1, 60].map((presetSpeed) => (
+              <button
+                key={presetSpeed}
+                type="button"
+                onClick={() => setSpeedMultiplier(presetSpeed)}
+                className={`rounded border py-0.5 font-mono text-[10px] transition ${
+                  Math.abs(speedMultiplier - presetSpeed) < 0.01
+                    ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                    : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+                }`}
+              >
+                {presetSpeed === 60 ? '60×' : `${presetSpeed}×`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {audioSilencedReason && (
+          <p className="text-[10px] text-[var(--wl-text-muted)]">{audioSilencedReason}</p>
+        )}
+      </section>
+
+      {/* Caliber-Adaptive Architecture Control Card */}
+      {activeCal.engineType === 'quartz' && (
+        <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+              Quartz Divider & Cell (~5 yr)
+            </span>
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
+              1.55V · ~5 yr
+            </span>
+          </div>
+          <div className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] p-2 font-mono text-[10px] text-[var(--wl-text)] flex items-center justify-between">
+            <span>32,768 Hz Crystal</span>
+            <span className="text-[var(--wl-accent)]">÷2¹⁵</span>
+            <span className="text-[var(--wl-accent-tech)]">1 Hz Lavet Pulse</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--wl-border)]">
+            <div
+              className="h-full bg-amber-400 transition-all duration-75"
+              style={{ width: `${Math.round(livePose.quartzPulseWave * 100)}%` }}
+            />
+          </div>
+        </section>
+      )}
+
+      {activeCal.engineType === 'meca_quartz' && (
+        <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+              Meca-Quartz Chrono Deck
+            </span>
+            <span className="font-mono text-[11px] font-semibold text-[var(--wl-accent-tech)]">
+              {String(chronoMins).padStart(2, '0')}:{String(chronoSecs).padStart(2, '0')}.{chronoFifths}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={toggleChrono}
+              className={`rounded-md border px-2 py-1.5 text-[11px] font-semibold transition ${
+                chronoRunning
+                  ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
+                  : 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+              }`}
+            >
+              2h: {chronoRunning ? 'Stop Chrono' : 'Start Chrono'}
+            </button>
+            <button
+              type="button"
+              onClick={resetChrono}
+              className="rounded-md border border-[#F06449]/60 bg-[#F06449]/15 px-2 py-1.5 text-[11px] font-semibold text-[#F06449] transition hover:bg-[#F06449]/25"
+            >
+              4h: Reset (&lt;0.02s)
+            </button>
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-[var(--wl-text-muted)]">
+            <span>1 Hz Time + 5 bps Chrono</span>
+            <span className="font-mono text-emerald-400">SR936SW (~3 yr)</span>
+          </div>
+        </section>
+      )}
+
+      {activeCal.engineType === 'spring_drive' && (
+        <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+              Tri-Synchro Regulator
+            </span>
+            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-400">
+              0 dB SILENT
+            </span>
+          </div>
+          <div className="space-y-1 text-[10px]">
+            <div className="flex justify-between">
+              <span className="text-[var(--wl-text-muted)]">1. 72h Mechanical Torque</span>
+              <span className="font-mono text-[var(--wl-text)]">{powerReservePct.toFixed(0)}%</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--wl-text-muted)]">2. Induced Stator Power</span>
+              <span className="font-mono text-amber-400">~25 nW (No Battery)</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[var(--wl-text-muted)]">3. Magnetic Brake Glide</span>
+              <span className="font-mono text-[var(--wl-accent-tech)]">
+                {livePose.glideWheelRpm.toFixed(0)} RPM (8 rps)
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Crown & Mainspring Power */}
+      <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+            {activeCal.engineType === 'quartz' || activeCal.engineType === 'meca_quartz'
+              ? 'Battery & Setting Crown'
+              : 'Mainspring & Crown'}
+          </span>
+          <span className="font-mono text-[11px] font-medium text-[var(--wl-text)]">
+            {activeCal.engineType === 'quartz' || activeCal.engineType === 'meca_quartz'
+              ? activeCal.reserveLabel
+              : `~${hoursRemaining} / ~${activeCal.powerReserveHours} hrs`}
+          </span>
+        </div>
+
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--wl-border)]">
+          <div
+            className="h-full transition-all duration-150"
+            style={{
+              width: `${powerReservePct}%`,
+              backgroundColor:
+                powerReservePct > 25 ? 'var(--wl-accent)' : '#E75B55',
+            }}
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          {activeCal.engineType !== 'quartz' && activeCal.engineType !== 'meca_quartz' && (
+            <button
+              type="button"
+              disabled={crownPosition !== 0}
+              onMouseDown={startContinuousWind}
+              onMouseUp={stopContinuousWind}
+              onMouseLeave={stopContinuousWind}
+              onTouchStart={startContinuousWind}
+              onTouchEnd={stopContinuousWind}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--wl-accent)]/60 bg-[var(--wl-accent)]/15 px-2.5 py-1.5 font-medium text-[var(--wl-accent)] transition hover:bg-[var(--wl-accent)]/25 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              Wind Mainspring
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={resetClockPose}
+            title="Reset 10:10:32 hero pose"
+            className={`rounded-md border border-[var(--wl-border)] p-1.5 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)] ${
+              activeCal.engineType === 'quartz' || activeCal.engineType === 'meca_quartz'
+                ? 'flex-1 text-center text-[11px] font-medium'
+                : ''
+            }`}
+          >
+            <RotateCcw className="inline h-3.5 w-3.5 mr-1" />
+            {(activeCal.engineType === 'quartz' || activeCal.engineType === 'meca_quartz') &&
+              'Reset 10:10:32'}
+          </button>
+        </div>
+
+        {/* 3-Position Crown Switch */}
+        <div>
+          <span className="mb-1 block text-[10px] text-[var(--wl-text-muted)]">
+            Crown Position (Keyless Clutch)
+          </span>
+          <div className="grid grid-cols-3 gap-1">
+            {(
+              [
+                [0, '0 · Wind'],
+                [1, '1 · Date'],
+                [2, '2 · Hack'],
+              ] as const
+            ).map(([pos, label]) => (
+              <button
+                key={pos}
+                type="button"
+                onClick={() => setCrownPosition(pos)}
+                className={`rounded-md border py-1 text-[11px] font-medium transition ${
+                  crownPosition === pos
+                    ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                    : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {crownPosition === 1 && (
+          <p className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-1 text-[10px] text-[var(--wl-text-muted)]">
+            Position 1 engaged: Quick-set date wheel plane (movement remains running).
+          </p>
+        )}
+
+        {crownPosition === 2 && (
+          <div className="space-y-1 rounded border border-[var(--wl-accent-tech)]/40 bg-[var(--wl-accent-tech)]/10 p-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-medium text-[var(--wl-accent-tech)]">
+                Rotate Crown (Set Hands)
+              </span>
+              <span className="font-mono text-[10px] text-[var(--wl-text-muted)]">
+                Hacked
+              </span>
+            </div>
+            <input
+              type="range"
+              min={-Math.PI * 6}
+              max={Math.PI * 6}
+              step={0.05}
+              value={manualCrownAngleRad}
+              onChange={(ev) => setManualCrownAngleRad(parseFloat(ev.target.value))}
+              className="w-full accent-[var(--wl-accent-tech)]"
+            />
+          </div>
+        )}
+      </section>
+
+      {/* Cutaway & Layers */}
+      <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+            <Layers className="h-3 w-3" /> Cutaway & Layers
+          </span>
+          <span className="font-mono text-[11px] font-medium text-[var(--wl-text)]">
+            {Math.round(explodeAmount * 100)}%
+          </span>
+        </div>
+
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={explodeAmount}
+          onChange={(ev) => setExplodeAmount(parseFloat(ev.target.value))}
+          className="w-full accent-[var(--wl-accent)]"
+        />
+
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              ['rotor', 'Auto Rotor'],
+              ['bridges', 'Bridges'],
+              ['mainplate', 'Mainplate'],
+              ['hands', 'Dial Hands'],
+            ] as Array<[keyof LayerVisibility, string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => toggleLayerVisibility(key)}
+              className={`inline-flex items-center justify-between rounded-md border px-2 py-1 text-[11px] transition ${
+                layerVisibility[key]
+                  ? 'border-[var(--wl-accent)]/60 bg-[var(--wl-accent)]/10 text-[var(--wl-text)]'
+                  : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] opacity-65'
+              }`}
+            >
+              <span>{label}</span>
+              <Eye className="h-3 w-3" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Material & Beat-Rate Comparison */}
+      <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2.5">
+        <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+          <Sparkles className="h-3 w-3" /> Visual & Beat Rate
+        </span>
+
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={() => setMaterialMode('educational')}
+            className={`rounded-md border py-1.5 text-[11px] font-medium transition ${
+              materialMode === 'educational'
+                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+            }`}
+          >
+            Educational Colors
+          </button>
+          <button
+            type="button"
+            onClick={() => setMaterialMode('realistic')}
+            className={`rounded-md border py-1.5 text-[11px] font-medium transition ${
+              materialMode === 'realistic'
+                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+            }`}
+          >
+            Realistic PBR
+          </button>
+        </div>
+
+        {activeCal.engineType === 'mechanical' ? (
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={() => setBeatRateVph(21600)}
+              className={`rounded-md border py-1.5 text-[10px] font-medium transition ${
+                beatRateVph === 21600
+                  ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                  : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+              }`}
+            >
+              21.6k (3Hz)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBeatRateVph(25200)}
+              className={`rounded-md border py-1.5 text-[10px] font-medium transition ${
+                beatRateVph === 25200
+                  ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                  : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+              }`}
+            >
+              25.2k (3.5Hz)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBeatRateVph(28800)}
+              className={`rounded-md border py-1.5 text-[10px] font-medium transition ${
+                beatRateVph === 28800
+                  ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                  : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+              }`}
+            >
+              28.8k (4Hz)
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2.5 py-1.5 font-mono text-[10px] text-[var(--wl-accent-tech)]">
+            {activeCal.engineType === 'spring_drive'
+              ? 'Frequency: 32,768 Hz Tri-Synchro · 8 rps Glide (0 dB Silent)'
+              : activeCal.engineType === 'meca_quartz'
+                ? 'Frequency: 32,768 Hz -> 1 Hz Time + 5 bps Chrono'
+                : 'Frequency: 32,768 Hz -> 1 Hz Lavet Stepper'}
+          </div>
+        )}
+
+        <div>
+          <span className="mb-1 block text-[10px] text-[var(--wl-text-muted)]">
+            Dial Hand Finish
+          </span>
+          <div className="grid grid-cols-2 gap-1">
+            {HAND_FINISH_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setHandFinish(opt.id)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-medium transition ${
+                  handFinish === opt.id
+                    ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-text)]'
+                    : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+                }`}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/20"
+                  style={{
+                    background: `linear-gradient(135deg, ${opt.colors.hourMinuteBody} 55%, ${opt.colors.secondsTip} 55%)`,
+                  }}
+                />
+                <span className="truncate">{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+
+  return (
+    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+      {/* Main Interactive Movement Canvas Area */}
+      <div className="relative flex-1 min-h-[380px] overflow-hidden bg-[var(--wl-bg)]">
+        <WebGLViewportGuard
+          cameraPosition={[0, 27, 21]}
+          fov={38}
+          onPointerMissed={() => setSelectedPartId(null)}
+          renderFallback={(reason) => <MovementSchematic2D reason={reason} />}
+        >
+          <NH35MovementScene />
+        </WebGLViewportGuard>
+
+        {/* Top-Left Caliber Switcher & Live Spec Pill */}
+        <div className="pointer-events-auto absolute top-3 left-3 right-3 z-10 flex flex-col gap-1.5">
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-md backdrop-blur self-start">
+            {SHOWCASE_CALIBERS.map((cal) => {
+              const active = cal.id === activeCaliberId
+              return (
+                <button
+                  key={cal.id}
+                  type="button"
+                  onClick={() => setActiveCaliber(cal.id)}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                    active
+                      ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
+                      : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
+                  }`}
+                >
+                  <span>{cal.shortName}</span>
+                  <span
+                    className={`rounded px-1 py-0.2 font-mono text-[8.5px] uppercase tracking-wider ${
+                      active
+                        ? 'bg-[#121417]/20 text-[#121417]'
+                        : cal.categoryTag === 'QUARTZ'
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : cal.categoryTag === 'HYBRID'
+                            ? 'bg-sky-500/15 text-sky-400'
+                            : 'bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)]'
+                    }`}
+                  >
+                    {cal.categoryTag}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div
+            title={`${activeCal.name} (Ø ${activeCal.diameterMm ?? 27.4} × H ${activeCal.heightMm} mm, ${activeCal.jewels} jewels); gear ratios & positional curves are representative horological models (~).`}
+            className="flex flex-wrap items-center gap-2 self-start rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] backdrop-blur"
+          >
+            <span className="font-semibold text-[var(--wl-accent)]">
+              {activeCal.shortName}
+            </span>
+            <span className="text-[var(--wl-text-muted)]">·</span>
+            <span className="font-mono text-[var(--wl-text)]">
+              Ø {activeCal.diameterMm?.toFixed(1) ?? '27.4'} mm × H {activeCal.heightMm.toFixed(2)} mm
+            </span>
+            <span className="hidden sm:inline text-[var(--wl-text-muted)]">·</span>
+            <span className="hidden sm:inline text-[var(--wl-text)]">
+              {activeCal.jewels} Jewels
+            </span>
+            <span className="text-[var(--wl-text-muted)]">·</span>
+            <span className="font-mono text-[var(--wl-accent-tech)]">
+              {activeCal.engineType === 'quartz'
+                ? '32,768 Hz -> 1 Hz'
+                : activeCal.engineType === 'meca_quartz'
+                  ? '1 Hz Time + 5 bps Chrono'
+                  : activeCal.engineType === 'spring_drive'
+                    ? '8 rps Glide (0 dB Silent)'
+                    : `${livePose.frequencyHz} Hz / ${livePose.beatsPerSecond} bps`}
+            </span>
+            <span className="hidden md:inline text-[var(--wl-text-muted)]">·</span>
+            <span className="hidden md:inline font-mono text-[var(--wl-text-muted)]">
+              {activeCal.reserveLabel}
+            </span>
+            {(assemblyInstalledCount > 0 || regulationSaved) && activeCal.isMechanical && (
+              <>
+                <span className="text-[var(--wl-text-muted)]">·</span>
+                <span className="font-mono text-[var(--wl-accent)]">
+                  {regulationSaved ? 'Reg' : 'Bench'} {movementHealth.simulatedAmplitudeDeg}° /{' '}
+                  {movementHealth.simulatedRateSecPerDay >= 0 ? '+' : ''}
+                  {movementHealth.simulatedRateSecPerDay} s/d ·{' '}
+                  {movementHealth.simulatedBeatErrorMs.toFixed(1)} ms
+                </span>
+              </>
+            )}
+            <span className="inline-flex items-center gap-1 rounded bg-[var(--wl-surface-alt)] px-1.5 py-0.5 text-[10px] text-[var(--wl-text-muted)]">
+              <Info className="h-2.5 w-2.5" />
+              Rep. model (~)
+            </span>
+          </div>
+        </div>
+
+        {/* Bottom-Center Subsystem Focus Bar */}
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[95%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-lg backdrop-blur">
+          {SUBSYSTEM_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => setFocusSubsystem(preset.id)}
+              className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                focusSubsystem === preset.id
+                  ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
+                  : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Selected Part Inspector Callout Card */}
+        {selectedMeta && (
+          <div className="wl-pop-in pointer-events-auto absolute bottom-14 left-3 z-10 w-[275px] max-w-[calc(100%-1.5rem)] rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/95 p-3 shadow-xl backdrop-blur">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: selectedMeta.colorHex }}
+                />
+                <div>
+                  <h3 className="text-xs font-semibold text-[var(--wl-text)]">
+                    {selectedMeta.name}
+                  </h3>
+                  <p className="text-[10px] text-[var(--wl-text-muted)]">
+                    {selectedMeta.subsystem} · {selectedMeta.toothCountLabel}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPartId(null)}
+                className="text-[11px] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+                aria-label="Close part inspector"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
+              {selectedMeta.role}
+            </p>
+            <div className="mt-2 flex items-center justify-between border-t border-[var(--wl-border)] pt-1.5 font-mono text-[10px] text-[var(--wl-accent-tech)]">
+              <span className="inline-flex items-center gap-1">
+                <Gauge className="h-3 w-3" />
+                Live Telemetry
+              </span>
+              <span>{formatPartTelemetry(selectedMeta.id, livePose, beatRateVph, activeCaliberId)}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Workbench Sidebar */}
+      <aside className="hidden lg:flex lg:w-[340px] xl:w-[360px] shrink-0 flex-col border-l border-[var(--wl-border)] bg-[var(--wl-surface)] overflow-y-auto p-3.5">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--wl-text)]">
+              Movement Workbench
+            </h2>
+            <p className="text-[11px] text-[var(--wl-text-muted)]">
+              Click any 3D part to inspect ratios & live speed
+            </p>
+          </div>
+          <span className="rounded bg-[var(--wl-surface-alt)] px-2 py-0.5 font-mono text-[10px] text-[var(--wl-accent)]">
+            {theme === 'dark' ? 'STUDIO' : 'TECH'}
+          </span>
+        </div>
+        {controlsBody}
+      </aside>
+
+      {/* Mobile Collapsible Bottom Drawer (< lg) */}
+      <div className="lg:hidden border-t border-[var(--wl-border)] bg-[var(--wl-surface)]">
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={togglePlaying}
+              className="inline-flex items-center gap-1 rounded-md bg-[var(--wl-accent)] px-2.5 py-1 text-xs font-semibold text-[#121417]"
+            >
+              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {isPlaying ? 'Pause' : 'Play'}
+            </button>
+            <button
+              type="button"
+              onClick={() => triggerSingleBeat()}
+              disabled={crownPosition === 2 || powerReservePct <= 0}
+              className="rounded-md border border-[var(--wl-border)] px-2 py-1 text-xs text-[var(--wl-text)] disabled:opacity-40"
+            >
+              Step
+            </button>
+            <button
+              type="button"
+              onClick={toggleSound}
+              className={`rounded-md border p-1.5 ${
+                soundEnabled
+                  ? 'border-[var(--wl-accent)] text-[var(--wl-accent)]'
+                  : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+              }`}
+              aria-label="Toggle sound"
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDrawerOpen((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] px-2.5 py-1 text-xs font-medium text-[var(--wl-text)]"
+          >
+            Controls
+            {drawerOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        {drawerOpen && (
+          <div className="wl-pop-in max-h-[45vh] overflow-y-auto border-t border-[var(--wl-border)] p-3">
+            {controlsBody}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default MovementLab
