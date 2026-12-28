@@ -1,18 +1,18 @@
 /**
  * Unified caliber-to-component dispatcher routing all 9 learnable/buildable
- * calibers to their own dedicated physical architecture under `src/components/movements/`.
+ * CB-Series calibers to their dedicated physical architectures under `src/components/movements/`.
  */
 
 import type { LearnableCaliberId } from '../../data/calibers'
-import { FPJourne1300Movement } from './FPJourne1300'
-import { GrandSeiko9R65Movement } from './GrandSeiko9R65'
-import { JacobAstronomiaMovement } from './JacobAstronomia'
-import { JLC899Movement } from './JLC899'
-import { Omega8900Movement } from './Omega8900'
-import { Rolex3235Movement } from './Rolex3235'
-import { SeikoMecaQuartzVK63Movement } from './SeikoMecaQuartzVK63'
-import { SeikoNH35Movement } from './SeikoNH35'
-import { SeikoQuartz7N42Movement } from './SeikoQuartz7N42'
+import { CB160RFiveDayMovement } from './CB160RFiveDay'
+import { CB216StandardMovement } from './CB216Standard'
+import { CB252TwinBarrelMovement } from './CB252TwinBarrel'
+import { CB288OvercoilMovement } from './CB288Overcoil'
+import { CB33UUltraThinMovement } from './CB33UUltraThin'
+import { CBEG72EMGlideMovement } from './CBEG72EMGlide'
+import { CBHC5HybridChronoMovement } from './CBHC5HybridChrono'
+import { CBOT4OrbitalMovement } from './CBOT4Orbital'
+import { CBQ10StepperQuartzMovement } from './CBQ10StepperQuartz'
 import type { MovementComponentProps } from './sharedParts'
 
 export type { MovementComponentProps }
@@ -22,24 +22,24 @@ export function DedicatedMovement3D({
   ...props
 }: MovementComponentProps & { caliberId: LearnableCaliberId }) {
   switch (caliberId) {
-    case 'omega_8900':
-      return <Omega8900Movement {...props} />
-    case 'rolex_3235':
-      return <Rolex3235Movement {...props} />
-    case 'jlc_899':
-      return <JLC899Movement {...props} />
-    case 'fpj_1300_3':
-      return <FPJourne1300Movement {...props} />
-    case 'jacob_jcam11':
-      return <JacobAstronomiaMovement {...props} />
-    case 'seiko_7n42':
-      return <SeikoQuartz7N42Movement {...props} />
-    case 'seiko_vk63':
-      return <SeikoMecaQuartzVK63Movement {...props} />
-    case 'gs_9r65':
-      return <GrandSeiko9R65Movement {...props} />
-    case 'seiko_nh35':
+    case 'cb_252':
+      return <CB252TwinBarrelMovement {...props} />
+    case 'cb_288':
+      return <CB288OvercoilMovement {...props} />
+    case 'cb_33u':
+      return <CB33UUltraThinMovement {...props} />
+    case 'cb_160r':
+      return <CB160RFiveDayMovement {...props} />
+    case 'cb_ot4':
+      return <CBOT4OrbitalMovement {...props} />
+    case 'cb_q10':
+      return <CBQ10StepperQuartzMovement {...props} />
+    case 'cb_hc5':
+      return <CBHC5HybridChronoMovement {...props} />
+    case 'cb_eg72':
+      return <CBEG72EMGlideMovement {...props} />
+    case 'cb_216':
     default:
-      return <SeikoNH35Movement {...props} />
+      return <CB216StandardMovement {...props} />
   }
 }

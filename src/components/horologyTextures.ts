@@ -1,5 +1,5 @@
 /**
- * Shared procedural CanvasTextures for WatchLab 3D horology surfaces:
+ * Shared procedural CanvasTextures for CalibreBench 3D horology surfaces:
  * - Circular Perlage graining (mainplate recess)
  * - Côtes de Genève / Geneva stripes (train bridge, balance cock, rotor)
  * - Swiss Atelier Bench Mat (concentric mm sizing rings, crosshair ticks, title)

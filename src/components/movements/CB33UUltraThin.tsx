@@ -1,5 +1,5 @@
 /**
- * WatchLab Dedicated Architecture: Jaeger-LeCoultre Calibre 899 (`jlc_899`).
+ * CalibreBench Dedicated Architecture: CB-33U Ultra-Thin Auto (`cb_33u`).
  *
  * Signature physical features:
  * - True ultra-thin ~3.30 mm vertical compression (~45% slimmer stack from side view)
@@ -13,6 +13,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useWatchStore } from '../../store/watchStore'
 import {
+  CB216_LAYOUT,
   createBalanceCockGeometry,
   createEscapeWheelGeometry,
   createGearGeometry,
@@ -20,7 +21,6 @@ import {
   createSpiralSpringGeometry,
   createTrainBridgeGeometry,
   getMovementPalette,
-  NH35_LAYOUT,
 } from '../gearGeometry'
 import { createGenevaStripesTexture, createPerlageTexture } from '../horologyTextures'
 import {
@@ -33,7 +33,7 @@ import {
   type MovementComponentProps,
 } from './sharedParts'
 
-export function JLC899Movement({
+export function CB33UUltraThinMovement({
   mode,
   theme,
   explodeAmount = 0,
@@ -61,7 +61,7 @@ export function JLC899Movement({
   }, [theme, isRealistic])
 
   const geos = useDisposedGeometries(() => {
-    const { radii } = NH35_LAYOUT
+    const { radii } = CB216_LAYOUT
     return {
       barrelDrum: createGearGeometry(72, 5.7, 5.35, 0.28, 0),
       centerWheel: createGearGeometry(64, radii.centerPitch * 0.94, radii.centerPitch * 0.85, 0.16, 5, 0.26),
@@ -96,7 +96,7 @@ export function JLC899Movement({
       amplitudeOverrideDeg,
     })
 
-    const { meshOffsets } = NH35_LAYOUT
+    const { meshOffsets } = CB216_LAYOUT
     if (barrelRef.current) barrelRef.current.rotation.y = meshOffsets.barrel + pose.barrelAngleRad
     if (cRef.current) cRef.current.rotation.y = meshOffsets.center + pose.centerWheelAngleRad
     if (tRef.current) tRef.current.rotation.y = meshOffsets.third + pose.thirdWheelAngleRad
@@ -110,7 +110,6 @@ export function JLC899Movement({
   })
 
   const e = explodeAmount
-  // Ultra-thin 3.30 mm compression (vertical offsets ~45% slimmer!)
   const yB = 0.42 + e * 2.1
   const yC = 0.65 + e * 3.4
   const yT = 0.86 + e * 4.5
@@ -128,13 +127,12 @@ export function JLC899Movement({
 
   return (
     <group>
-      {/* Ultra-Thin Ø 26.0 mm Mainplate (radius 13.0) */}
       {(layerVisibility.mainplate ?? true) && stepVisible(installedSteps, 'mainplate') && (
         <group>
           <mesh position={[0, 0, 0]} receiveShadow>
             <cylinderGeometry args={[13.0, 13.0, 0.32, 64]} />
             <meshStandardMaterial
-              key={perlageTex?.uuid ?? 'jlc-mp'}
+              key={perlageTex?.uuid ?? 'cb33u-mp'}
               color={perlageTex && isRealistic ? '#ffffff' : palette.mainplate}
               map={perlageTex ?? undefined}
               metalness={palette.metalnessBridge}
@@ -148,7 +146,6 @@ export function JLC899Movement({
         </group>
       )}
 
-      {/* Slim Keyless Stem & Dress Crown */}
       {stepVisible(installedSteps, 'keyless_works', 'winding_stem') && (
         <group ref={crownRef} position={[-14.1, 0.38 + e * 1.4, 0]} onClick={click('crown_stem')}>
           <mesh position={[2.8, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
@@ -162,12 +159,11 @@ export function JLC899Movement({
         </group>
       )}
 
-      {/* Slim Mainspring Barrel */}
       {stepVisible(installedSteps, 'barrel') && (
         <mesh
           ref={barrelRef}
           geometry={geos.barrelDrum}
-          position={[NH35_LAYOUT.barrel[0] * 0.94, yB, NH35_LAYOUT.barrel[1] * 0.94]}
+          position={[CB216_LAYOUT.barrel[0] * 0.94, yB, CB216_LAYOUT.barrel[1] * 0.94]}
           onClick={click('mainspring_barrel')}
           castShadow
         >
@@ -175,54 +171,51 @@ export function JLC899Movement({
         </mesh>
       )}
 
-      {/* Compressed Going Train */}
       {stepVisible(installedSteps, 'gear_train') && (
         <group scale={[0.94, 1, 0.94]}>
           <mesh ref={cRef} geometry={geos.centerWheel} position={[0, yC, 0]} onClick={click('center_wheel')}>
             <meshStandardMaterial color={palette.centerWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
           </mesh>
-          <mesh ref={tRef} geometry={geos.thirdWheel} position={[NH35_LAYOUT.third[0], yT, NH35_LAYOUT.third[1]]} onClick={click('third_wheel')}>
+          <mesh ref={tRef} geometry={geos.thirdWheel} position={[CB216_LAYOUT.third[0], yT, CB216_LAYOUT.third[1]]} onClick={click('third_wheel')}>
             <meshStandardMaterial color={palette.thirdWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
           </mesh>
-          <mesh ref={fRef} geometry={geos.fourthWheel} position={[NH35_LAYOUT.fourth[0], yF, NH35_LAYOUT.fourth[1]]} onClick={click('fourth_wheel')}>
+          <mesh ref={fRef} geometry={geos.fourthWheel} position={[CB216_LAYOUT.fourth[0], yF, CB216_LAYOUT.fourth[1]]} onClick={click('fourth_wheel')}>
             <meshStandardMaterial color={palette.fourthWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
           </mesh>
-          <mesh ref={eRef} geometry={geos.escapeWheel} position={[NH35_LAYOUT.escape[0], yE, NH35_LAYOUT.escape[1]]} onClick={click('escape_wheel')}>
+          <mesh ref={eRef} geometry={geos.escapeWheel} position={[CB216_LAYOUT.escape[0], yE, CB216_LAYOUT.escape[1]]} onClick={click('escape_wheel')}>
             <meshStandardMaterial color={palette.escapeWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
           </mesh>
         </group>
       )}
 
       {stepVisible(installedSteps, 'pallet_fork') && (
-        <group ref={pRef} position={[NH35_LAYOUT.pallet[0] * 0.94, yE, NH35_LAYOUT.pallet[1] * 0.94]} onClick={click('pallet_fork')}>
+        <group ref={pRef} position={[CB216_LAYOUT.pallet[0] * 0.94, yE, CB216_LAYOUT.pallet[1] * 0.94]} onClick={click('pallet_fork')}>
           <mesh geometry={geos.palletFork}>
             <meshStandardMaterial color={palette.palletFork} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
           </mesh>
         </group>
       )}
 
-      {/* Hairline Chamfered Ultra-Thin Train Bridge */}
       {(layerVisibility.bridges ?? true) && stepVisible(installedSteps, 'train_bridge') && (
         <group position={[0, yBridge, 0]} scale={[0.94, 1, 0.94]}>
           <mesh geometry={geos.trainBridge} receiveShadow>
             <meshStandardMaterial
-              key={genevaTex?.uuid ?? 'jlc-tb'}
+              key={genevaTex?.uuid ?? 'cb33u-tb'}
               color={genevaTex && isRealistic ? '#ffffff' : palette.bridge}
               map={genevaTex ?? undefined}
               metalness={palette.metalnessBridge}
               roughness={palette.roughnessBridge}
             />
           </mesh>
-          {[NH35_LAYOUT.center, NH35_LAYOUT.third, NH35_LAYOUT.fourth].map(([jx, jz], i) => (
+          {[CB216_LAYOUT.center, CB216_LAYOUT.third, CB216_LAYOUT.fourth].map(([jx, jz], i) => (
             <RubyJewelCup key={i} position={[jx, 0.14, jz]} color={palette.jewel} radius={0.36} />
           ))}
         </group>
       )}
 
-      {/* 4 Hz Balance & Fine Cock */}
       {stepVisible(installedSteps, 'balance_assembly') && (
         <group scale={[0.94, 1, 0.94]}>
-          <group position={[NH35_LAYOUT.balance[0], yBal, NH35_LAYOUT.balance[1]]}>
+          <group position={[CB216_LAYOUT.balance[0], yBal, CB216_LAYOUT.balance[1]]}>
             <group ref={balRef} onClick={click('balance_wheel')}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} castShadow>
                 <torusGeometry args={[4.1, 0.2, 10, 44]} />
@@ -243,21 +236,20 @@ export function JLC899Movement({
             <group position={[0, yCock, 0]}>
               <mesh geometry={geos.balanceCock}>
                 <meshStandardMaterial
-                  key={genevaTex?.uuid ?? 'jlc-bc'}
+                  key={genevaTex?.uuid ?? 'cb33u-bc'}
                   color={genevaTex && isRealistic ? '#ffffff' : palette.bridge}
                   map={genevaTex ?? undefined}
                   metalness={palette.metalnessBridge}
                   roughness={palette.roughnessBridge}
                 />
               </mesh>
-              <RubyJewelCup position={[NH35_LAYOUT.balance[0], 0.15, NH35_LAYOUT.balance[1]]} color={palette.jewel} radius={0.44} />
+              <RubyJewelCup position={[CB216_LAYOUT.balance[0], 0.15, CB216_LAYOUT.balance[1]]} color={palette.jewel} radius={0.44} />
               <SlottedScrew position={[-11.2, 0.15, 7.1]} color="#CBD5E1" radius={0.32} />
             </group>
           )}
         </group>
       )}
 
-      {/* Deeply Skeletonized 22k Rose-Gold Rotor (Narrow Spokes + Heavy Outer Arc + White Ceramic Ball Race) */}
       {(layerVisibility.rotor ?? true) && stepVisible(installedSteps, 'rotor') && (
         <group
           ref={rotorRef}
@@ -270,7 +262,6 @@ export function JLC899Movement({
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
         >
-          {/* Heavy stepped outer 22k rose-gold inertia arc */}
           <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, -Math.PI * 0.48]}>
             <ringGeometry args={[10.35, 12.85, 52, 1, 0, Math.PI * 0.96]} />
             <meshStandardMaterial color="#DDA08E" metalness={0.86} roughness={0.22} side={THREE.DoubleSide} />
@@ -279,7 +270,6 @@ export function JLC899Movement({
             <ringGeometry args={[11.25, 12.85, 52, 1, 0, Math.PI * 0.96]} />
             <meshStandardMaterial color="#E3C068" metalness={0.9} roughness={0.18} side={THREE.DoubleSide} />
           </mesh>
-          {/* 3 slender skeletonized radial arms connecting hub to outer gold segment */}
           {[-0.62, 0, 0.62].map((ang, i) => (
             <mesh
               key={i}
@@ -290,7 +280,6 @@ export function JLC899Movement({
               <meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.22} />
             </mesh>
           ))}
-          {/* Central White Zirconia Ceramic Ball-Bearing Hub */}
           <mesh position={[0, 0.06, 0]}>
             <cylinderGeometry args={[1.75, 1.75, 0.24, 24]} />
             <meshStandardMaterial color="#94A3B8" metalness={0.86} roughness={0.24} />

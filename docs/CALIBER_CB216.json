@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
-  "id": "nh35a",
-  "displayName": "Caliber NH35 / NH35A",
-  "manufacturer": "Seiko Instruments Inc. (SII / TMI)",
+  "id": "cb_216",
+  "displayName": "CB-216 Standard Auto",
+  "manufacturer": "CalibreBench Core Series",
   "silhouetteFamily": "round_automatic",
   "dimensions": {
     "diameterMm": 27.4,
@@ -11,21 +11,21 @@
     "stemHeightFromDialSeatMm": {
       "value": 2.3,
       "assumed": true,
-      "note": "Approximate mid-range stem plane; verify exact SII technical drawing casing offset before Phase 3."
+      "note": "Approximate mid-range stem plane for standard 27.4 mm automatic chassis (~representative)."
     },
     "handPinionPostSizesMm": {
       "hour": 1.5,
       "minute": 0.89,
       "seconds": 0.21,
       "assumed": true,
-      "note": "Standard NH-series nominal hand-hole sizes (1.50 / 0.88-0.89 / 0.198-0.21 mm); verify vendor tolerance specs."
+      "note": "Standard CB-Series mechanical nominal hand-hole sizes (1.50 / 0.89 / 0.21 mm)."
     }
   },
   "baselineSpecs": {
     "beatRateVph": 21600,
     "frequencyHz": 3,
     "beatsPerSecond": 6,
-    "liftAngleDeg": 53,
+    "liftAngleDeg": 52,
     "powerReserveHours": 41,
     "powerReserveApprox": true,
     "jewels": 24,
@@ -37,7 +37,7 @@
     "features": [
       "hacking",
       "handWinding",
-      "magicLeverBidirectional"
+      "twinPawlBidirectional"
     ]
   },
   "kinematics": {
@@ -165,7 +165,7 @@
       "dependsOn": ["mainplate"],
       "requiredTool": "tweezers",
       "requiresOil": true,
-      "oilType": "Moebius 8200 / HP-1300 (barrel wall braking & arbor pivots)",
+      "oilType": "Oiler B (Heavy synthetic oil for barrel arbor pivots & high-load surfaces)",
       "consequenceIfSkippedOrWrong": "Dry barrel arbor increases friction, collapses amplitude (<200 deg), and causes premature power-reserve drop.",
       "explodedOffsetY": 2.2
     },
@@ -176,7 +176,7 @@
       "dependsOn": ["mainplate"],
       "requiredTool": "tweezers",
       "requiresOil": true,
-      "oilType": "Moebius HP-1300 (center arbor & cannon pinion friction fit)",
+      "oilType": "Oiler B (Heavy oil on center arbor & cannon pinion friction fit)",
       "consequenceIfSkippedOrWrong": "Minute hand slips during setting or stalls under high torque load.",
       "explodedOffsetY": 3.4
     },
@@ -198,7 +198,7 @@
       "dependsOn": ["going_train_wheels"],
       "requiredTool": "screwdriver",
       "requiresOil": true,
-      "oilType": "Moebius 9010 (upper train & escape wheel jewel pivots)",
+      "oilType": "Oiler A (Light synthetic oil for upper train & escape wheel jewel pivots)",
       "consequenceIfSkippedOrWrong": "Unsecured or dry upper pivots bind gear train endshake, causing irregular rate spikes and train stoppage.",
       "explodedOffsetY": 6.4
     },
@@ -209,7 +209,7 @@
       "dependsOn": ["mainplate", "mainspring_barrel"],
       "requiredTool": "tweezers",
       "requiresOil": true,
-      "oilType": "Moebius 9504 / HP-1300 (sliding clutch, yoke & setting lever)",
+      "oilType": "Oiler B (Heavy high-pressure grease/oil on sliding clutch, yoke & setting lever)",
       "consequenceIfSkippedOrWrong": "Rough crown winding, jammed time-setting detent, or failed hacking lever engagement.",
       "explodedOffsetY": 2.8
     },
@@ -220,7 +220,7 @@
       "dependsOn": ["center_wheel", "keyless_works"],
       "requiredTool": "tweezers",
       "requiresOil": true,
-      "oilType": "Moebius 9010 / HP-1300 (minute wheel post)",
+      "oilType": "Oiler A / Oiler B (minute wheel post)",
       "consequenceIfSkippedOrWrong": "Hour hand fails to advance at 12:1 reduction or binds near midnight date changeover.",
       "explodedOffsetY": -1.8
     },
@@ -231,7 +231,7 @@
       "dependsOn": ["train_wheel_bridge"],
       "requiredTool": "oiler",
       "requiresOil": true,
-      "oilType": "Moebius 9415 (escape wheel teeth / pallet jewel impulse faces)",
+      "oilType": "Oiler A (Light oil micro-drop on escape wheel teeth / pallet jewel impulse faces)",
       "consequenceIfSkippedOrWrong": "Dry pallet stones cause rapid wear, poor impulse transfer, amplitude loss, and audible beat irregularity.",
       "explodedOffsetY": 7.6
     },
@@ -242,18 +242,18 @@
       "dependsOn": ["pallet_fork_bridge"],
       "requiredTool": "screwdriver",
       "requiresOil": true,
-      "oilType": "Moebius 9010 (Diashock cap jewels, top & bottom)",
+      "oilType": "Oiler A (Light synthetic oil on spring-jewel shock mount cap jewels)",
       "consequenceIfSkippedOrWrong": "Unseated or dry cap jewels create positional rate swings (>60 s/day), severe beat error, or stopped oscillation.",
       "explodedOffsetY": 9.2
     },
     {
       "id": "automatic_module",
-      "name": "Magic Lever & Automatic Winding Bridge",
+      "name": "Twin-Pawl Lever & Automatic Winding Bridge",
       "layer": "automatic",
       "dependsOn": ["train_wheel_bridge", "keyless_works"],
       "requiredTool": "screwdriver",
       "requiresOil": true,
-      "oilType": "Moebius HP-1300 (magic lever pawls & reduction wheel pivots)",
+      "oilType": "Oiler B (Heavy oil on twin-pawl eccentric & reduction wheel pivots)",
       "consequenceIfSkippedOrWrong": "Manual winding still works, but wrist motion fails to wind the mainspring efficiently.",
       "explodedOffsetY": 10.6
     },
@@ -264,7 +264,7 @@
       "dependsOn": ["automatic_module"],
       "requiredTool": "screwdriver",
       "requiresOil": true,
-      "oilType": "Moebius 9010 (minimal rotor ball-bearing service)",
+      "oilType": "Oiler A (Light minimal rotor ball-bearing service)",
       "consequenceIfSkippedOrWrong": "Loose rotor scrapes caseback or stalls bidirectional winding.",
       "explodedOffsetY": 12.2
     },
@@ -319,7 +319,7 @@
       "dependsOn": ["seconds_hand", "oscillating_weight"],
       "requiredTool": "stem_cutter",
       "requiresOil": true,
-      "oilType": "Silicone Fomblin/DC-111 grease (crown tube & caseback O-rings)",
+      "oilType": "Silicone O-ring grease (crown tube & caseback seals)",
       "consequenceIfSkippedOrWrong": "Over-long stem prevents crown screw-down; short stem fails to engage winding position; dry gasket compromises water resistance.",
       "explodedOffsetY": -8.2
     },
@@ -365,22 +365,22 @@
       }
     },
     {
-      "id": "tank_quartz_compact",
-      "displayName": "Compact Rectangular Tank Quartz Profile",
-      "silhouetteFamily": "rectangular_tank",
+      "id": "rect_quartz_compact",
+      "displayName": "CB-Q02 Slim Rectangular Quartz Profile",
+      "silhouetteFamily": "rectangular_brancard",
       "isPlaceholderProfile": true,
       "dimensionsAssumed": true,
       "dimensions": {
-        "widthMm": 15.15,
-        "lengthMm": 18.2,
-        "heightMm": 2.45,
+        "widthMm": 18.0,
+        "lengthMm": 21.0,
+        "heightMm": 2.6,
         "stemHeightFromDialSeatMm": 1.15,
         "handPinionPostSizesMm": {
           "hour": 1.2,
           "minute": 0.7,
           "seconds": null
         },
-        "note": "Assumed compact 2-hand Tank quartz silhouette (modeled after 6-3/4 x 8 ligne class movements); replace with exact chosen vendor datasheet values before Phase 3."
+        "note": "Representative 2-hand rectangular quartz silhouette for slim Brancard dress case profiles."
       },
       "baselineSpecs": {
         "beatRateVph": 3600,

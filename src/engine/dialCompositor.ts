@@ -28,13 +28,13 @@ export type DialTextFont = 'serif' | 'sans' | 'script' | 'mono'
 export interface DialRenderParams {
   dialId: DialFinishId
   shape: SilhouetteShape
-  aspectRatio: number // width / height (1 for round, ~0.8 for Tank)
+  aspectRatio: number // width / height (1 for round, ~0.8 for Brancard)
   indexStyle: DialIndexStyle
   showDateWindow: boolean
   lumeMode: boolean
   showSafeZones: boolean
   isObservatory?: boolean
-  isJourneCaliber?: boolean
+  isAtelier160Caliber?: boolean
   logoImage: HTMLImageElement | null
   logoTransform: {
     x: number // -100 .. 100
@@ -147,13 +147,13 @@ export function drawDialToCanvas(
         ctx.stroke()
       }
     }
-    // Signature sub-seconds ring (6h) + optional 160h Octa reserve sector (9h)
+    // Signature sub-seconds ring (6h) + optional 160h five-day reserve sector (9h)
     ctx.strokeStyle = '#94A3B8'
     ctx.lineWidth = 3
     ctx.beginPath()
     ctx.arc(cx, cy + size * 0.255, size * 0.13, 0, Math.PI * 2)
     ctx.stroke()
-    if (params.isJourneCaliber) {
+    if (params.isAtelier160Caliber) {
       ctx.beginPath()
       ctx.arc(cx - size * 0.24, cy, size * 0.14, -Math.PI * 0.35, Math.PI * 0.35)
       ctx.strokeStyle = '#1D4ED8'
@@ -164,7 +164,7 @@ export function drawDialToCanvas(
       ctx.textAlign = 'center'
       ctx.fillText('160h', cx - size * 0.21, cy + 4)
     }
-  } else if (dialMeta.textureKind === 'chrome_blue') {
+  } else if (dialMeta.textureKind === 'mirror_cobalt') {
     const grad = ctx.createLinearGradient(0, 0, size, size)
     grad.addColorStop(0, '#1E3A8A')
     grad.addColorStop(0.35, '#2563EB')
@@ -302,7 +302,7 @@ export function drawDialToCanvas(
       ctx.fillText(sub.labels[2], sub.sx, sub.sy + subR * 0.58)
       ctx.fillText(sub.labels[3], sub.sx - subR * 0.58, sub.sy)
     }
-  } else if (dialMeta.textureKind === 'snowflake') {
+  } else if (dialMeta.textureKind === 'frosted_drift') {
     const grad = ctx.createRadialGradient(cx, cy, size * 0.05, cx, cy, size * 0.62)
     grad.addColorStop(0, '#FFFFFF')
     grad.addColorStop(0.65, '#F1F5F9')
@@ -310,7 +310,7 @@ export function drawDialToCanvas(
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, size, size)
 
-    // Shinshu crinkled winter frost paper micro-texture
+    // Linear-frosted winter grain micro-texture
     for (let i = 0; i < 750; i += 1) {
       const rx = ((Math.sin(i * 17.31) * 43758.5453) % 1 + 1) % 1
       const ry = ((Math.sin(i * 53.77) * 28411.17) % 1 + 1) % 1
@@ -379,7 +379,7 @@ export function drawDialToCanvas(
       const halfW = size * 0.42
       const compX = 1 / Math.min(1, Math.max(0.68, params.aspectRatio))
 
-      // Cartier-style rectangular chemin-de-fer inner track
+      // Classic rectangular chemin-de-fer inner track
       ctx.strokeStyle = inkColor
       ctx.lineWidth = 3.5
       ctx.strokeRect(cx - halfW * 0.68, cy - halfH * 0.68, halfW * 1.36, halfH * 1.36)

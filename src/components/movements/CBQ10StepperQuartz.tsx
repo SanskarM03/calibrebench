@@ -1,5 +1,5 @@
 /**
- * WatchLab Dedicated Architecture: Seiko Quartz Cal. 7N42 (`seiko_7n42`).
+ * CalibreBench Dedicated Architecture: CB-Q10 Stepper Quartz (`cb_q10`).
  *
  * Signature physical features (ZERO barrel, balance wheel, pallet fork, or automatic rotor):
  * - Slim Ø 25.6 × 2.6 mm matte dielectric insulator baseplate
@@ -7,7 +7,7 @@
  * - Emerald-green FR4 PCB with gold traces & 15-stage CMOS divider IC
  * - Cylindrical vacuum-sealed 32,768 Hz quartz tuning-fork canister
  * - Exposed wound copper electromagnetic coil bobbin + U-shaped notched soft-iron stator
- * - 2-pole Lavet magnetic stepper rotor flipping instantaneously 180° every 1.0 s
+ * - 2-pole electromagnetic stepper rotor flipping instantaneously 180° every 1.0 s
  * - Pulsing golden electromagnetic trace highlight showing 32,768 Hz -> 1 Hz energy pulse
  */
 
@@ -29,7 +29,7 @@ import {
   type MovementComponentProps,
 } from './sharedParts'
 
-export function SeikoQuartz7N42Movement({
+export function CBQ10StepperQuartzMovement({
   mode,
   explodeAmount = 0,
   layerVisibility = { bridges: true, mainplate: true },
@@ -46,7 +46,7 @@ export function SeikoQuartz7N42Movement({
     trainBridge: createGearGeometry(24, 3.8, 3.6, 0.18, 3, 0.28),
   }))
 
-  const lavetRef = useRef<THREE.Group>(null)
+  const stepperRef = useRef<THREE.Group>(null)
   const centerRef = useRef<THREE.Mesh>(null)
   const interRef = useRef<THREE.Mesh>(null)
   const fourthRef = useRef<THREE.Mesh>(null)
@@ -63,7 +63,7 @@ export function SeikoQuartz7N42Movement({
       isOperational,
     })
 
-    if (lavetRef.current) lavetRef.current.rotation.y = pose.lavetStepperAngleRad
+    if (stepperRef.current) stepperRef.current.rotation.y = pose.stepperAngleRad
     if (fourthRef.current) fourthRef.current.rotation.y = pose.quartzSecondsAngleRad
     if (interRef.current) interRef.current.rotation.y = -pose.quartzSecondsAngleRad / 4
     if (centerRef.current) centerRef.current.rotation.y = pose.centerWheelAngleRad
@@ -93,7 +93,6 @@ export function SeikoQuartz7N42Movement({
 
   return (
     <group>
-      {/* Slim Matte Insulator Carrier Baseplate (Ø 25.6 mm -> radius 12.8) */}
       {(layerVisibility.mainplate ?? true) && stepVisible(installedSteps, 'mainplate') && (
         <group>
           <mesh position={[0, yPlate, 0]} receiveShadow>
@@ -107,7 +106,6 @@ export function SeikoQuartz7N42Movement({
         </group>
       )}
 
-      {/* Slim Setting Crown */}
       {stepVisible(installedSteps, 'dial_hands', 'case_caseback', 'mainplate') && (
         <group ref={crownRef} position={[-13.8, 0.4 + e * 1.2, 0]} onClick={click('crown_stem')}>
           <mesh position={[2.5, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
@@ -121,7 +119,6 @@ export function SeikoQuartz7N42Movement({
         </group>
       )}
 
-      {/* Minimal Low-Inertia Quartz Stepping Gear Train (No Barrel / No Escapement) */}
       {stepVisible(installedSteps, 'gear_train') && (
         <group position={[0, yTrain, 0]}>
           <mesh ref={centerRef} geometry={geos.centerWheel} position={[0, 0, 0]} onClick={click('center_wheel')}>
@@ -136,7 +133,6 @@ export function SeikoQuartz7N42Movement({
         </group>
       )}
 
-      {/* Lightweight Resin/Nickel Retaining Bridge */}
       {(layerVisibility.bridges ?? true) && stepVisible(installedSteps, 'train_bridge') && (
         <group position={[1.8, yTrain + 0.48, 1.2]} onClick={click('pcb_ic')}>
           <mesh castShadow>
@@ -148,16 +144,14 @@ export function SeikoQuartz7N42Movement({
         </group>
       )}
 
-      {/* 2-Pole Lavet Magnetic Stepper Rotor (180°/sec flip) + U-Notched Iron Stator */}
       {stepVisible(installedSteps, 'stepper_rotor') && (
         <group
-          ref={lavetRef}
+          ref={stepperRef}
           position={[4.8, yStator, 1.4]}
-          onClick={click('lavet_rotor')}
+          onClick={click('stepper_rotor')}
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
         >
-          {/* Magnetized permanent rotor drum with red North / blue South polarity tabs */}
           <mesh castShadow>
             <cylinderGeometry args={[1.05, 1.05, 0.34, 24]} />
             <meshStandardMaterial color="#1E293B" metalness={0.45} roughness={0.35} />
@@ -178,7 +172,7 @@ export function SeikoQuartz7N42Movement({
           geometry={geos.uStator}
           position={[4.8, yStator, -0.8]}
           rotation={[0, Math.PI * 0.5, 0]}
-          onClick={click('lavet_rotor')}
+          onClick={click('stepper_rotor')}
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
         >
@@ -186,7 +180,6 @@ export function SeikoQuartz7N42Movement({
         </mesh>
       )}
 
-      {/* Exposed Wound Copper Electromagnetic Coil Bobbin */}
       {stepVisible(installedSteps, 'copper_coil') && (
         <group>
           <WoundCopperCoil
@@ -196,7 +189,6 @@ export function SeikoQuartz7N42Movement({
             radius={1.1}
             onClick={() => onSelectPart?.('copper_coil')}
           />
-          {/* Pulsing 1 Hz Electromagnetic Flux Halo around coil -> stator path */}
           <mesh
             ref={coilGlowRef}
             position={[4.8, yCoil + 0.05, -2.1]}
@@ -217,7 +209,6 @@ export function SeikoQuartz7N42Movement({
         </group>
       )}
 
-      {/* Emerald-Green FR4 PCB, Gold Signal Traces, 15-Stage CMOS Divider IC & Quartz Tuning Fork Tube */}
       {stepVisible(installedSteps, 'pcb_quartz') && (
         <group>
           <GreenPCBWithIC
@@ -232,7 +223,6 @@ export function SeikoQuartz7N42Movement({
             rotationY={0.32}
             onClick={() => onSelectPart?.('quartz_canister')}
           />
-          {/* Gold conductor ribbon linking PCB -> Copper Coil */}
           <mesh position={[1.2, yPcb + 0.04, -1.6]} rotation={[0, -0.55, 0]}>
             <boxGeometry args={[7.2, 0.06, 0.42]} />
             <meshStandardMaterial color="#E3C068" metalness={0.92} roughness={0.18} />
@@ -240,7 +230,6 @@ export function SeikoQuartz7N42Movement({
         </group>
       )}
 
-      {/* SR920SW Silver-Oxide Coin Cell + Spring `+` Clamp */}
       {stepVisible(installedSteps, 'battery_clamp') && (
         <CoinBatteryWithClip
           position={[-4.6, yCell, -4.4]}

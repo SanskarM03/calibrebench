@@ -1,12 +1,12 @@
 /**
- * WatchLab Dedicated Architecture: Rolex Calibre 3235 (`rolex_3235`).
+ * CalibreBench Dedicated Architecture: CB-288 Overcoil Lattice (`cb_288`).
  *
  * Signature physical features:
- * - ZERO Magic Lever — twin crimson/magenta anodized reversing wheels (#E11D48) driven by rotor
- * - Skeletonized lattice Chronergy nickel-phosphorus escape wheel & offset anchor fork
- * - Vivid electric-blue Parachrom hairspring with physically rising +Y Breguet overcoil
- * - Thick full-width chamfered traversing balance bridge (2 screws) + gold Microstella nuts
- * - Openworked ball-bearing Perpetual rotor showing steel center bearings
+ * - Twin crimson/magenta anodized reversing wheels (#E11D48) driven by rotor
+ * - Hollow-lattice nickel-phosphorus escape wheel & offset anchor fork
+ * - Vivid electric-blue alloy hairspring with physically rising +Y raised overcoil
+ * - Thick full-width chamfered traversing balance bridge (2 screws) + gold rim inertia nuts
+ * - Openworked ball-bearing oscillating rotor showing steel center bearings
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -14,17 +14,17 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useWatchStore } from '../../store/watchStore'
 import {
+  CB216_LAYOUT,
   createGearGeometry,
   createTrainBridgeGeometry,
   getMovementPalette,
-  NH35_LAYOUT,
 } from '../gearGeometry'
 import { createGenevaStripesTexture } from '../horologyTextures'
 import { MachinedMainplate } from '../MovementParts3D'
 import {
-  createBreguetOvercoilGeometry,
-  createChronergyEscapeGeometry,
   createCutoutRotorGeometry,
+  createHollowLatticeEscapeGeometry,
+  createRaisedOvercoilGeometry,
   RubyJewelCup,
   sampleCaliberPose,
   setHoverCursor,
@@ -34,7 +34,7 @@ import {
   type MovementComponentProps,
 } from './sharedParts'
 
-export function Rolex3235Movement({
+export function CB288OvercoilMovement({
   mode,
   theme,
   explodeAmount = 0,
@@ -56,7 +56,7 @@ export function Rolex3235Movement({
   }, [theme, isRealistic])
 
   const geos = useDisposedGeometries(() => {
-    const { radii } = NH35_LAYOUT
+    const { radii } = CB216_LAYOUT
     return {
       barrelDrum: createGearGeometry(72, radii.barrelOuter + 0.35, radii.barrelPitch + 0.1, 0.56, 0),
       ratchet: createGearGeometry(36, 4.45, 4.1, 0.28, 6, 0.34),
@@ -64,10 +64,10 @@ export function Rolex3235Movement({
       centerWheel: createGearGeometry(64, radii.centerPitch + 0.18, radii.centerPitch - 0.15, 0.28, 5, 0.26),
       thirdWheel: createGearGeometry(60, radii.thirdPitch + 0.16, radii.thirdPitch - 0.14, 0.26, 5, 0.26),
       fourthWheel: createGearGeometry(84, radii.fourthPitch + 0.14, radii.fourthPitch - 0.12, 0.25, 5, 0.26),
-      chronergyEscape: createChronergyEscapeGeometry(2.15, 0.2),
-      blueOvercoil: createBreguetOvercoilGeometry(0.45, 2.45, 5.2, 0.048),
+      latticeEscape: createHollowLatticeEscapeGeometry(2.15, 0.2),
+      blueOvercoil: createRaisedOvercoilGeometry(0.45, 2.45, 5.2, 0.048),
       trainBridge: createTrainBridgeGeometry(0.42),
-      perpetualRotor: createCutoutRotorGeometry(1.75, 12.85, 0.42, 3),
+      openRotor: createCutoutRotorGeometry(1.75, 12.85, 0.42, 3),
     }
   })
 
@@ -77,7 +77,7 @@ export function Rolex3235Movement({
   const cRef = useRef<THREE.Group>(null)
   const tRef = useRef<THREE.Group>(null)
   const fRef = useRef<THREE.Group>(null)
-  const chronRef = useRef<THREE.Mesh>(null)
+  const latRef = useRef<THREE.Mesh>(null)
   const forkRef = useRef<THREE.Group>(null)
   const balRef = useRef<THREE.Group>(null)
   const overcoilRef = useRef<THREE.Mesh>(null)
@@ -94,14 +94,14 @@ export function Rolex3235Movement({
       amplitudeOverrideDeg,
     })
 
-    const { meshOffsets } = NH35_LAYOUT
+    const { meshOffsets } = CB216_LAYOUT
     if (barrelRef.current) barrelRef.current.rotation.y = meshOffsets.barrel + pose.barrelAngleRad
     if (rev1Ref.current) rev1Ref.current.rotation.y = pose.reversingWheel1AngleRad
     if (rev2Ref.current) rev2Ref.current.rotation.y = pose.reversingWheel2AngleRad
     if (cRef.current) cRef.current.rotation.y = meshOffsets.center + pose.centerWheelAngleRad
     if (tRef.current) tRef.current.rotation.y = meshOffsets.third + pose.thirdWheelAngleRad
     if (fRef.current) fRef.current.rotation.y = meshOffsets.fourth + pose.fourthWheelAngleRad
-    if (chronRef.current) chronRef.current.rotation.y = meshOffsets.escape + pose.escapeWheelAngleRad
+    if (latRef.current) latRef.current.rotation.y = meshOffsets.escape + pose.escapeWheelAngleRad
     if (forkRef.current) forkRef.current.rotation.y = pose.palletForkAngleRad
     if (balRef.current) balRef.current.rotation.y = pose.balanceWheelAngleRad
     if (overcoilRef.current) overcoilRef.current.scale.set(pose.hairspringScale, 1, pose.hairspringScale)
@@ -117,7 +117,7 @@ export function Rolex3235Movement({
 
   const yB = 0.98 + e * 2.5
   const yTrain = 1.62 + e * 4.6
-  const yChron = 2.52 + e * 7.2
+  const yEsc = 2.52 + e * 7.2
   const yBridge = 2.98 + e * 9.0
   const yRev = 3.42 + e * 10.2
   const yBal = 3.25 + e * 11.4
@@ -154,7 +154,7 @@ export function Rolex3235Movement({
       {stepVisible(installedSteps, 'barrel') && (
         <group
           ref={barrelRef}
-          position={[NH35_LAYOUT.barrel[0], yB, NH35_LAYOUT.barrel[1]]}
+          position={[CB216_LAYOUT.barrel[0], yB, CB216_LAYOUT.barrel[1]]}
           onClick={click('mainspring_barrel')}
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
@@ -169,7 +169,7 @@ export function Rolex3235Movement({
         </group>
       )}
 
-      {/* Going Train + Skeletonized Chronergy Escape Wheel */}
+      {/* Going Train + Skeletonized Hollow-Lattice Escape Wheel */}
       {stepVisible(installedSteps, 'gear_train') && (
         <group>
           <group ref={cRef} position={[0, yTrain, 0]} onClick={click('center_wheel')}>
@@ -177,20 +177,20 @@ export function Rolex3235Movement({
               <meshStandardMaterial color={palette.centerWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
             </mesh>
           </group>
-          <group ref={tRef} position={[NH35_LAYOUT.third[0], yTrain + 0.3, NH35_LAYOUT.third[1]]} onClick={click('third_wheel')}>
+          <group ref={tRef} position={[CB216_LAYOUT.third[0], yTrain + 0.3, CB216_LAYOUT.third[1]]} onClick={click('third_wheel')}>
             <mesh geometry={geos.thirdWheel} castShadow>
               <meshStandardMaterial color={palette.thirdWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
             </mesh>
           </group>
-          <group ref={fRef} position={[NH35_LAYOUT.fourth[0], yTrain + 0.58, NH35_LAYOUT.fourth[1]]} onClick={click('fourth_wheel')}>
+          <group ref={fRef} position={[CB216_LAYOUT.fourth[0], yTrain + 0.58, CB216_LAYOUT.fourth[1]]} onClick={click('fourth_wheel')}>
             <mesh geometry={geos.fourthWheel} castShadow>
               <meshStandardMaterial color={palette.fourthWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
             </mesh>
           </group>
           <mesh
-            ref={chronRef}
-            geometry={geos.chronergyEscape}
-            position={[NH35_LAYOUT.escape[0], yChron, NH35_LAYOUT.escape[1]]}
+            ref={latRef}
+            geometry={geos.latticeEscape}
+            position={[CB216_LAYOUT.escape[0], yEsc, CB216_LAYOUT.escape[1]]}
             onClick={click('escape_wheel')}
             onPointerOver={() => setHoverCursor(true)}
             onPointerOut={() => setHoverCursor(false)}
@@ -200,11 +200,11 @@ export function Rolex3235Movement({
         </group>
       )}
 
-      {/* Chronergy Offset Skeleton Fork */}
+      {/* Hollow-Lattice Offset Skeleton Fork */}
       {stepVisible(installedSteps, 'pallet_fork') && (
         <group
           ref={forkRef}
-          position={[NH35_LAYOUT.pallet[0], yChron + 0.06, NH35_LAYOUT.pallet[1]]}
+          position={[CB216_LAYOUT.pallet[0], yEsc + 0.06, CB216_LAYOUT.pallet[1]]}
           onClick={click('pallet_fork')}
         >
           <mesh position={[-1.7, 0, 0]}>
@@ -227,20 +227,20 @@ export function Rolex3235Movement({
         <group position={[0, yBridge, 0]}>
           <mesh geometry={geos.trainBridge} receiveShadow castShadow>
             <meshStandardMaterial
-              key={stripeTex?.uuid ?? 'rx-tb'}
+              key={stripeTex?.uuid ?? 'cb288-tb'}
               color={stripeTex && isRealistic ? '#ffffff' : palette.bridge}
               map={stripeTex ?? undefined}
               metalness={palette.metalnessBridge}
               roughness={palette.roughnessBridge}
             />
           </mesh>
-          {[NH35_LAYOUT.center, NH35_LAYOUT.third, NH35_LAYOUT.fourth].map(([jx, jz], i) => (
+          {[CB216_LAYOUT.center, CB216_LAYOUT.third, CB216_LAYOUT.fourth].map(([jx, jz], i) => (
             <RubyJewelCup key={i} position={[jx, 0.24, jz]} color={palette.jewel} />
           ))}
         </group>
       )}
 
-      {/* NO MAGIC LEVER: UNMISTAKABLE TWIN CRIMSON/MAGENTA ANODIZED REVERSING WHEELS */}
+      {/* TWIN CRIMSON/MAGENTA ANODIZED REVERSING WHEELS */}
       {stepVisible(installedSteps, 'magic_lever', 'ratchet_click') && (
         <group position={[-1.4, yRev, -7.8]}>
           {[
@@ -258,7 +258,6 @@ export function Rolex3235Movement({
               <mesh geometry={geos.reverserWheel} castShadow>
                 <meshStandardMaterial color="#E11D48" metalness={0.62} roughness={0.24} />
               </mesh>
-              {/* Inner clutch pawl hub */}
               <mesh position={[0, 0.16, 0]}>
                 <cylinderGeometry args={[0.58, 0.58, 0.16, 16]} />
                 <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} />
@@ -266,7 +265,6 @@ export function Rolex3235Movement({
               <RubyJewelCup position={[0, 0.26, 0]} color="#FB7185" radius={0.26} />
             </group>
           ))}
-          {/* Reversing bridge plate retaining twin crimson gears */}
           <mesh position={[0, 0.28, 0.6]} castShadow>
             <boxGeometry args={[5.6, 0.18, 1.55]} />
             <meshStandardMaterial color={palette.bridge} metalness={0.86} roughness={0.26} />
@@ -274,13 +272,13 @@ export function Rolex3235Movement({
         </group>
       )}
 
-      {/* BLUE PARACHROM OVERCOIL BALANCE + THICK TRAVERSING BRIDGE + MICROSTELLA NUTS */}
+      {/* BLUE ALLOY OVERCOIL BALANCE + THICK TRAVERSING BRIDGE + RIM INERTIA NUTS */}
       {stepVisible(installedSteps, 'balance_assembly') && (
         <group>
-          <group position={[NH35_LAYOUT.balance[0], yBal, NH35_LAYOUT.balance[1]]}>
+          <group position={[CB216_LAYOUT.balance[0], yBal, CB216_LAYOUT.balance[1]]}>
             <group
               ref={balRef}
-              onClick={click('blue_parachrom')}
+              onClick={click('blue_overcoil')}
               onPointerOver={() => setHoverCursor(true)}
               onPointerOut={() => setHoverCursor(false)}
             >
@@ -294,7 +292,6 @@ export function Rolex3235Movement({
                   <meshStandardMaterial color="#E3C068" metalness={0.88} roughness={0.22} />
                 </mesh>
               ))}
-              {/* 4 Gold Microstella Regulating Star Nuts inside Balance Rim */}
               {Array.from({ length: 4 }).map((_, i) => {
                 const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25
                 return (
@@ -306,20 +303,18 @@ export function Rolex3235Movement({
               })}
             </group>
 
-            {/* Vivid Electric-Blue Parachrom Hairspring Rising Physically in +Y Breguet Overcoil! */}
             <mesh
               ref={overcoilRef}
               geometry={geos.blueOvercoil}
               position={[0, 0.26, 0]}
-              onClick={click('blue_parachrom')}
+              onClick={click('blue_overcoil')}
             >
               <meshStandardMaterial color="#2563EB" metalness={0.78} roughness={0.18} emissive="#1D4ED8" emissiveIntensity={0.22} />
             </mesh>
           </group>
 
-          {/* Thick Chamfered Traversing Balance Bridge (Secured at BOTH ends w/ 2 screws) */}
           {(layerVisibility.bridges ?? true) && (
-            <group position={[NH35_LAYOUT.balance[0], yBal + 0.78, NH35_LAYOUT.balance[1]]} rotation={[0, -0.22, 0]}>
+            <group position={[CB216_LAYOUT.balance[0], yBal + 0.78, CB216_LAYOUT.balance[1]]} rotation={[0, -0.22, 0]}>
               <mesh castShadow receiveShadow>
                 <boxGeometry args={[13.6, 0.52, 2.55]} />
                 <meshStandardMaterial color={palette.bridge} metalness={0.88} roughness={0.24} />
@@ -332,7 +327,7 @@ export function Rolex3235Movement({
         </group>
       )}
 
-      {/* Openworked Ball-Bearing Perpetual Rotor (Showing 7 Center Steel Balls!) */}
+      {/* Openworked Ball-Bearing Oscillating Rotor */}
       {(layerVisibility.rotor ?? true) && stepVisible(installedSteps, 'rotor') && (
         <group
           ref={rotorRef}
@@ -345,7 +340,7 @@ export function Rolex3235Movement({
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
         >
-          <mesh geometry={geos.perpetualRotor} castShadow>
+          <mesh geometry={geos.openRotor} castShadow>
             <meshStandardMaterial
               color={palette.rotor}
               metalness={0.88}
@@ -354,7 +349,6 @@ export function Rolex3235Movement({
               opacity={mode === 'educational' ? 0.76 : 0.94}
             />
           </mesh>
-          {/* Central Steel Ball-Bearing Race with 7 Exposed Bearing Balls */}
           <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.92, 1.72, 28]} />
             <meshStandardMaterial color="#94A3B8" metalness={0.88} roughness={0.26} side={THREE.DoubleSide} />

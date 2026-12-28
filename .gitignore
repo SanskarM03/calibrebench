@@ -6,6 +6,9 @@ dist/
 dist-ssr/
 *.tsbuildinfo
 
+# Private local research notes
+docs/REFERENCE.md
+
 # Environment & local files
 .env
 .env.*

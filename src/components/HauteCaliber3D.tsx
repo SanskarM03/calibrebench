@@ -23,7 +23,7 @@ import {
 
 export interface CaliberVisualTheme extends MovementPaletteConfig {
   siBlackHairspring?: boolean
-  blueParachromHairspring?: boolean
+  blueOvercoilHairspring?: boolean
   roseGoldMovement?: boolean
   bluedTitaniumPlate?: boolean
   crimsonReversers?: boolean
@@ -36,15 +36,15 @@ export function getCaliberVisualPalette(
 ): CaliberVisualTheme {
   const base = getMovementPalette(mode)
   if (mode === 'educational') {
-    if (caliberId === 'rolex_3235') {
+    if (caliberId === 'cb_288') {
       return {
         ...base,
         hairspring: '#2563EB',
-        blueParachromHairspring: true,
+        blueOvercoilHairspring: true,
         crimsonReversers: true,
       }
     }
-    if (caliberId === 'omega_8900') {
+    if (caliberId === 'cb_252') {
       return {
         ...base,
         hairspring: '#22262E',
@@ -52,7 +52,7 @@ export function getCaliberVisualPalette(
         blackenedBalanceBridge: true,
       }
     }
-    if (caliberId === 'fpj_1300_3') {
+    if (caliberId === 'cb_160r') {
       return {
         ...base,
         mainplate: '#C98F7E',
@@ -61,7 +61,7 @@ export function getCaliberVisualPalette(
         roseGoldMovement: true,
       }
     }
-    if (caliberId === 'jacob_jcam11') {
+    if (caliberId === 'cb_ot4') {
       return {
         ...base,
         mainplate: '#1E3A6D',
@@ -73,7 +73,7 @@ export function getCaliberVisualPalette(
   }
 
   switch (caliberId) {
-    case 'omega_8900':
+    case 'cb_252':
       return {
         ...base,
         hairspring: '#1A1E26',
@@ -82,15 +82,15 @@ export function getCaliberVisualPalette(
         siBlackHairspring: true,
         blackenedBalanceBridge: true,
       }
-    case 'rolex_3235':
+    case 'cb_288':
       return {
         ...base,
         hairspring: '#2563EB',
         rotor: '#CFD5DF',
-        blueParachromHairspring: true,
+        blueOvercoilHairspring: true,
         crimsonReversers: true,
       }
-    case 'jlc_899':
+    case 'cb_33u':
       return {
         ...base,
         mainplate: '#C2C8D1',
@@ -98,7 +98,7 @@ export function getCaliberVisualPalette(
         rotor: '#DDA08E',
         rotorRim: '#E3C068',
       }
-    case 'fpj_1300_3':
+    case 'cb_160r':
       return {
         ...base,
         mainplate: '#D69987',
@@ -108,7 +108,7 @@ export function getCaliberVisualPalette(
         rotorRim: '#C8A14B',
         roseGoldMovement: true,
       }
-    case 'jacob_jcam11':
+    case 'cb_ot4':
       return {
         ...base,
         mainplate: '#172554',
@@ -117,22 +117,22 @@ export function getCaliberVisualPalette(
         hairspring: '#38BDF8',
         bluedTitaniumPlate: true,
       }
-    case 'seiko_7n42':
-    case 'tank_quartz_slim':
+    case 'cb_q10':
+    case 'cb_q02':
       return {
         ...base,
         mainplate: '#334155',
         bridge: '#94A3B8',
         barrel: '#CBD5E1',
       }
-    case 'seiko_vk63':
+    case 'cb_hc5':
       return {
         ...base,
         mainplate: '#3F4A5C',
         bridge: '#CBD5E1',
         barrel: '#B87333',
       }
-    case 'gs_9r65':
+    case 'cb_eg72':
       return {
         ...base,
         mainplate: '#CFD6DF',
@@ -140,14 +140,14 @@ export function getCaliberVisualPalette(
         rotor: '#C5CCD6',
         rotorRim: '#94A3B8',
       }
-    case 'seiko_nh35':
+    case 'cb_216':
     default:
       return base
   }
 }
 
 /**
- * Generates an Earth globe CanvasTexture cleanly for the Astronomia rotating globe satellite.
+ * Generates an Earth globe CanvasTexture cleanly for the CB-OT4 rotating globe satellite.
  */
 function createEarthGlobeCanvasTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -211,7 +211,7 @@ function createEarthGlobeCanvasTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates an aventurine night-sky baseplate CanvasTexture for JCAM11.
+ * Generates an aventurine night-sky baseplate CanvasTexture for CB-OT4.
  */
 function createStarryCelestialTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -257,7 +257,7 @@ function createStarryCelestialTexture(): THREE.CanvasTexture {
   return tex
 }
 
-export interface AstronomiaOrbitalProps {
+export interface OrbitalTourbillonProps {
   scale?: number
   yOffset?: number
   educational?: boolean
@@ -276,7 +276,7 @@ export interface AstronomiaOrbitalProps {
 }
 
 /**
- * Full 3D rotating 4-arm Astronomia Orbital Tourbillon carrier:
+ * Full 3D rotating 4-arm CB-OT4 Orbital Tourbillon carrier:
  * - Blued-titanium star celestial baseplate (flat in XZ)
  * - 4-arm orbital carrier revolving cleanly around Y
  * - Arm 1: 60-second spinning Flying Tourbillon cage w/ inner oscillating balance wheel
@@ -284,7 +284,7 @@ export interface AstronomiaOrbitalProps {
  * - Arm 3: Differential counter-rotating mini hour/minute dial (always upright!)
  * - Arm 4: Rotating faceted diamond sphere
  */
-export function AstronomiaOrbitalAssembly({
+export function OrbitalTourbillonAssembly({
   scale = 1,
   yOffset = 0,
   educational = false,
@@ -293,7 +293,7 @@ export function AstronomiaOrbitalAssembly({
   interactive = false,
   phaseOverride,
   amplitudeScale = 1,
-}: AstronomiaOrbitalProps) {
+}: OrbitalTourbillonProps) {
   const showBase = visibleParts?.baseplate ?? true
   const showCarrier = visibleParts?.carrier ?? true
   const showTourb = visibleParts?.tourbillon ?? true
@@ -578,7 +578,7 @@ export function AstronomiaOrbitalAssembly({
             </group>
           )}
 
-          {/* Arm 4 (-Z): Faceted Jacob-Cut Diamond Sphere */}
+          {/* Arm 4 (-Z): Faceted Observatory Diamond Sphere */}
           {showDiamond && (
             <group position={[0, 0.95, -6.9]} onClick={clickPart('rotor')}>
               <mesh ref={diamondRef} geometry={geoms.diamond}>

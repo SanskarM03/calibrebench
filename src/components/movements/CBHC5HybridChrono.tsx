@@ -1,5 +1,5 @@
 /**
- * WatchLab Dedicated Architecture: Seiko Meca-Quartz Chrono Cal. VK63 (`seiko_vk63`).
+ * CalibreBench Dedicated Architecture: CB-HC5 Hybrid Chrono (`cb_hc5`).
  *
  * Signature physical features (Two Distinct Stacked Decks!):
  * - Lower Electronic Quartz Deck: SR936SW coin cell, crescent green PCB/IC, quartz tube, TWO copper coils
@@ -28,7 +28,7 @@ import {
   type MovementComponentProps,
 } from './sharedParts'
 
-export function SeikoMecaQuartzVK63Movement({
+export function CBHC5HybridChronoMovement({
   mode,
   explodeAmount = 0,
   layerVisibility = { bridges: true, mainplate: true },
@@ -88,7 +88,6 @@ export function SeikoMecaQuartzVK63Movement({
 
   return (
     <group>
-      {/* Dual-Tier Insulator & Brass Baseplate (Ø 30.8 mm -> radius 14.2) */}
       {(layerVisibility.mainplate ?? true) && stepVisible(installedSteps, 'mainplate') && (
         <group>
           <mesh position={[0, yBase, 0]} receiveShadow>
@@ -102,10 +101,8 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Lower Electronic Quartz Layer: Twin Copper Coils + Timekeeping Train */}
       {stepVisible(installedSteps, 'quartz_train') && (
         <group position={[0, yElec, 0]}>
-          {/* Coil 1: Timekeeping 1 Hz Coil */}
           <WoundCopperCoil
             position={[5.0, 0.1, -5.8]}
             rotationY={-0.3}
@@ -113,7 +110,6 @@ export function SeikoMecaQuartzVK63Movement({
             radius={0.92}
             onClick={() => onSelectPart?.('copper_coil')}
           />
-          {/* Coil 2: Dedicated 5 bps Chronograph Coil */}
           <WoundCopperCoil
             position={[6.2, 0.1, 4.8]}
             rotationY={0.45}
@@ -132,7 +128,6 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Electronic Crescent PCB + Quartz Crystal + SR936SW Battery */}
       {stepVisible(installedSteps, 'pcb_battery') && (
         <group>
           <GreenPCBWithIC
@@ -157,10 +152,8 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* UPPER MECHANICAL CHRONOGRAPH DECK: 3 HEART-SHAPED RESET CAMS */}
       {stepVisible(installedSteps, 'chrono_cams') && (
         <group position={[0, yMechCams, 0]}>
-          {/* Center Chrono Wheel + Heart Cam 1 (Zero Reset) */}
           <group
             ref={centerChronoRef}
             position={[0, 0, 0]}
@@ -176,7 +169,6 @@ export function SeikoMecaQuartzVK63Movement({
             </mesh>
           </group>
 
-          {/* 9 o'clock 60-Min Chrono Register + Heart Cam 2 */}
           <group ref={minChronoRef} position={[-6.4, 0, 0]} onClick={click('heart_cams')}>
             <mesh geometry={geos.subWheel60m} castShadow>
               <meshStandardMaterial color={isEd ? '#D3A832' : '#CBD5E1'} metalness={0.85} roughness={0.24} />
@@ -186,7 +178,6 @@ export function SeikoMecaQuartzVK63Movement({
             </mesh>
           </group>
 
-          {/* 3 o'clock 24h Sub-Register + Heart Cam 3 */}
           <group ref={hour24Ref} position={[6.4, 0, 0]} onClick={click('heart_cams')}>
             <mesh geometry={geos.subWheel24h} castShadow>
               <meshStandardMaterial color={isEd ? '#6D9C37' : '#CBD5E1'} metalness={0.85} roughness={0.24} />
@@ -198,7 +189,6 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Pivoting 2 o'clock Start/Stop Mechanical Operating Lever */}
       {stepVisible(installedSteps, 'start_stop_lever') && (
         <group
           ref={startLeverRef}
@@ -215,7 +205,6 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Fine Wire Return Springs */}
       {stepVisible(installedSteps, 'return_springs') && (
         <group position={[2.8, yLevers - 0.05, 5.2]}>
           <mesh rotation={[0, 0.45, 0]}>
@@ -229,7 +218,6 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Broad Dual-Beak Mechanical Zero-Reset Hammer Facing All 3 Heart Cams */}
       {stepVisible(installedSteps, 'reset_hammer') && (
         <group
           ref={hammerRef}
@@ -238,12 +226,10 @@ export function SeikoMecaQuartzVK63Movement({
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
         >
-          {/* Main hammer cross-yoke spanning left, center & right heart cams */}
           <mesh position={[0, 0, 0]} castShadow>
             <boxGeometry args={[13.8, 0.28, 1.15]} />
             <meshStandardMaterial color={isEd ? '#F06449' : '#E2E8F0'} metalness={0.88} roughness={0.22} />
           </mesh>
-          {/* 3 Striking Hammer Beaks aimed directly at Heart Cams */}
           {[-6.4, 0, 6.4].map((hx, idx) => (
             <mesh key={idx} position={[hx, 0, -1.05]} castShadow>
               <boxGeometry args={[1.1, 0.28, 1.55]} />
@@ -253,7 +239,6 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Upper Brushed-Steel Mechanical Chrono Deck Retaining Bridge */}
       {(layerVisibility.bridges ?? true) && stepVisible(installedSteps, 'chrono_bridge') && (
         <group position={[0, yDeck, 0]}>
           <mesh position={[0, 0, 2.2]} castShadow receiveShadow>
@@ -265,7 +250,6 @@ export function SeikoMecaQuartzVK63Movement({
         </group>
       )}
 
-      {/* Crown & Twin Chrono Pump Pushers on 3 o'clock edge */}
       {stepVisible(installedSteps, 'case_pushers', 'mainplate') && (
         <group>
           <group ref={crownRef} position={[-15.2, 0.8 + e * 1.4, 0]} onClick={click('crown_stem')}>
@@ -278,7 +262,6 @@ export function SeikoMecaQuartzVK63Movement({
               <meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.2} />
             </mesh>
           </group>
-          {/* 2h Start/Stop & 4h Reset Pushers visually mounted at -X side/radial (+X when flipped) */}
           {[-4.2, 4.2].map((pz, i) => (
             <mesh
               key={i}

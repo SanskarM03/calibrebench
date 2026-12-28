@@ -1,11 +1,11 @@
 /**
- * WatchLab — Design Mode: Custom Watch Studio, Fit Engine & 3D Signature Dial.
+ * CalibreBench — Design Mode: Custom Watch Studio, Fit Engine & 3D Signature Dial.
  *
  * Implements:
- * - Round (36 mm Dress / 40 mm Diver-Field) & Rectangular Tank (25.5x33.7 / 28x38 mm) cases
+ * - Round (36 mm Dress / 40 mm Diver-Field) & Rectangular Brancard (25.5x33.7 / 28x38 mm) cases
  * - Live offscreen 1024x1024 CanvasTexture dial & PNG signature compositor with foil tints & arc text
  * - Deterministic fit validation (COMPATIBILITY_RULES.md) with 3D collision wireframe visualizer
- * - Exhibition Caseback flip revealing the live-ticking NH35 movement + Open-Heart 6 o'clock window
+ * - Exhibition Caseback flip revealing the live-ticking CB-216 movement + Open-Heart 6 o'clock window
  * - Lume Night-Check, USD/INR cost toggle, Review & Export (JSON BOM + PNG snapshot), and 2D fallback
  */
 
@@ -187,7 +187,7 @@ function createContouredLugGeometry(
   return geom
 }
 
-function createTankFrameGeometry(
+function createRectFrameGeometry(
   outerW: number,
   outerH: number,
   innerW: number,
@@ -233,9 +233,9 @@ function createTankFrameGeometry(
 }
 
 /**
- * Rounded-rect UV-mapped dial face with normalized [0..1] UVs so Tank dials map edge-to-edge cleanly.
+ * Rounded-rect UV-mapped dial face with normalized [0..1] UVs so Brancard dials map edge-to-edge cleanly.
  */
-function createTankDialFaceGeometry(
+function createRectDialFaceGeometry(
   widthMm: number,
   heightMm: number,
   cornerRadius = 1.15,
@@ -270,9 +270,9 @@ function createTankDialFaceGeometry(
 }
 
 /**
- * Solid Tank dial backing plate sitting strictly underneath the UV dial face.
+ * Solid Rectangular dial backing plate sitting strictly underneath the UV dial face.
  */
-function createTankBackingGeometry(
+function createRectBackingGeometry(
   widthMm: number,
   heightMm: number,
   thickness = 0.44,
@@ -385,7 +385,7 @@ function StudioCameraRig({ viewSide }: { viewSide: 'front' | 'caseback' }) {
 }
 
 /**
- * Complete 3D procedural Watch Scene (Cases, Straps, Dial Texture, Hands, Internal NH35, Collision Ghost).
+ * Complete 3D procedural Watch Scene (Cases, Straps, Dial Texture, Hands, Internal Movement, Collision Ghost).
  */
 function CustomWatchScene3D({
   dialTexture,
@@ -430,10 +430,10 @@ function CustomWatchScene3D({
       : caseItem.exteriorStyle === 'observatory_dome'
         ? 5.8
         : Math.min(7.5, Math.max(4.0, caseItem.thicknessMm * 0.56))
-  const tankW = caseItem.widthMm ?? 25.5
-  const tankL = caseItem.lengthMm ?? 33.7
-  const tankDialW = caseItem.dialWindowWidthMm ?? 19.6
-  const tankDialH = caseItem.dialWindowHeightMm ?? 24.4
+  const rectW = caseItem.widthMm ?? 25.5
+  const rectL = caseItem.lengthMm ?? 33.7
+  const rectDialW = caseItem.dialWindowWidthMm ?? 19.6
+  const rectDialH = caseItem.dialWindowHeightMm ?? 24.4
 
   const lugHalfW = caseItem.lugWidthMm / 2
   const halfL2L = caseItem.lugToLugMm / 2
@@ -451,7 +451,7 @@ function CustomWatchScene3D({
         ? 1.15
         : handShape.id === 'baton'
           ? 0.72
-          : handShape.id === 'benz'
+        : handShape.id === 'ring_pointer'
             ? 1.05
             : 0.95
     const tipFactor = handShape.id === 'dauphine' ? 0.45 : 1.0
@@ -478,29 +478,29 @@ function CustomWatchScene3D({
         isObservatory ? dialR * 0.43 : dialR * 0.287,
       ),
 
-      tankMidCase: createTankFrameGeometry(
-        tankW,
-        tankL,
+      rectMidCase: createRectFrameGeometry(
+        rectW,
+        rectL,
         caseItem.cavityWidthMm ?? 21.2,
         caseItem.cavityLengthMm ?? 26.8,
         caseThick,
       ),
-      tankBrancard: createContouredLugGeometry(
-        tankL * 0.5 - 3.6,
+      rectBrancard: createContouredLugGeometry(
+        rectL * 0.5 - 3.6,
         halfL2L + 0.45,
         caseThick * 0.46,
         -caseThick * 0.44,
         2.35,
       ),
-      tankBezel: createTankFrameGeometry(
-        tankW - 0.45,
-        tankL - 1.1,
-        tankDialW,
-        tankDialH,
+      rectBezel: createRectFrameGeometry(
+        rectW - 0.45,
+        rectL - 1.1,
+        rectDialW,
+        rectDialH,
         0.95,
       ),
-      tankDialFace: createTankDialFaceGeometry(tankDialW, tankDialH, 1.15),
-      tankDialBacking: createTankBackingGeometry(tankDialW + 0.5, tankDialH + 0.5, 0.42),
+      rectDialFace: createRectDialFaceGeometry(rectDialW, rectDialH, 1.15),
+      rectDialBacking: createRectBackingGeometry(rectDialW + 0.5, rectDialH + 0.5, 0.42),
 
       // Ultra-clean zero-Z-fighting hand geometries (bevelEnabled: false)
       hourBlade: createWatchHandGeometry(
@@ -556,10 +556,10 @@ function CustomWatchScene3D({
     caseThick,
     lugHalfW,
     halfL2L,
-    tankW,
-    tankL,
-    tankDialW,
-    tankDialH,
+    rectW,
+    rectL,
+    rectDialW,
+    rectDialH,
     caseItem.cavityWidthMm,
     caseItem.cavityLengthMm,
     dialMeta.id,
@@ -638,7 +638,7 @@ function CustomWatchScene3D({
       const secAng =
         mov.engineType === 'meca_quartz'
           ? pose.chronoSecondsAngleRad
-          : mov.engineType === 'quartz' || mov.id === 'tank_quartz_slim'
+          : mov.engineType === 'quartz' || mov.id === 'cb_q02'
             ? pose.quartzSecondsAngleRad
             : pose.fourthWheelAngleRad
       secondsHandRef.current.rotation.y = -secAng
@@ -673,7 +673,7 @@ function CustomWatchScene3D({
       : '#F8F8F8'
 
   const strapHalfW = strap.widthMm / 2
-  const crownX = isRoundCase ? outerR + 0.95 : tankW / 2 + 0.85
+  const crownX = isRoundCase ? outerR + 0.95 : rectW / 2 + 0.85
   const showSec = Boolean(movement.handPostsMm.seconds !== null && design.showSecondsHand)
 
   const dialClearcoat =
@@ -903,14 +903,14 @@ function CustomWatchScene3D({
                 metalness={
                   bezel.style === 'dive' || bezel.style === 'tachymeter'
                     ? 0.25
-                    : caseItem.exteriorStyle === 'zaratsu'
+                    : caseItem.exteriorStyle === 'mirror_bevel'
                       ? 0.94
                       : caseFinish.metalness
                 }
                 roughness={
                   bezel.style === 'dive' || bezel.style === 'tachymeter'
                     ? 0.14
-                    : caseItem.exteriorStyle === 'zaratsu'
+                    : caseItem.exteriorStyle === 'mirror_bevel'
                       ? 0.12
                       : Math.max(0.14, caseFinish.roughness - 0.06)
                 }
@@ -938,7 +938,7 @@ function CustomWatchScene3D({
               </group>
             )}
 
-            {/* Dress stepped concave inner lip & Zaratsu chamfered bezel plane */}
+            {/* Dress stepped concave inner lip & Mirror-Bevel chamfered bezel plane */}
             {!caseItem.supportsBezel && !caseItem.supportsFlutedBezel && !isObservatory && (
               <mesh
                 geometry={sceneGeos.roundDressInnerBezel}
@@ -947,8 +947,8 @@ function CustomWatchScene3D({
               >
                 <meshStandardMaterial
                   color={caseFinish.hex}
-                  metalness={caseItem.exteriorStyle === 'zaratsu' ? 0.95 : caseFinish.metalness}
-                  roughness={caseItem.exteriorStyle === 'zaratsu' ? 0.1 : Math.max(0.14, caseFinish.roughness - 0.1)}
+                  metalness={caseItem.exteriorStyle === 'mirror_bevel' ? 0.95 : caseFinish.metalness}
+                  roughness={caseItem.exteriorStyle === 'mirror_bevel' ? 0.1 : Math.max(0.14, caseFinish.roughness - 0.1)}
                 />
               </mesh>
             )}
@@ -1119,8 +1119,8 @@ function CustomWatchScene3D({
           </>
         ) : (
           <>
-            {/* Rectangular Tank Stepped Case */}
-            <mesh geometry={sceneGeos.tankMidCase} castShadow receiveShadow>
+            {/* Rectangular Brancard Stepped Case */}
+            <mesh geometry={sceneGeos.rectMidCase} castShadow receiveShadow>
               <meshStandardMaterial
                 color={caseFinish.hex}
                 metalness={caseFinish.metalness}
@@ -1128,13 +1128,13 @@ function CustomWatchScene3D({
               />
             </mesh>
 
-            {/* Integral Stepped Gadrooned Tank Brancards (Side Rails extending smoothly into lugs + Spring Bars) */}
+            {/* Integral Stepped Gadrooned Brancards (Side Rails extending smoothly into lugs + Spring Bars) */}
             {[-1, 1].map((zSign) => (
               <group key={`tk_${zSign}`}>
                 {[-1, 1].map((xSign) => (
                   <group key={`tbr_${xSign}_${zSign}`}>
                     <mesh
-                      geometry={sceneGeos.tankBrancard}
+                      geometry={sceneGeos.rectBrancard}
                       position={[xSign * (lugHalfW + 1.18), 0, 0]}
                       scale={[1, 1, zSign]}
                       castShadow
@@ -1148,10 +1148,10 @@ function CustomWatchScene3D({
                     </mesh>
                     {/* Upper stepped gadroon rib running length of brancard */}
                     <mesh
-                      position={[xSign * (tankW * 0.5 - 0.85), caseThick * 0.45, 0]}
+                      position={[xSign * (rectW * 0.5 - 0.85), caseThick * 0.45, 0]}
                       castShadow
                     >
-                      <boxGeometry args={[1.65, 0.48, tankL - 1.4]} />
+                      <boxGeometry args={[1.65, 0.48, rectL - 1.4]} />
                       <meshStandardMaterial
                         color={caseFinish.hex}
                         metalness={caseFinish.metalness}
@@ -1160,7 +1160,7 @@ function CustomWatchScene3D({
                     </mesh>
                   </group>
                 ))}
-                {/* Solid Tank Spring Bar */}
+                {/* Solid Brancard Spring Bar */}
                 <mesh
                   position={[0, -0.45, zSign * (halfL2L - 0.55)]}
                   rotation={[0, 0, Math.PI / 2]}
@@ -1171,9 +1171,9 @@ function CustomWatchScene3D({
               </group>
             ))}
 
-            {/* Tank Stepped Bevelled Bezel */}
+            {/* Rectangular Stepped Bevelled Bezel */}
             <mesh
-              geometry={sceneGeos.tankBezel}
+              geometry={sceneGeos.rectBezel}
               position={[0, caseThick * 0.5 + 0.3, 0]}
               castShadow
             >
@@ -1184,21 +1184,21 @@ function CustomWatchScene3D({
               />
             </mesh>
 
-            {/* Solid Tank Backing Plate */}
+            {/* Solid Rectangular Backing Plate */}
             <mesh
-              geometry={sceneGeos.tankDialBacking}
+              geometry={sceneGeos.rectDialBacking}
               position={[0, dialBackTopY - 0.21, 0]}
             >
               <meshStandardMaterial color={dialMeta.baseHex} roughness={0.65} metalness={0.1} />
             </mesh>
 
-            {/* UV-Mapped Horizontal Rounded-Rect Tank Dial Face (+0.03 above backing) */}
+            {/* UV-Mapped Horizontal Rounded-Rect Dial Face (+0.03 above backing) */}
             <mesh
-              geometry={sceneGeos.tankDialFace}
+              geometry={sceneGeos.rectDialFace}
               position={[0, dialSurfaceY, 0]}
             >
               <meshPhysicalMaterial
-                key={dialTexture?.uuid ?? 'tank-dial-plain'}
+                key={dialTexture?.uuid ?? 'rect-dial-plain'}
                 color={dialTexture ? '#ffffff' : dialMeta.baseHex}
                 map={dialTexture ?? undefined}
                 roughness={dialRoughness}
@@ -1214,7 +1214,7 @@ function CustomWatchScene3D({
         {design.showDateWindow && (
           <group
             position={[
-              isRoundCase ? dialR * 0.51 : tankDialW * 0.265,
+              isRoundCase ? dialR * 0.51 : rectDialW * 0.265,
               dialSurfaceY + 0.02,
               0,
             ]}
@@ -1264,7 +1264,7 @@ function CustomWatchScene3D({
               roughness={Math.max(0.14, caseFinish.roughness - 0.08)}
             />
           </mesh>
-          {/* Sapphire Blue Cabochon on Rectangular Tank Crown */}
+          {/* Sapphire Blue Cabochon on Rectangular Brancard Crown */}
           {!isRoundCase && (
             <mesh position={[0.98, 0, 0]}>
               <sphereGeometry args={[0.92, 20, 20]} />
@@ -1301,7 +1301,7 @@ function CustomWatchScene3D({
                 roughness={0.35}
               />
             </mesh>
-            {handShape.id === 'benz' && (
+            {handShape.id === 'ring_pointer' && (
               <mesh
                 position={[0, 0.042, -handShape.hourLengthMm * 0.54]}
                 rotation={[-Math.PI / 2, 0, 0]}
@@ -1376,8 +1376,8 @@ function CustomWatchScene3D({
             />
           </mesh>
 
-          {/* Panda Chrono 3 / 6 / 9 Live Subdial Hands */}
-          {(dialMeta.id === 'panda_chrono_white' || movement.id === 'seiko_vk63') && (
+          {/* Racing Panda Chrono 3 / 6 / 9 Live Subdial Hands */}
+          {(dialMeta.id === 'panda_chrono_white' || movement.id === 'cb_hc5') && (
             <>
               <group ref={sub3hHandRef} position={[dialR * 0.44, dialSurfaceY + 0.08, 0]}>
                 <mesh position={[0, 0, -1.1]}>
@@ -1400,8 +1400,8 @@ function CustomWatchScene3D({
             </>
           )}
 
-          {/* Grand Seiko Snowflake 7-8h 72h Power Reserve Fan Indicator Needle */}
-          {(dialMeta.id === 'snowflake_white' || movement.id === 'gs_9r65') && (
+          {/* CB-EG72 Frosted Drift 7-8h 72h Power Reserve Fan Indicator Needle */}
+          {(dialMeta.id === 'frosted_drift' || movement.id === 'cb_eg72') && (
             <group
               ref={reserveNeedleRef}
               position={[-dialR * 0.34, dialSurfaceY + 0.08, dialR * 0.34]}
@@ -1419,7 +1419,7 @@ function CustomWatchScene3D({
         </group>
         )}
 
-        {/* Top Sapphire Crystal / Astronomia High Dome + Optional 2.5x Cyclops Lens */}
+        {/* Top Sapphire Crystal / Observatory High Dome + Optional 2.5x Date Magnifier Lens */}
         {design.showCrystal && (
           caseItem.exteriorStyle === 'observatory_dome' ? (
             <group position={[0, caseThick * 0.5 + 0.15, 0]}>
@@ -1444,7 +1444,7 @@ function CustomWatchScene3D({
           ) : isRoundCase ? (
             <group>
               <SapphireExhibitionGlass y={crystalY} radius={dialR + 0.45} />
-              {design.showCyclopsLens && design.showDateWindow && (
+              {design.showDateMagnifier && design.showDateWindow && (
                 <mesh
                   position={[dialR * 0.51, crystalY + 0.22, 0]}
                   scale={[1.45, 0.36, 1.08]}
@@ -1466,7 +1466,7 @@ function CustomWatchScene3D({
               position={[0, crystalY, 0]}
               rotation={[-Math.PI / 2, 0, 0]}
             >
-              <planeGeometry args={[tankDialW + 0.55, tankDialH + 0.55]} />
+              <planeGeometry args={[rectDialW + 0.55, rectDialH + 0.55]} />
               <meshPhysicalMaterial
                 color="#E6F2FF"
                 transparent
@@ -1507,12 +1507,12 @@ function CustomWatchScene3D({
 
         {movement.isOrbitalTourbillon ? (
           <DedicatedMovement3D
-            caliberId="jacob_jcam11"
+            caliberId="cb_ot4"
             mode={materialMode}
             theme={theme}
             explodeAmount={0}
           />
-        ) : caseItem.hasExhibitionBack && movement.id !== 'tank_quartz_slim' ? (
+        ) : caseItem.hasExhibitionBack && movement.id !== 'cb_q02' ? (
           <group
             position={[0, 1.05, 0]}
             rotation={[0, -0.55, 0]}
@@ -1528,12 +1528,12 @@ function CustomWatchScene3D({
             </group>
           </group>
         ) : (
-          /* Solid Brushed Metal Caseback (7N42 Field / VK63 Chrono / Tank Dress) */
+          /* Solid Brushed Metal Caseback (CB-Q10 Field / CB-HC5 Chrono / Brancard Dress) */
           <mesh position={[0, -caseThick * 0.5 - 0.1, 0]}>
             {isRoundCase ? (
               <cylinderGeometry args={[outerR - 0.8, outerR - 1.1, 0.4, 48]} />
             ) : (
-              <boxGeometry args={[tankW - 1.2, 0.4, tankL - 2.0]} />
+              <boxGeometry args={[rectW - 1.2, 0.4, rectL - 2.0]} />
             )}
             <meshStandardMaterial color={caseFinish.hex} metalness={caseFinish.metalness} roughness={caseFinish.roughness} />
           </mesh>
@@ -1544,11 +1544,11 @@ function CustomWatchScene3D({
           <SapphireExhibitionGlass y={-caseThick * 0.5 - 0.22} radius={cavityR + 0.15} />
         )}
 
-        {/* Articulated Straps Attached Flush to Spring Bars (Leather / Oyster / 5-Link Jubilee) */}
+        {/* Articulated Straps Attached Flush to Spring Bars (Leather / 3-Link Sport / 5-Link Dress) */}
         {[-1, 1].map((zDir) => {
-          const isOyster = strap.material === 'steel'
-          const isJubilee = strap.material === 'jubilee'
-          const isMetal = isOyster || isJubilee
+          const isThreeLink = strap.material === 'steel'
+          const isFiveLink = strap.material === 'five_link'
+          const isMetal = isThreeLink || isFiveLink
           const linkColor = caseFinish.hex
           return (
             <group key={`strap_${zDir}`}>
@@ -1567,9 +1567,9 @@ function CustomWatchScene3D({
                     position={[0, yDrop, zCenter]}
                     rotation={[tiltX, 0, 0]}
                   >
-                    {isJubilee ? (
+                    {isFiveLink ? (
                       <>
-                        {/* Brushed Outer Links + 3 Fine Polished Inner Links (5-link Jubilee) */}
+                        {/* Brushed Outer Links + 3 Fine Polished Inner Links (5-Link Dress) */}
                         <mesh position={[-segW * 0.36, 0, 0]} castShadow receiveShadow>
                           <boxGeometry args={[segW * 0.24, segH, 3.55]} />
                           <meshStandardMaterial color={linkColor} metalness={0.88} roughness={0.3} />
@@ -1585,7 +1585,7 @@ function CustomWatchScene3D({
                           </mesh>
                         ))}
                       </>
-                    ) : isOyster ? (
+                    ) : isThreeLink ? (
                       <>
                         {/* Brushed Outer Links + Solid End-Link Flush Inside Lugs */}
                         <mesh position={[-segW * 0.29, 0, 0]} castShadow receiveShadow>
@@ -1867,7 +1867,7 @@ function WatchDesign2D({
             ctx.stroke()
             ctx.restore()
           }
-          if (caseItem.shape === 'round' && (d.dialId === 'panda_chrono_white' || mov.id === 'seiko_vk63')) {
+          if (caseItem.shape === 'round' && (d.dialId === 'panda_chrono_white' || mov.id === 'cb_hc5')) {
             const subR = ((caseItem.dialWindowMm ?? 28.5) / 2) * 0.44
             const drawSub = (sx: number, sy: number, ang: number, col: string) => {
               ctx.save()
@@ -1885,7 +1885,7 @@ function WatchDesign2D({
             drawSub(0, subR, pose.quartzSecondsAngleRad, '#F06449')
             drawSub(-subR, 0, pose.chronoMinutesAngleRad, '#E2E8F0')
           }
-          if (caseItem.shape === 'round' && (d.dialId === 'snowflake_white' || mov.id === 'gs_9r65')) {
+          if (caseItem.shape === 'round' && (d.dialId === 'frosted_drift' || mov.id === 'cb_eg72')) {
             const rOff = ((caseItem.dialWindowMm ?? 28.5) / 2) * 0.34
             const pct = Math.max(0, Math.min(1, updated.powerReservePct / 100))
             ctx.save()
@@ -1905,7 +1905,7 @@ function WatchDesign2D({
             const secAng =
               mov.engineType === 'meca_quartz'
                 ? pose.chronoSecondsAngleRad
-                : mov.engineType === 'quartz' || mov.id === 'tank_quartz_slim'
+                : mov.engineType === 'quartz' || mov.id === 'cb_q02'
                   ? pose.quartzSecondsAngleRad
                   : pose.fourthWheelAngleRad
             drawHand(secAng, 10.6, 0.22, hColors.secondsTip)
@@ -1922,7 +1922,7 @@ function WatchDesign2D({
         ctx.fillText(
           caseItem.hasExhibitionBack
             ? mov.engineType === 'spring_drive'
-              ? 'EXHIBITION · 9R65 8 RPS GLIDE'
+              ? 'EXHIBITION · CB-EG72 8 RPS GLIDE'
               : `EXHIBITION · ${calSpec2D.shortName.toUpperCase()}`
             : `SOLID BACK · ${calSpec2D.shortName.toUpperCase()}`,
           0,
@@ -2022,7 +2022,7 @@ export function CustomStudio() {
       showSafeZones: design.showSafeZones,
       isObservatory:
         caseItem.exteriorStyle === 'observatory_dome' || Boolean(movement.isOrbitalTourbillon),
-      isJourneCaliber: movement.id === 'fpj_1300_3',
+      isAtelier160Caliber: movement.id === 'cb_160r',
       logoImage: loadedLogoImg,
       logoTransform: design.logoTransform,
       dialText: design.dialText,
@@ -2147,7 +2147,7 @@ export function CustomStudio() {
     const payload = {
       exportedAt: new Date().toISOString(),
       generator: 'CalibreBench Custom Studio',
-      notes: 'Approximate showcase prices and non-NH35 cavity specs (~)',
+      notes: 'Approximate showcase prices and representative cavity specs (~)',
       build: {
         case: caseItem,
         caseFinish: design.caseFinish,
@@ -2316,7 +2316,7 @@ export function CustomStudio() {
               ) : (
                 <VolumeX className="h-3.5 w-3.5" />
               )}
-              {movement.engineType === 'quartz' || movement.id === 'tank_quartz_slim'
+              {movement.engineType === 'quartz' || movement.id === 'cb_q02'
                 ? '1 Hz'
                 : movement.engineType === 'meca_quartz'
                   ? '1Hz+5bps'
@@ -2615,9 +2615,9 @@ export function CustomStudio() {
               {MOVEMENT_CATALOG.map((m) => {
                 const selected = design.movementId === m.id
                 const clearanceNeeded =
-                  m.id === 'tank_quartz_slim' || m.engineType === 'quartz'
+                  m.id === 'cb_q02' || m.engineType === 'quartz'
                     ? 0.85
-                    : m.isUltraThin || m.id === 'rolex_3235'
+                    : m.isUltraThin || m.id === 'cb_288'
                       ? 0.9
                       : m.isChronograph
                         ? 1.1
@@ -2779,13 +2779,13 @@ export function CustomStudio() {
                     <input
                       type="checkbox"
                       disabled={!design.showDateWindow}
-                      checked={design.showCyclopsLens && design.showDateWindow}
+                      checked={design.showDateMagnifier && design.showDateWindow}
                       onChange={(ev) =>
-                        updateDesign({ showCyclopsLens: ev.target.checked })
+                        updateDesign({ showDateMagnifier: ev.target.checked })
                       }
                       className="accent-[var(--wl-accent)] disabled:opacity-40"
                     />
-                    2.5× Cyclops Magnifier Lens (3h)
+                    2.5× Date Magnifier Lens (3h)
                   </label>
                 )}
               </div>
@@ -3098,7 +3098,7 @@ export function CustomStudio() {
                 </label>
 
                 <div className="flex items-center gap-1">
-                  {(['nh35', 'quartz'] as HandPostSpecId[]).map((post) => (
+                  {(['cb_std', 'quartz'] as HandPostSpecId[]).map((post) => (
                     <button
                       key={post}
                       type="button"
@@ -3110,7 +3110,7 @@ export function CustomStudio() {
                           : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
                       } disabled:opacity-40`}
                     >
-                      {post === 'nh35' ? '1.50/0.89 mm' : '1.20/0.70 mm'}
+                      {post === 'cb_std' ? '1.50/0.89 mm' : '1.20/0.70 mm'}
                     </button>
                   ))}
                 </div>

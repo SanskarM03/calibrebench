@@ -1,11 +1,11 @@
 /**
- * Pure deterministic horological kinematics engine for WatchLab (NH35 baseline).
+ * Pure deterministic horological kinematics engine for CalibreBench (CB-216 baseline).
  *
  * Standing rules:
  * - Zero React, zero Three.js, and zero rigid-body physics imports.
  * - All gear, pallet fork, balance wheel, mainspring, and hand angles derive
  *   deterministically from the master clock `phase` (watch-time seconds at 1x)
- *   and representative gear-train ratios anchored to Caliber NH35 / NH35A.
+ *   and representative gear-train ratios anchored to Caliber CB-216.
  */
 
 import type { CaliberEngineType } from '../data/calibers'
@@ -36,11 +36,11 @@ export interface GearTrainSpec {
 }
 
 /**
- * Representative kinematic tooth counts aligned with docs/CALIBER_NH35.json.
+ * Representative kinematic tooth counts aligned with docs/CALIBER_CB216.json.
  * Note: Barrel-to-center (6:1, ~6.83 turns for ~41h) and train counts are
- * mathematically consistent representative NH35 ratios for simulation clarity.
+ * mathematically consistent representative CB-216 ratios for simulation clarity.
  */
-export const NH35_TRAIN_SPEC: GearTrainSpec = {
+export const CB216_TRAIN_SPEC: GearTrainSpec = {
   ratiosAreRepresentative: true,
   escapeWheelTeeth: 15,
   fourthWheelTeeth: 84,
@@ -73,7 +73,7 @@ export interface KinematicsInput {
   rotorAngleRad?: number
   /** Optional simulated max balance amplitude (deg) from assembly/oiling health */
   amplitudeOverrideDeg?: number
-  /** Optional nominal power reserve in hours (41h NH35, 60h Omega, 70h Rolex/JLC, 72h 9R65, 160h FPJ) */
+  /** Optional nominal power reserve in hours (41h CB-216, 60h CB-252, 70h CB-288/33U, 72h CB-EG72, 160h CB-160R) */
   powerReserveHours?: number
   engineType?: CaliberEngineType
   chronoRunning?: boolean
@@ -121,12 +121,12 @@ export interface GearPose {
   hourWheelAngleRad: number
   /** Mainspring barrel rotation in radians */
   barrelAngleRad: number
-  /** Secondary series-coupled barrel rotation (Omega 8900) */
+  /** Secondary series-coupled barrel rotation (CB-252) */
   barrel2AngleRad: number
-  /** Twin crimson reversing wheels driven by rotor motion (Rolex 3235) */
+  /** Twin crimson reversing wheels driven by rotor motion (CB-288) */
   reversingWheel1AngleRad: number
   reversingWheel2AngleRad: number
-  /** Jacob & Co. JCAM11 orbital tourbillon & differential satellite angles */
+  /** CB-OT4 orbital tourbillon & differential satellite angles */
   orbitalCarrierAngleRad: number
   tourbillonCageAngleRad: number
   globeSpinAngleRad: number
@@ -139,14 +139,14 @@ export interface GearPose {
   mainspringTension: number
   /** Automatic oscillating rotor angle in radians */
   rotorAngleRad: number
-  /** Quartz 1 Hz Lavet stepper motor (flips 180 deg every second) & PCB coil pulse */
-  lavetStepperAngleRad: number
+  /** Quartz 1 Hz rotary stepper motor (flips 180 deg every second) & PCB coil pulse */
+  stepperAngleRad: number
   quartzPulseWave: number
   quartzSecondsAngleRad: number
-  /** Grand Seiko 9R65 unidirectional 8 rps Glide Wheel */
+  /** CB-EG72 unidirectional 8 rps Glide Wheel */
   glideWheelAngleRad: number
   glideWheelRpm: number
-  /** Seiko Meca-Quartz VK63 chronograph state */
+  /** Hybrid Chrono CB-HC5 chronograph state */
   chronoSecondsAngleRad: number
   chronoMinutesAngleRad: number
   chronoLeverAngleRad: number
@@ -243,7 +243,7 @@ export function advancePhase(
   const nextPhase = state.phase + dtWatch
 
   // Discharge power reserve over caliber nominal reserve hours
-  const nominalHours = state.powerReserveHours ?? NH35_TRAIN_SPEC.nominalPowerReserveHours
+  const nominalHours = state.powerReserveHours ?? CB216_TRAIN_SPEC.nominalPowerReserveHours
   const reserveDrainPct =
     dtWatch > 0
       ? (dtWatch / (nominalHours * 3600)) * 100
@@ -300,7 +300,7 @@ export function stepOneBeat(
   const nextPhase = (nextBeat + 0.35) / bps
   const beatPolarity: BeatPolarity = Math.abs(nextBeat % 2) === 0 ? 'tick' : 'tock'
   const reserveDrainPct =
-    ((nextPhase - state.phase) / (NH35_TRAIN_SPEC.nominalPowerReserveHours * 3600)) * 100
+    ((nextPhase - state.phase) / (CB216_TRAIN_SPEC.nominalPowerReserveHours * 3600)) * 100
 
   return {
     phase: nextPhase,
@@ -344,8 +344,8 @@ export function computeGearPose(input: KinematicsInput): GearPose {
   const hairspringScale = 1 + 0.065 * balanceSin
 
   // Pallet fork rocks between -5.5° and +5.5° across the |balanceAngle| < 26° impulse zone.
-  const halfLiftRad = (NH35_TRAIN_SPEC.referenceLiftAngleDeg * 0.5) * DEG_TO_RAD
-  const palletThrowRad = NH35_TRAIN_SPEC.palletThrowDeg * DEG_TO_RAD
+  const halfLiftRad = (CB216_TRAIN_SPEC.referenceLiftAngleDeg * 0.5) * DEG_TO_RAD
+  const palletThrowRad = CB216_TRAIN_SPEC.palletThrowDeg * DEG_TO_RAD
 
   // Continuous phase-locked pallet transition across each beat's unlock/impulse zone
   const impulseSpan = clamp(
@@ -368,7 +368,7 @@ export function computeGearPose(input: KinematicsInput): GearPose {
     : palletThrowRad
 
   // Escape wheel: 15 teeth -> 30 beats per revolution -> 12 deg (PI/15 rad) per beat
-  const escapePerBeatRad = TWO_PI / (NH35_TRAIN_SPEC.escapeWheelTeeth * 2)
+  const escapePerBeatRad = TWO_PI / (CB216_TRAIN_SPEC.escapeWheelTeeth * 2)
   const escapeBeatsAccum = useStepped ? beatIndex + stepT : beatProgress
   // Escape wheel turns opposite to fourth wheel (-1 sign)
   const escapeWheelAngleRad = -escapeBeatsAccum * escapePerBeatRad
@@ -387,15 +387,15 @@ export function computeGearPose(input: KinematicsInput): GearPose {
   const quartzSecondsAngleRad = (quartzSecStep / 60) * TWO_PI
   const secFrac = input.phase - quartzSecStep
   const quartzPulseWave = secFrac < 0.22 ? Math.sin((secFrac / 0.22) * Math.PI) : 0
-  const lavetStepperAngleRad = quartzSecStep * Math.PI
+  const stepperAngleRad = quartzSecStep * Math.PI
 
-  // Grand Seiko Spring Drive 9R65 unidirectional 8 rps Glide Wheel & completely unstepped train
+  // EM-Glide CB-EG72 unidirectional 8 rps Glide Wheel & completely unstepped train
   const glideRunning =
     input.engineType === 'spring_drive' && input.crownPosition !== 2 && input.powerReservePct > 0.001
   const glideWheelAngleRad = glideRunning ? input.phase * 8 * TWO_PI : Math.floor(input.phase) * 0.2
   const glideWheelRpm = glideRunning && input.isPlaying ? 480 * input.speedMultiplier : 0
 
-  // Meca-Quartz VK63 5 bps (1/5 s) stepped chrono sweep + hammer reset transient
+  // Hybrid Chrono CB-HC5 5 bps (1/5 s) stepped chrono sweep + hammer reset transient
   const chronoSec = input.chronoElapsedSeconds ?? 0
   const chronoSecondsAngleRad = (Math.floor(chronoSec * 5) / 5 / 60) * TWO_PI
   const chronoMinutesAngleRad = (chronoSec / 3600) * TWO_PI
@@ -425,20 +425,20 @@ export function computeGearPose(input: KinematicsInput): GearPose {
   // Plus ratchet wheel tracks manual/automatic winding torque angle
   const barrelAngleRad = -(
     ((trainSeconds / 3600) * TWO_PI) /
-    (NH35_TRAIN_SPEC.barrelTeeth / NH35_TRAIN_SPEC.centerPinionLeaves)
+    (CB216_TRAIN_SPEC.barrelTeeth / CB216_TRAIN_SPEC.centerPinionLeaves)
   )
   const barrel2AngleRad = -barrelAngleRad
   const rotorAngle = input.rotorAngleRad ?? 0
   const reversingWheel1AngleRad = rotorAngle * 2.4 + trainSeconds * 0.04
   const reversingWheel2AngleRad = -rotorAngle * 2.4 - trainSeconds * 0.04
 
-  // Astronomia Orbital Tourbillon kinematics (24s showcase carrier orbit, 60s cage spin, upright differential dial)
+  // CB-OT4 Orbital Tourbillon kinematics (24s showcase carrier orbit, 60s cage spin, upright differential dial)
   const orbitalCarrierAngleRad = (trainSeconds / 24) * TWO_PI
   const tourbillonCageAngleRad = -(trainSeconds / 60) * TWO_PI
   const globeSpinAngleRad = (trainSeconds / 15) * TWO_PI
   const differentialDialCounterAngleRad = -orbitalCarrierAngleRad
 
-  const windTurnsAngle = (input.powerReservePct / 100) * NH35_TRAIN_SPEC.usefulBarrelTurns * TWO_PI
+  const windTurnsAngle = (input.powerReservePct / 100) * CB216_TRAIN_SPEC.usefulBarrelTurns * TWO_PI
   const ratchetAngleRad = barrelAngleRad - windTurnsAngle
   const clickWave = Math.abs(Math.sin(ratchetAngleRad * 18))
   const clickAngleRad = 0.08 * clickWave
@@ -473,7 +473,7 @@ export function computeGearPose(input: KinematicsInput): GearPose {
     clickAngleRad,
     mainspringTension: clamp(input.powerReservePct / 100, 0, 1),
     rotorAngleRad: rotorAngle,
-    lavetStepperAngleRad,
+    stepperAngleRad,
     quartzPulseWave,
     quartzSecondsAngleRad,
     glideWheelAngleRad,

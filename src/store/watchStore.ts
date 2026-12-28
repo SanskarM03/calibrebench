@@ -1,10 +1,14 @@
 /**
- * Unified WatchLab Zustand state store shared across all modes (Learn, Build, Design, Test).
+ * Unified CalibreBench Zustand state store shared across all modes (Learn, Build, Design, Test).
  * Phase 2 expands the `assembly` slice with Guided/Bench/Expert workflows, tool & oiling
  * validation, consequence diagnostics, live bench stopwatch, and movementHealth propagation.
  */
 
 import { create } from 'zustand'
+import {
+  readMigratedStorageString,
+  sanitizePersistedSessionStorage,
+} from '../utils/legacyMigration'
 import {
   getAssemblyStepsForCaliber,
   getNextValidSteps,
@@ -60,8 +64,8 @@ import {
   type WristSkinTone,
 } from '../engine/timegrapher'
 
-export type WatchLabMode = 'learn' | 'build' | 'design' | 'test'
-export type CaliberId = 'nh35a' | 'high_beat_28800' | 'tank_quartz_compact'
+export type CalibreBenchMode = 'learn' | 'build' | 'design' | 'test'
+export type CaliberId = 'cb_216a' | 'high_beat_28800' | 'rect_quartz_compact'
 export type ThemeMode = 'dark' | 'light'
 export type MaterialMode = 'educational' | 'realistic'
 export type HandFinishId =
@@ -135,7 +139,7 @@ export interface AssemblyStateSlice {
   inspectedStepId: string | null
   installedPartIds: string[]
   oiledCheckpointIds: string[]
-  oilApplications: Record<string, 'oiler_9010' | 'oiler_hp1300'>
+  oilApplications: Record<string, 'oiler_light' | 'oiler_heavy'>
   tightenedScrewIds: string[]
   mistakesCount: number
   elapsedSeconds: number
@@ -158,7 +162,7 @@ export interface DesignStateSlice {
   dialSizeProfile: DialSizeProfileId
   indexStyle: DialIndexStyle
   showDateWindow: boolean
-  showCyclopsLens: boolean
+  showDateMagnifier: boolean
   handShape: HandShapeId
   handPostFamily: HandPostSpecId
   showSecondsHand: boolean
@@ -226,7 +230,7 @@ export interface TimegrapherStateSlice {
 
 export interface WatchStoreState {
   // Core navigation & visual modes
-  activeTab: WatchLabMode
+  activeTab: CalibreBenchMode
   selectedCaliber: CaliberId
   activeCaliberId: LearnableCaliberId
   theme: ThemeMode
@@ -249,7 +253,7 @@ export interface WatchStoreState {
   windingActivityUntilMs: number
   steppedEscapement: boolean
 
-  // Meca-Quartz (VK63) interactive chronograph state
+  // Hybrid Chrono (CB-HC5) interactive chronograph state
   chronoRunning: boolean
   chronoElapsedSeconds: number
   chronoResetAtMs: number
@@ -267,7 +271,7 @@ export interface WatchStoreState {
   timegrapher: TimegrapherStateSlice
 
   // Phase 1 Actions
-  setActiveTab: (tab: WatchLabMode) => void
+  setActiveTab: (tab: CalibreBenchMode) => void
   setActiveCaliber: (caliberId: LearnableCaliberId) => void
   toggleChrono: () => void
   resetChrono: () => void
@@ -354,22 +358,19 @@ export interface WatchStoreState {
   setCompareSilhouette: (silhouetteId: string | null) => void
 }
 
-const THEME_STORAGE_KEY = 'watchlab-theme'
-const SCREEN_PX_PER_MM_KEY = 'watchlab-px-per-mm'
+const THEME_STORAGE_KEY = 'calibrebench-theme'
+const SCREEN_PX_PER_MM_KEY = 'calibrebench-px-per-mm'
 const INITIAL_PHASE_SECONDS = 10 * 3600 + 10 * 60 + 32 + 0.06
 
+sanitizePersistedSessionStorage()
+
 function readInitialPxPerMm(): number {
-  if (typeof window === 'undefined') return 3.78
-  try {
-    const raw = window.localStorage.getItem(SCREEN_PX_PER_MM_KEY)
-    if (raw) {
-      const parsed = Number.parseFloat(raw)
-      if (Number.isFinite(parsed) && parsed >= 2.0 && parsed <= 12.0) {
-        return Number(parsed.toFixed(2))
-      }
+  const raw = readMigratedStorageString(SCREEN_PX_PER_MM_KEY, 'watchlab-px-per-mm')
+  if (raw) {
+    const parsed = Number.parseFloat(raw)
+    if (Number.isFinite(parsed) && parsed >= 2.0 && parsed <= 12.0) {
+      return Number(parsed.toFixed(2))
     }
-  } catch {
-    // Ignore storage errors
   }
   return 3.78
 }
@@ -413,13 +414,8 @@ export function deriveFaultAdjustedBaseline(s: WatchStoreState): {
 }
 
 function readInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark'
-  try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-    if (saved === 'light' || saved === 'dark') return saved
-  } catch {
-    // Ignore storage access errors in restricted frames
-  }
+  const saved = readMigratedStorageString(THEME_STORAGE_KEY, 'watchlab-theme')
+  if (saved === 'light' || saved === 'dark') return saved
   return 'dark'
 }
 
@@ -433,17 +429,17 @@ function persistTheme(theme: ThemeMode): void {
 }
 
 export function getOperationalStepId(caliberId: LearnableCaliberId): string {
-  if (caliberId === 'seiko_7n42') return 'battery_clamp'
-  if (caliberId === 'seiko_vk63') return 'chrono_bridge'
-  if (caliberId === 'gs_9r65') return 'quartz_flex_ic'
+  if (caliberId === 'cb_q10') return 'battery_clamp'
+  if (caliberId === 'cb_hc5') return 'chrono_bridge'
+  if (caliberId === 'cb_eg72') return 'quartz_flex_ic'
   return 'balance_assembly'
 }
 
 export function computeMovementHealth(
   installedPartIds: string[],
-  oilApplications: Record<string, 'oiler_9010' | 'oiler_hp1300'>,
+  oilApplications: Record<string, 'oiler_light' | 'oiler_heavy'>,
   diagnostics: AssemblyDiagnostic[],
-  caliberId: LearnableCaliberId = 'seiko_nh35',
+  caliberId: LearnableCaliberId = 'cb_216',
 ): MovementHealth {
   const cal = findCaliber(caliberId)
   const installedSet = new Set(installedPartIds)
@@ -510,7 +506,7 @@ export function computeMovementHealth(
 function createInitialAssemblySlice(
   buildMode: AssemblyBuildMode = 'guided',
   buildPreset: AssemblyPresetId = 'full_caliber',
-  caliberId: LearnableCaliberId = 'seiko_nh35',
+  caliberId: LearnableCaliberId = 'cb_216',
 ): AssemblyStateSlice {
   const cal = findCaliber(caliberId)
   const isTenMin = buildPreset === 'ten_min_service'
@@ -518,7 +514,7 @@ function createInitialAssemblySlice(
   const steps = getAssemblyStepsForCaliber(caliberId)
   const installedSet = new Set(installedPartIds)
   const oiledCheckpointIds: string[] = []
-  const oilApplications: Record<string, 'oiler_9010' | 'oiler_hp1300'> = {}
+  const oilApplications: Record<string, 'oiler_light' | 'oiler_heavy'> = {}
   const tightenedScrewIds: string[] = []
   if (isTenMin) {
     for (const st of steps) {
@@ -578,7 +574,7 @@ function upsertDiagnostic(
 }
 
 function createInitialDesignSlice(): DesignStateSlice {
-  const diver = DESIGN_PRESETS.find((p) => p.id === 'nh35_diver_40') ?? DESIGN_PRESETS[0]
+  const diver = DESIGN_PRESETS.find((p) => p.id === 'cb_field_diver_40') ?? DESIGN_PRESETS[0]
   return {
     caseId: diver.caseId,
     caseFinish: diver.caseFinish,
@@ -587,7 +583,7 @@ function createInitialDesignSlice(): DesignStateSlice {
     dialSizeProfile: diver.dialSizeProfile,
     indexStyle: diver.indexStyle,
     showDateWindow: diver.showDateWindow,
-    showCyclopsLens: Boolean(diver.showCyclopsLens),
+    showDateMagnifier: Boolean(diver.showDateMagnifier),
     handShape: diver.handShape,
     handPostFamily: diver.handPostFamily,
     showSecondsHand: diver.showSecondsHand,
@@ -626,8 +622,8 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   const initialTheme = readInitialTheme()
   return {
   activeTab: 'learn',
-  selectedCaliber: 'nh35a',
-  activeCaliberId: 'seiko_nh35',
+  selectedCaliber: 'cb_216a',
+  activeCaliberId: 'cb_216',
   theme: initialTheme,
   materialMode: 'educational',
   handFinish: initialTheme === 'light' ? 'blued_steel' : 'rhodium_lume',
@@ -661,7 +657,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   soundEnabled: false,
   selectedPartId: 'balance_wheel',
 
-  assembly: createInitialAssemblySlice('guided', 'full_caliber', 'seiko_nh35'),
+  assembly: createInitialAssemblySlice('guided', 'full_caliber', 'cb_216'),
 
   design: createInitialDesignSlice(),
   timegrapher: {
@@ -704,23 +700,23 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       return {
         activeCaliberId: caliberId,
         beatRateVph: nextVph,
-        selectedCaliber: nextVph === 28800 ? 'high_beat_28800' : 'nh35a',
+        selectedCaliber: nextVph === 28800 ? 'high_beat_28800' : 'cb_216a',
         beatCount: Math.floor(s.phase * getBeatsPerSecond(nextVph)),
-        chronoRunning: caliberId === 'seiko_vk63' ? s.chronoRunning : false,
+        chronoRunning: caliberId === 'cb_hc5' ? s.chronoRunning : false,
         assembly: createInitialAssemblySlice(
           s.assembly.buildMode,
           s.assembly.buildPreset,
           caliberId,
         ),
         design:
-          s.design.movementId !== 'tank_quartz_slim'
+          s.design.movementId !== 'cb_q02'
             ? { ...s.design, movementId: caliberId }
             : s.design,
         timegrapher: {
           ...s.timegrapher,
           liftAngleDeg: cal.liftAngleDeg || 52,
           reserveHorizonHours:
-            caliberId === 'fpj_1300_3' || caliberId === 'gs_9r65' ? 168 : 48,
+            caliberId === 'cb_160r' || caliberId === 'cb_eg72' ? 168 : 48,
           recordedPositions: {},
           simHour: 0,
         },
@@ -801,7 +797,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       const bps = getBeatsPerSecond(beatRateVph)
       return {
         beatRateVph,
-        selectedCaliber: beatRateVph === 28800 ? 'high_beat_28800' : 'nh35a',
+        selectedCaliber: beatRateVph === 28800 ? 'high_beat_28800' : 'cb_216a',
         beatCount: Math.floor(s.phase * bps),
       }
     }),
@@ -896,7 +892,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     if (
       calSpec.engineType === 'quartz' ||
       calSpec.engineType === 'meca_quartz' ||
-      s.design.movementId === 'tank_quartz_slim'
+      s.design.movementId === 'cb_q02'
     ) {
       const nextPhase = s.phase + safeDelta * rateMul
       const prevSec = Math.floor(s.phase)
@@ -957,7 +953,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       safeDelta,
     )
 
-    // Spring Drive (9R65) operates at 0 dB completely silent (electromagnetic brake, zero pallet clicks)
+    // EM-Glide Drive (CB-EG72) operates at 0 dB completely silent (electromagnetic brake, zero pallet clicks)
     if (
       calSpec.engineType === 'mechanical' &&
       result.isNewBeat &&
@@ -1408,7 +1404,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     const cp = step?.oilCheckpoint
     if (!step || !cp) return
 
-    if (a.selectedTool !== 'oiler_9010' && a.selectedTool !== 'oiler_hp1300') {
+    if (a.selectedTool !== 'oiler_light' && a.selectedTool !== 'oiler_heavy') {
       tickAudioEngine.triggerErrorThud(s.soundEnabled)
       set({
         assembly: {
@@ -1471,7 +1467,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         lastToolAction: {
           kind: 'oil',
           pos: cp.jewelPos,
-          colorHex: a.selectedTool === 'oiler_9010' ? '#4BAFA7' : '#F59E0B',
+          colorHex: a.selectedTool === 'oiler_light' ? '#4BAFA7' : '#F59E0B',
           nonce: (a.lastToolAction?.nonce ?? 0) + 1,
         },
         feedback: {
@@ -1871,7 +1867,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       let nextHorizon = s.timegrapher.reserveHorizonHours
 
       if (partial.showDateWindow === false) {
-        next.showCyclopsLens = false
+        next.showDateMagnifier = false
       }
 
       if (partial.movementId) {
@@ -1882,43 +1878,43 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           nextCaliber = 'high_beat_28800'
         } else if (m.beatRateVph === 25200) {
           nextBeatRate = 25200
-          nextCaliber = 'nh35a'
+          nextCaliber = 'cb_216a'
         } else if (m.beatRateVph === 21600) {
           nextBeatRate = 21600
-          nextCaliber = 'nh35a'
+          nextCaliber = 'cb_216a'
         } else {
-          nextCaliber = 'tank_quartz_compact'
+          nextCaliber = 'rect_quartz_compact'
         }
 
-        if (cal.id !== 'tank_quartz_slim') {
+        if (cal.id !== 'cb_q02') {
           nextActiveCaliberId = cal.id as LearnableCaliberId
           nextLiftAngle = cal.liftAngleDeg || 52
           nextHorizon =
-            cal.id === 'fpj_1300_3' || cal.id === 'gs_9r65' ? 168 : 48
+            cal.id === 'cb_160r' || cal.id === 'cb_eg72' ? 168 : 48
         }
 
         // In Compatible Only mode, align hand posts, seconds toggle, and caliber defaults
         if (next.compatibleOnly) {
           next.handPostFamily = m.handPostFamily
           next.showSecondsHand =
-            m.id === 'fpj_1300_3' || m.id === 'jacob_jcam11'
+            m.id === 'cb_160r' || m.id === 'cb_ot4'
               ? false
               : m.handPostsMm.seconds !== null
-          if (!m.isMechanical || m.id === 'jacob_jcam11') {
-            next.showDateWindow = m.id === 'seiko_7n42' || m.id === 'gs_9r65' ? next.showDateWindow : false
-            if (!m.isMechanical) next.showCyclopsLens = false
+          if (!m.isMechanical || m.id === 'cb_ot4') {
+            next.showDateWindow = m.id === 'cb_q10' || m.id === 'cb_eg72' ? next.showDateWindow : false
+            if (!m.isMechanical) next.showDateMagnifier = false
           }
           const line2ByCal: Record<MasterCaliberId, string> = {
-            seiko_nh35: 'AUTOMATIC 21,600',
-            omega_8900: 'CO-AXIAL 25,200',
-            rolex_3235: 'SUPERLATIVE 28,800',
-            jlc_899: 'ULTRA-THIN 28,800',
-            fpj_1300_3: 'OCTA 160H RESERVE',
-            jacob_jcam11: 'ORBITAL TOURBILLON',
-            seiko_7n42: 'QUARTZ 1 HZ · ~5 YR',
-            seiko_vk63: 'MECA-QUARTZ CHRONO',
-            gs_9r65: 'SPRING DRIVE 72H',
-            tank_quartz_slim: 'QUARTZ DRESS',
+            cb_216: 'AUTOMATIC 21,600',
+            cb_252: 'DUAL-BARREL 25,200',
+            cb_288: 'CHRONOMETER 28,800',
+            cb_33u: 'ULTRA-THIN 28,800',
+            cb_160r: 'FIVE-DAY 160H',
+            cb_ot4: 'ORBITAL TOURBILLON',
+            cb_q10: 'QUARTZ 1 HZ · ~5 YR',
+            cb_hc5: 'HYBRID CHRONO 5 BPS',
+            cb_eg72: 'EM-GLIDE 72H',
+            cb_q02: 'QUARTZ DRESS',
           }
           next.dialText = {
             ...next.dialText,
@@ -1935,74 +1931,74 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         const ensureLugStrap = (targetWidth: number, preferred: StrapCatalogId): StrapCatalogId =>
           currentStrap.widthMm === targetWidth ? next.strapId : preferred
 
-        if (c.id === 'case_tank_classic') {
-          next.dialSizeProfile = 'tank_classic_19_6'
-          next.movementId = 'tank_quartz_slim'
+        if (c.id === 'case_rect_25') {
+          next.dialSizeProfile = 'rect_19_6'
+          next.movementId = 'cb_q02'
           next.handPostFamily = 'quartz'
           next.showSecondsHand = false
           next.showDateWindow = false
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
-          next.strapId = 'strap_espresso_tank'
-          nextCaliber = 'tank_quartz_compact'
+          next.strapId = 'strap_espresso_19'
+          nextCaliber = 'rect_quartz_compact'
           if (
             next.dialId === 'open_heart_onyx' ||
             next.dialId === 'aventurine_cosmos' ||
             next.dialId === 'panda_chrono_white' ||
-            next.dialId === 'snowflake_white'
+            next.dialId === 'frosted_drift'
           ) {
             next.dialId = 'champagne_gilt'
           }
           next.handShape = 'dauphine'
           next.dialText = { ...next.dialText, line2: 'QUARTZ DRESS' }
-          next.autoMatchNotice = 'Auto-matched Tank 19.6×24.4 dial, Compact Quartz & 19 mm strap'
-        } else if (c.id === 'case_tank_xl') {
-          next.dialSizeProfile = 'tank_xl_21_6'
-          next.movementId = 'tank_quartz_slim'
+          next.autoMatchNotice = 'Auto-matched Brancard 19.6×24.4 dial, Slim Quartz & 19 mm strap'
+        } else if (c.id === 'case_rect_28') {
+          next.dialSizeProfile = 'rect_21_6'
+          next.movementId = 'cb_q02'
           next.handPostFamily = 'quartz'
           next.showSecondsHand = false
           next.showDateWindow = false
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
           next.strapId = ensureLugStrap(20, 'strap_black_leather')
-          nextCaliber = 'tank_quartz_compact'
+          nextCaliber = 'rect_quartz_compact'
           if (
             next.dialId === 'open_heart_onyx' ||
             next.dialId === 'aventurine_cosmos' ||
             next.dialId === 'panda_chrono_white' ||
-            next.dialId === 'snowflake_white'
+            next.dialId === 'frosted_drift'
           ) {
             next.dialId = 'oxblood_lacquer'
           }
           next.dialText = { ...next.dialText, line2: 'QUARTZ DRESS' }
-          next.autoMatchNotice = 'Auto-matched Tank XL dial, Compact Quartz & 20 mm strap'
-        } else if (c.id === 'case_astronomia_47') {
+          next.autoMatchNotice = 'Auto-matched Brancard Large dial, Slim Quartz & 20 mm strap'
+        } else if (c.id === 'case_observatory_47') {
           next.dialSizeProfile = 'round_36_0'
-          next.movementId = 'jacob_jcam11'
-          next.handPostFamily = 'nh35'
+          next.movementId = 'cb_ot4'
+          next.handPostFamily = 'cb_std'
           next.dialId = 'aventurine_cosmos'
           next.indexStyle = 'sterile'
           next.showSecondsHand = false
           next.showDateWindow = false
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
           next.strapId = 'strap_observatory_22'
           nextBeatRate = 21600
-          nextCaliber = 'nh35a'
-          nextActiveCaliberId = 'jacob_jcam11'
+          nextCaliber = 'cb_216a'
+          nextActiveCaliberId = 'cb_ot4'
           nextLiftAngle = 52
           nextHorizon = 48
           next.dialText = { ...next.dialText, line2: 'ORBITAL TOURBILLON' }
-          next.autoMatchNotice = 'Auto-matched Observatory 36 mm Aventurine stage, Cal. JCAM11 & 22 mm strap'
+          next.autoMatchNotice = 'Auto-matched Observatory 36 mm Aventurine stage, CB-OT4 & 22 mm strap'
         } else if (c.id === 'case_quartz_field_38') {
           next.dialSizeProfile = 'round_28_5'
-          next.movementId = 'seiko_7n42'
+          next.movementId = 'cb_q10'
           next.handPostFamily = 'quartz'
           next.showSecondsHand = true
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
           next.strapId = ensureLugStrap(20, 'strap_black_leather')
@@ -2013,48 +2009,48 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           ) {
             next.dialId = 'matte_black'
           }
-          nextCaliber = 'nh35a'
-          nextActiveCaliberId = 'seiko_7n42'
+          nextCaliber = 'cb_216a'
+          nextActiveCaliberId = 'cb_q10'
           nextHorizon = 48
           next.dialText = { ...next.dialText, line2: 'QUARTZ 1 HZ · ~5 YR' }
-          next.autoMatchNotice = 'Auto-matched Slim Quartz 38 mm, Cal. 7N42 & 1.20/0.70 mm posts'
+          next.autoMatchNotice = 'Auto-matched Slim Quartz 38 mm, CB-Q10 & 1.20/0.70 mm posts'
         } else if (c.id === 'case_panda_chrono_39') {
           next.dialSizeProfile = 'round_28_5'
-          next.movementId = 'seiko_vk63'
-          next.handPostFamily = 'nh35'
+          next.movementId = 'cb_hc5'
+          next.handPostFamily = 'cb_std'
           next.showSecondsHand = true
           next.showDateWindow = false
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_tachymeter'
           next.chapterRingId = 'ring_none'
           next.dialId = 'panda_chrono_white'
           next.strapId = ensureLugStrap(20, 'strap_steel_bracelet')
-          nextCaliber = 'nh35a'
-          nextActiveCaliberId = 'seiko_vk63'
+          nextCaliber = 'cb_216a'
+          nextActiveCaliberId = 'cb_hc5'
           nextHorizon = 48
-          next.dialText = { ...next.dialText, line2: 'MECA-QUARTZ CHRONO' }
-          next.autoMatchNotice = 'Auto-matched Panda Chrono 39 mm, Cal. VK63 & Tachymeter Bezel'
-        } else if (c.id === 'case_zaratsu_40') {
+          next.dialText = { ...next.dialText, line2: 'HYBRID CHRONO 5 BPS' }
+          next.autoMatchNotice = 'Auto-matched Racing Panda Chrono 39 mm, CB-HC5 & Tachymeter Bezel'
+        } else if (c.id === 'case_mirror_40') {
           next.dialSizeProfile = 'round_28_5'
-          next.movementId = 'gs_9r65'
-          next.handPostFamily = 'nh35'
+          next.movementId = 'cb_eg72'
+          next.handPostFamily = 'cb_std'
           next.showSecondsHand = true
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
-          next.dialId = 'snowflake_white'
+          next.dialId = 'frosted_drift'
           next.strapId = ensureLugStrap(20, 'strap_steel_bracelet')
-          nextCaliber = 'nh35a'
-          nextActiveCaliberId = 'gs_9r65'
+          nextCaliber = 'cb_216a'
+          nextActiveCaliberId = 'cb_eg72'
           nextHorizon = 168
-          next.dialText = { ...next.dialText, line2: 'SPRING DRIVE 72H' }
-          next.autoMatchNotice = 'Auto-matched Zaratsu 40 mm, Spring Drive 9R65 & Snowflake Dial'
+          next.dialText = { ...next.dialText, line2: 'EM-GLIDE 72H' }
+          next.autoMatchNotice = 'Auto-matched Mirror-Bevel 40 mm, CB-EG72 & Frosted Drift Dial'
         } else if (c.id === 'case_ultrathin_38') {
           next.dialSizeProfile = 'round_28_5'
-          next.movementId = 'jlc_899'
-          next.handPostFamily = 'nh35'
+          next.movementId = 'cb_33u'
+          next.handPostFamily = 'cb_std'
           next.showSecondsHand = true
-          next.showCyclopsLens = false
+          next.showDateMagnifier = false
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
           next.strapId = ensureLugStrap(20, 'strap_black_leather')
@@ -2063,11 +2059,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           }
           nextBeatRate = 28800
           nextCaliber = 'high_beat_28800'
-          nextActiveCaliberId = 'jlc_899'
+          nextActiveCaliberId = 'cb_33u'
           nextLiftAngle = 50
           nextHorizon = 48
           next.dialText = { ...next.dialText, line2: 'ULTRA-THIN 28,800' }
-          next.autoMatchNotice = 'Auto-matched 3.3 mm Ultra-Thin JLC 899 caliber & 20 mm dress strap'
+          next.autoMatchNotice = 'Auto-matched 3.3 mm Ultra-Thin CB-33U caliber & 20 mm dress strap'
         } else if (c.id === 'case_fluted_40') {
           next.dialSizeProfile = 'round_28_5'
           const curMov = findMovement(next.movementId)
@@ -2078,7 +2074,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             curMov.engineType !== 'quartz' &&
             (curMov.diameterMm ?? 30) + 0.6 <= (c.cavityDiameterMm ?? 30.2)
           if (!fitsFluted) {
-            next.movementId = 'rolex_3235'
+            next.movementId = 'cb_288'
           }
           const finalMov = findMovement(next.movementId)
           const finalCal = findCaliber(finalMov.id)
@@ -2086,7 +2082,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           next.showSecondsHand = finalMov.handPostsMm.seconds !== null
           next.bezelId = 'bezel_fluted'
           next.chapterRingId = 'ring_none'
-          next.strapId = ensureLugStrap(20, 'strap_jubilee_bracelet')
+          next.strapId = ensureLugStrap(20, 'strap_five_link')
           if (next.dialId === 'aventurine_cosmos' || next.dialId === 'panda_chrono_white') {
             next.dialId = 'sunburst_champagne_fluted'
           }
@@ -2096,25 +2092,25 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : finalMov.beatRateVph === 25200
                 ? 25200
                 : 21600
-          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'nh35a'
-          if (finalCal.id !== 'tank_quartz_slim') {
+          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'cb_216a'
+          if (finalCal.id !== 'cb_q02') {
             nextActiveCaliberId = finalCal.id as LearnableCaliberId
             nextLiftAngle = finalCal.liftAngleDeg || 52
-            nextHorizon = finalCal.id === 'fpj_1300_3' || finalCal.id === 'gs_9r65' ? 168 : 48
+            nextHorizon = finalCal.id === 'cb_160r' || finalCal.id === 'cb_eg72' ? 168 : 48
           }
-          next.dialText = { ...next.dialText, line2: 'SUPERLATIVE 28,800' }
+          next.dialText = { ...next.dialText, line2: 'CHRONOMETER 28,800' }
           next.autoMatchNotice = `Auto-matched 72-Flute Bezel, ${finalCal.shortName} & ${c.lugWidthMm} mm strap`
-        } else if (c.id === 'case_omega_diver_41') {
+        } else if (c.id === 'case_wave_diver_41') {
           next.dialSizeProfile = 'round_28_5'
           const curMov = findMovement(next.movementId)
-          const fitsOmega =
+          const fitsWaveDiver =
             curMov.shape === 'round' &&
             !curMov.isOrbitalTourbillon &&
             !curMov.isChronograph &&
             curMov.engineType !== 'quartz' &&
             (curMov.diameterMm ?? 30) + 0.6 <= (c.cavityDiameterMm ?? 31.2)
-          if (!fitsOmega) {
-            next.movementId = 'omega_8900'
+          if (!fitsWaveDiver) {
+            next.movementId = 'cb_252'
           }
           const finalMov = findMovement(next.movementId)
           const finalCal = findCaliber(finalMov.id)
@@ -2133,25 +2129,25 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : finalMov.beatRateVph === 25200
                 ? 25200
                 : 21600
-          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'nh35a'
-          if (finalCal.id !== 'tank_quartz_slim') {
+          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'cb_216a'
+          if (finalCal.id !== 'cb_q02') {
             nextActiveCaliberId = finalCal.id as LearnableCaliberId
             nextLiftAngle = finalCal.liftAngleDeg || 52
-            nextHorizon = finalCal.id === 'fpj_1300_3' || finalCal.id === 'gs_9r65' ? 168 : 48
+            nextHorizon = finalCal.id === 'cb_160r' || finalCal.id === 'cb_eg72' ? 168 : 48
           }
           next.autoMatchNotice = `Auto-matched Scalloped Diver 41 mm, ${finalCal.shortName} & 20 mm strap`
-        } else if (c.id === 'case_journe_40') {
+        } else if (c.id === 'case_atelier_40') {
           next.dialSizeProfile = 'round_28_5'
           const curMov = findMovement(next.movementId)
-          const fitsJourne =
+          const fitsAtelier =
             curMov.shape === 'round' && !curMov.isOrbitalTourbillon && !curMov.isChronograph && curMov.engineType !== 'quartz'
-          if (!fitsJourne) {
-            next.movementId = 'fpj_1300_3'
+          if (!fitsAtelier) {
+            next.movementId = 'cb_160r'
           }
           const finalMov = findMovement(next.movementId)
           const finalCal = findCaliber(finalMov.id)
           next.handPostFamily = finalMov.handPostFamily
-          next.showSecondsHand = finalMov.id === 'fpj_1300_3' ? false : true
+          next.showSecondsHand = finalMov.id === 'cb_160r' ? false : true
           next.bezelId = 'bezel_smooth'
           next.chapterRingId = 'ring_none'
           next.strapId = ensureLugStrap(20, 'strap_black_leather')
@@ -2164,11 +2160,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : finalMov.beatRateVph === 25200
                 ? 25200
                 : 21600
-          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'nh35a'
-          if (finalCal.id !== 'tank_quartz_slim') {
+          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'cb_216a'
+          if (finalCal.id !== 'cb_q02') {
             nextActiveCaliberId = finalCal.id as LearnableCaliberId
             nextLiftAngle = finalCal.liftAngleDeg || 52
-            nextHorizon = finalCal.id === 'fpj_1300_3' || finalCal.id === 'gs_9r65' ? 168 : 48
+            nextHorizon = finalCal.id === 'cb_160r' || finalCal.id === 'cb_eg72' ? 168 : 48
           }
           next.autoMatchNotice = `Auto-matched Haute Horlogerie 40 mm, ${finalCal.shortName} & 20 mm strap`
         } else {
@@ -2183,7 +2179,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             curMov.engineType !== 'quartz' &&
             calOd + 0.6 <= (c.cavityDiameterMm ?? 28.4)
           if (!fitsStd) {
-            next.movementId = 'seiko_nh35'
+            next.movementId = 'cb_216'
           }
           const finalMov = findMovement(next.movementId)
           const finalCal = findCaliber(finalMov.id)
@@ -2195,11 +2191,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : finalMov.beatRateVph === 25200
                 ? 25200
                 : 21600
-          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'nh35a'
-          if (finalCal.id !== 'tank_quartz_slim') {
+          nextCaliber = nextBeatRate === 28800 ? 'high_beat_28800' : 'cb_216a'
+          if (finalCal.id !== 'cb_q02') {
             nextActiveCaliberId = finalCal.id as LearnableCaliberId
             nextLiftAngle = finalCal.liftAngleDeg || 52
-            nextHorizon = finalCal.id === 'fpj_1300_3' || finalCal.id === 'gs_9r65' ? 168 : 48
+            nextHorizon = finalCal.id === 'cb_160r' || finalCal.id === 'cb_eg72' ? 168 : 48
           }
           next.strapId = ensureLugStrap(c.lugWidthMm, 'strap_black_leather')
           if (!c.supportsBezel) next.bezelId = 'bezel_smooth'
@@ -2274,32 +2270,32 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             ? 25200
             : 21600
       const nextActiveCaliberId: LearnableCaliberId =
-        cal.id !== 'tank_quartz_slim'
+        cal.id !== 'cb_q02'
           ? (cal.id as LearnableCaliberId)
           : s.activeCaliberId
       const caliberChanged = nextActiveCaliberId !== s.activeCaliberId
 
       const line2Map: Record<MasterCaliberId, string> = {
-        seiko_nh35: 'AUTOMATIC 21,600',
-        omega_8900: 'CO-AXIAL 25,200',
-        rolex_3235: 'SUPERLATIVE 28,800',
-        jlc_899: 'ULTRA-THIN 28,800',
-        fpj_1300_3: 'OCTA 160H RESERVE',
-        jacob_jcam11: 'ORBITAL TOURBILLON',
-        seiko_7n42: 'QUARTZ 1 HZ · ~5 YR',
-        seiko_vk63: 'MECA-QUARTZ CHRONO',
-        gs_9r65: 'SPRING DRIVE 72H',
-        tank_quartz_slim: 'QUARTZ DRESS',
+        cb_216: 'AUTOMATIC 21,600',
+        cb_252: 'DUAL-BARREL 25,200',
+        cb_288: 'CHRONOMETER 28,800',
+        cb_33u: 'ULTRA-THIN 28,800',
+        cb_160r: 'FIVE-DAY 160H',
+        cb_ot4: 'ORBITAL TOURBILLON',
+        cb_q10: 'QUARTZ 1 HZ · ~5 YR',
+        cb_hc5: 'HYBRID CHRONO 5 BPS',
+        cb_eg72: 'EM-GLIDE 72H',
+        cb_q02: 'QUARTZ DRESS',
       }
 
       return {
         beatRateVph: nextBeatRate,
         selectedCaliber:
-          mov.id === 'tank_quartz_slim'
-            ? 'tank_quartz_compact'
+          mov.id === 'cb_q02'
+            ? 'rect_quartz_compact'
             : mov.beatRateVph === 28800
               ? 'high_beat_28800'
-              : 'nh35a',
+              : 'cb_216a',
         activeCaliberId: nextActiveCaliberId,
         handFinish: preset.handFinish,
         hasCustomHandFinish: true,
@@ -2321,7 +2317,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           dialSizeProfile: preset.dialSizeProfile,
           indexStyle: preset.indexStyle,
           showDateWindow: preset.showDateWindow,
-          showCyclopsLens: Boolean(preset.showCyclopsLens),
+          showDateMagnifier: Boolean(preset.showDateMagnifier),
           handShape: preset.handShape,
           handPostFamily: preset.handPostFamily,
           showSecondsHand: preset.showSecondsHand,
@@ -2339,7 +2335,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               ...s.timegrapher,
               liftAngleDeg: cal.liftAngleDeg || 52,
               reserveHorizonHours:
-                cal.id === 'fpj_1300_3' || cal.id === 'gs_9r65' ? 168 : 48,
+                cal.id === 'cb_160r' || cal.id === 'cb_eg72' ? 168 : 48,
               recordedPositions: {},
               simHour: 0,
             }
@@ -2366,7 +2362,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         'waffle_slate',
         'wave_diver_blue',
         'guilloche_silver',
-        'chrome_bleu',
+        'mirror_cobalt',
         'sunburst_champagne_fluted',
       ]
       return {
@@ -2395,15 +2391,15 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   resetDesign: () =>
     set((s) => ({
       beatRateVph: 21600,
-      selectedCaliber: 'nh35a',
-      activeCaliberId: 'seiko_nh35',
+      selectedCaliber: 'cb_216a',
+      activeCaliberId: 'cb_216',
       handFinish: 'rhodium_lume',
       assembly:
-        s.activeCaliberId !== 'seiko_nh35'
+        s.activeCaliberId !== 'cb_216'
           ? createInitialAssemblySlice(
               s.assembly.buildMode,
               s.assembly.buildPreset,
-              'seiko_nh35',
+              'cb_216',
             )
           : s.assembly,
       design: createInitialDesignSlice(),

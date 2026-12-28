@@ -233,7 +233,7 @@ class MechanicalTickAudioEngine {
   }
 
   /**
-   * Delicate capillary droplet ping when applying Moebius oil to a jewel.
+   * Delicate capillary droplet ping when applying synthetic oil to a jewel.
    */
   public triggerOilDrop(soundEnabled: boolean): void {
     if (!soundEnabled) return
@@ -308,7 +308,7 @@ class MechanicalTickAudioEngine {
   }
 
   /**
-   * Crisp column-wheel / operating-lever click when engaging Start/Stop on VK63.
+   * Crisp column-wheel / operating-lever click when engaging Start/Stop on CB-HC5.
    */
   public triggerChronoPushClick(soundEnabled: boolean): void {
     if (!soundEnabled) return
@@ -442,7 +442,7 @@ export interface PositionTelemetry {
 }
 
 /**
- * Pure representative Timegrapher telemetry model across all 10 WatchLab calibers.
+ * Pure representative Timegrapher telemetry model across all 10 CalibreBench calibers.
  * Important horological rule: `liftAngleDeg` scales ONLY the displayed `amplitudeDeg`
  * (~4.6° per 1° lift offset from caliber reference); it NEVER alters `rateSecPerDay` or `beatErrorMs`.
  */
@@ -450,7 +450,7 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
   const cal = findCaliber(input.movementId)
 
   if (cal.engineType === 'quartz' || cal.engineType === 'meca_quartz') {
-    const monthly = cal.id === 'seiko_vk63' ? 12 : 9
+    const monthly = cal.id === 'cb_hc5' ? 12 : 9
     return {
       isQuartz: true,
       isSpringDrive: false,
@@ -460,7 +460,7 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
       specName: cal.specName,
       toleranceSecPerDay: cal.toleranceSecPerDay,
       position: input.position,
-      rateSecPerDay: cal.id === 'seiko_vk63' ? 0.4 : 0.3,
+      rateSecPerDay: cal.id === 'cb_hc5' ? 0.4 : 0.3,
       beatErrorMs: 0,
       amplitudeDeg: 0,
       rawPhysicalAmplitudeDeg: 0,
@@ -539,11 +539,11 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
   }
 
   // Poor lubrication or unresolved Build diagnostics amplify positional gravity drag & scatter.
-  // Haute Horlogerie twin-barrel / Chronergy / orbital tourbillon calibers tighten baseline positional delta (~rep.)
+  // Precision Twin-Barrel / Hollow-Lattice / Orbital calibers tighten baseline positional delta (~rep.)
   const precisionGravityScale =
-    cal.id === 'rolex_3235' || cal.id === 'omega_8900'
+    cal.id === 'cb_288' || cal.id === 'cb_252'
       ? 0.45
-      : cal.id === 'jlc_899' || cal.id === 'fpj_1300_3' || cal.id === 'jacob_jcam11'
+      : cal.id === 'cb_33u' || cal.id === 'cb_160r' || cal.id === 'cb_ot4'
         ? 0.55
         : 1.0
 
@@ -609,9 +609,9 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
   let statusVerdict: PositionTelemetry['statusVerdict'] = 'within_spec'
   if (input.oilingQualityPct < 75 || input.hasUnresolvedFaults || rawPhysicalAmplitudeDeg < 210) {
     statusVerdict = 'service_needed'
-  } else if (withinCaliberSpec && cal.id !== 'seiko_nh35') {
+  } else if (withinCaliberSpec && cal.id !== 'cb_216') {
     statusVerdict = 'chronometer'
-  } else if (cal.id === 'seiko_nh35' && rateSecPerDay >= -4 && rateSecPerDay <= 6 && beatErrorMs <= 0.4) {
+  } else if (cal.id === 'cb_216' && rateSecPerDay >= -4 && rateSecPerDay <= 6 && beatErrorMs <= 0.4) {
     statusVerdict = 'chronometer'
   } else if (
     rateSecPerDay < cal.toleranceSecPerDay.min ||
@@ -753,7 +753,7 @@ export function simulate48Hours(input: {
     const act = input.hourlySchedule[h % 24] ?? 'sleep'
     if (h > 0) {
       const prevAct = input.hourlySchedule[(h - 1) % 24] ?? 'sleep'
-      // Manual-wind JCAM11 receives zero automatic rotor wrist charge
+      // Manual-wind CB-OT4 receives zero automatic rotor wrist charge
       const charge =
         cal.windingType === 'manual' ? 0 : (WIND_CHARGE_PCT_PER_HOUR[prevAct] ?? 0)
       reserve = clamp(reserve - drainPerHour + charge, 0, 100)

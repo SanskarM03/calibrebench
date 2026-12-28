@@ -1,11 +1,11 @@
 /**
- * WatchLab — Interactive NH35 Movement Lab (Learn Mode).
+ * CalibreBench — Interactive CB-216 & Haute Horlogerie Movement Lab (Learn Mode).
  *
  * Renders a procedural 3D React Three Fiber movement cutaway with:
  * - Educational color-coded vs. Realistic Metallic PBR material modes
  * - Procedural Lightformer studio reflections (zero external HDR assets)
  * - Subsystem camera focus bar without locking user orbit/zoom
- * - Clickable part inspection card with representative NH35 ratios & live RPM
+ * - Clickable part inspection card with representative CB-216 ratios & live RPM
  * - Automatic WebGL ErrorBoundary + context-loss detection falling back seamlessly
  *   to an interactive 2D HTML5 <canvas> schematic driven by computeGearPose()
  */
@@ -37,7 +37,7 @@ import {
 } from 'lucide-react'
 import {
   computeGearPose,
-  NH35_TRAIN_SPEC,
+  CB216_TRAIN_SPEC,
   type BeatRateVph,
   type GearPose,
 } from '../engine/kinematics'
@@ -55,7 +55,7 @@ import {
   getHandStyleColors,
   HAND_FINISH_OPTIONS,
   MOVEMENT_PARTS_CATALOG,
-  NH35_LAYOUT,
+  CB216_LAYOUT,
 } from './gearGeometry'
 import {
   WatchHandsAssembly,
@@ -194,7 +194,7 @@ function CameraRig({
   )
 }
 
-function NH35MovementScene() {
+function MovementCutawayScene() {
   const theme = useWatchStore((s) => s.theme)
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const materialMode = useWatchStore((s) => s.materialMode)
@@ -274,9 +274,9 @@ function NH35MovementScene() {
 
   const e = explodeAmount
   const vScale =
-    activeCaliberId === 'jlc_899'
+    activeCaliberId === 'cb_33u'
       ? 0.65
-      : activeCaliberId === 'seiko_7n42'
+      : activeCaliberId === 'cb_q10'
         ? 0.62
         : 1
   const yMotion = (-0.45 - e * 1.8) * vScale
@@ -349,7 +349,7 @@ function NH35MovementScene() {
       />
 
       {/* Dial-Side Reference Track & Hands (-Y facing) */}
-      {layerVisibility.hands && activeCaliberId !== 'jacob_jcam11' && (
+      {layerVisibility.hands && activeCaliberId !== 'cb_ot4' && (
         <group>
           <group position={[0, yMotion - 0.12, 0]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]}>
@@ -535,8 +535,8 @@ function MovementSchematic2D({ reason }: { reason: string }) {
       ctx.scale(baseScale, baseScale)
       ctx.translate(-cam.cx, -cam.cy)
 
-      if (updated.activeCaliberId === 'seiko_7n42') {
-        // Seiko Quartz 7N42 2D Schematic
+      if (updated.activeCaliberId === 'cb_q10') {
+        // CB-Q10 Stepper Quartz 2D Schematic
         ctx.beginPath()
         ctx.arc(0, 0, 12.6, 0, Math.PI * 2)
         ctx.fillStyle = updated.theme === 'dark' ? '#1E293B' : '#CBD5E1'
@@ -567,7 +567,7 @@ function MovementSchematic2D({ reason }: { reason: string }) {
 
         ctx.save()
         ctx.translate(4.8, 1.6)
-        ctx.rotate(-pose.lavetStepperAngleRad)
+        ctx.rotate(-pose.stepperAngleRad)
         ctx.beginPath()
         ctx.arc(0, 0, 1.45, 0, Math.PI)
         ctx.fillStyle = '#EF4444'
@@ -613,8 +613,8 @@ function MovementSchematic2D({ reason }: { reason: string }) {
         return
       }
 
-      if (updated.activeCaliberId === 'seiko_vk63') {
-        // Seiko Meca-Quartz Chrono VK63 2D Schematic
+      if (updated.activeCaliberId === 'cb_hc5') {
+        // CB-HC5 Hybrid Chrono 2D Schematic
         ctx.beginPath()
         ctx.arc(0, 0, 13.8, 0, Math.PI * 2)
         ctx.fillStyle = updated.theme === 'dark' ? '#1F2937' : '#D5DCE4'
@@ -690,8 +690,8 @@ function MovementSchematic2D({ reason }: { reason: string }) {
         return
       }
 
-      if (updated.activeCaliberId === 'gs_9r65') {
-        // Grand Seiko Spring Drive 9R65 2D Schematic
+      if (updated.activeCaliberId === 'cb_eg72') {
+        // CB-EG72 Silent EM-Glide 2D Schematic
         ctx.beginPath()
         ctx.arc(0, 0, 13.6, 0, Math.PI * 2)
         ctx.fillStyle = '#CBD5E1'
@@ -754,8 +754,8 @@ function MovementSchematic2D({ reason }: { reason: string }) {
         return
       }
 
-      if (updated.activeCaliberId === 'jacob_jcam11') {
-        // Astronomia 2D schematic view
+      if (updated.activeCaliberId === 'cb_ot4') {
+        // CB-OT4 Orbital Tourbillon 2D schematic view
         ctx.beginPath()
         ctx.arc(0, 0, 13.4, 0, Math.PI * 2)
         ctx.fillStyle = '#172554'
@@ -862,9 +862,9 @@ function MovementSchematic2D({ reason }: { reason: string }) {
       // Mainplate
       if (updated.layerVisibility.mainplate) {
         ctx.beginPath()
-        ctx.arc(0, 0, NH35_LAYOUT.mainplateRadius, 0, Math.PI * 2)
+        ctx.arc(0, 0, CB216_LAYOUT.mainplateRadius, 0, Math.PI * 2)
         ctx.fillStyle =
-          updated.activeCaliberId === 'fpj_1300_3'
+          updated.activeCaliberId === 'cb_160r'
             ? '#B57B6B'
             : updated.theme === 'dark'
               ? '#1E232B'
@@ -875,7 +875,7 @@ function MovementSchematic2D({ reason }: { reason: string }) {
         ctx.stroke()
       }
 
-      const { meshOffsets, radii } = NH35_LAYOUT
+      const { meshOffsets, radii } = CB216_LAYOUT
 
       // Keyless Crown
       const pullX = updated.crownPosition * 1.15
@@ -892,38 +892,38 @@ function MovementSchematic2D({ reason }: { reason: string }) {
       ctx.fillRect(crownX, -0.32, 6.2, 0.64)
       ctx.fillRect(crownX - 0.85, -1.55, 1.45, 3.1)
 
-      // Barrel + Secondary Twin Barrel (Omega 8900)
+      // Barrel + Secondary Twin Barrel (CB-252)
       drawGear(
         ctx,
-        NH35_LAYOUT.barrel[0],
-        NH35_LAYOUT.barrel[1],
-        radii.barrelOuter * (updated.activeCaliberId === 'fpj_1300_3' ? 1.14 : 1),
-        NH35_TRAIN_SPEC.barrelTeeth,
+        CB216_LAYOUT.barrel[0],
+        CB216_LAYOUT.barrel[1],
+        radii.barrelOuter * (updated.activeCaliberId === 'cb_160r' ? 1.14 : 1),
+        CB216_TRAIN_SPEC.barrelTeeth,
         meshOffsets.barrel + pose.barrelAngleRad,
         palette.barrel,
         updated.selectedPartId === 'mainspring_barrel',
         0,
       )
-      if (updated.activeCaliberId === 'omega_8900') {
+      if (updated.activeCaliberId === 'cb_252') {
         drawGear(
           ctx,
           3.8,
           -6.2,
           radii.barrelOuter * 0.78,
-          NH35_TRAIN_SPEC.barrelTeeth,
+          CB216_TRAIN_SPEC.barrelTeeth,
           pose.barrel2AngleRad,
           palette.barrel,
           false,
           0,
         )
       }
-      if (updated.activeCaliberId === 'rolex_3235') {
+      if (updated.activeCaliberId === 'cb_288') {
         drawGear(ctx, -2.9, -7.4, 1.5, 22, pose.reversingWheel1AngleRad, '#E11D48', false, 0)
         drawGear(ctx, 0.0, -7.7, 1.5, 22, pose.reversingWheel2AngleRad, '#E11D48', false, 0)
       }
       // Mainspring coil inside barrel
       ctx.save()
-      ctx.translate(NH35_LAYOUT.barrel[0], NH35_LAYOUT.barrel[1])
+      ctx.translate(CB216_LAYOUT.barrel[0], CB216_LAYOUT.barrel[1])
       ctx.rotate(-pose.ratchetAngleRad)
       ctx.beginPath()
       const coilScale = 1 - pose.mainspringTension * 0.22
@@ -942,40 +942,40 @@ function MovementSchematic2D({ reason }: { reason: string }) {
       // Center, Third, Fourth, Escape
       drawGear(
         ctx,
-        NH35_LAYOUT.center[0],
-        NH35_LAYOUT.center[1],
+        CB216_LAYOUT.center[0],
+        CB216_LAYOUT.center[1],
         radii.centerPitch + 0.18,
-        NH35_TRAIN_SPEC.centerWheelTeeth,
+        CB216_TRAIN_SPEC.centerWheelTeeth,
         meshOffsets.center + pose.centerWheelAngleRad,
         palette.centerWheel,
         updated.selectedPartId === 'center_wheel',
       )
       drawGear(
         ctx,
-        NH35_LAYOUT.third[0],
-        NH35_LAYOUT.third[1],
+        CB216_LAYOUT.third[0],
+        CB216_LAYOUT.third[1],
         radii.thirdPitch + 0.16,
-        NH35_TRAIN_SPEC.thirdWheelTeeth,
+        CB216_TRAIN_SPEC.thirdWheelTeeth,
         meshOffsets.third + pose.thirdWheelAngleRad,
         palette.thirdWheel,
         updated.selectedPartId === 'third_wheel',
       )
       drawGear(
         ctx,
-        NH35_LAYOUT.fourth[0],
-        NH35_LAYOUT.fourth[1],
+        CB216_LAYOUT.fourth[0],
+        CB216_LAYOUT.fourth[1],
         radii.fourthPitch + 0.14,
-        NH35_TRAIN_SPEC.fourthWheelTeeth,
+        CB216_TRAIN_SPEC.fourthWheelTeeth,
         meshOffsets.fourth + pose.fourthWheelAngleRad,
         palette.fourthWheel,
         updated.selectedPartId === 'fourth_wheel',
       )
       drawGear(
         ctx,
-        NH35_LAYOUT.escape[0],
-        NH35_LAYOUT.escape[1],
+        CB216_LAYOUT.escape[0],
+        CB216_LAYOUT.escape[1],
         radii.escapeOuter,
-        NH35_TRAIN_SPEC.escapeWheelTeeth,
+        CB216_TRAIN_SPEC.escapeWheelTeeth,
         meshOffsets.escape + pose.escapeWheelAngleRad,
         palette.escapeWheel,
         updated.selectedPartId === 'escape_wheel',
@@ -984,7 +984,7 @@ function MovementSchematic2D({ reason }: { reason: string }) {
 
       // Pallet Fork
       ctx.save()
-      ctx.translate(NH35_LAYOUT.pallet[0], NH35_LAYOUT.pallet[1])
+      ctx.translate(CB216_LAYOUT.pallet[0], CB216_LAYOUT.pallet[1])
       ctx.rotate(-pose.palletForkAngleRad)
       ctx.strokeStyle = palette.palletFork
       ctx.lineWidth = 0.34
@@ -1003,7 +1003,7 @@ function MovementSchematic2D({ reason }: { reason: string }) {
 
       // Balance Wheel & Hairspring
       ctx.save()
-      ctx.translate(NH35_LAYOUT.balance[0], NH35_LAYOUT.balance[1])
+      ctx.translate(CB216_LAYOUT.balance[0], CB216_LAYOUT.balance[1])
       ctx.save()
       ctx.rotate(-pose.balanceWheelAngleRad)
       ctx.beginPath()
@@ -1037,14 +1037,14 @@ function MovementSchematic2D({ reason }: { reason: string }) {
       // Semi-transparent rotor arc if visible
       if (updated.layerVisibility.rotor) {
         ctx.save()
-        if (updated.activeCaliberId === 'fpj_1300_3') ctx.translate(2.4, -1.8)
+        if (updated.activeCaliberId === 'cb_160r') ctx.translate(2.4, -1.8)
         ctx.rotate(-pose.rotorAngleRad)
         ctx.beginPath()
-        if (updated.activeCaliberId === 'jlc_899') {
+        if (updated.activeCaliberId === 'cb_33u') {
           ctx.arc(0, 0, 12.8, -Math.PI * 0.45, Math.PI * 0.45)
           ctx.arc(0, 0, 10.4, Math.PI * 0.45, -Math.PI * 0.45, true)
         } else {
-          const rOuter = updated.activeCaliberId === 'fpj_1300_3' ? 9.6 : 12.6
+          const rOuter = updated.activeCaliberId === 'cb_160r' ? 9.6 : 12.6
           ctx.arc(0, 0, rOuter, -Math.PI * 0.45, Math.PI * 0.45)
           ctx.arc(0, 0, 1.8, Math.PI * 0.45, -Math.PI * 0.45, true)
         }
@@ -1094,13 +1094,13 @@ function MovementSchematic2D({ reason }: { reason: string }) {
     const mz = (ev.clientY - rect.top - rect.height / 2) / baseScale + cam.cy
 
     const targets: Array<{ id: string; pos: readonly [number, number]; r: number }> = [
-      { id: 'balance_wheel', pos: NH35_LAYOUT.balance, r: 4.8 },
-      { id: 'escape_wheel', pos: NH35_LAYOUT.escape, r: 2.3 },
-      { id: 'pallet_fork', pos: NH35_LAYOUT.pallet, r: 2.0 },
-      { id: 'fourth_wheel', pos: NH35_LAYOUT.fourth, r: 3.9 },
-      { id: 'third_wheel', pos: NH35_LAYOUT.third, r: 4.3 },
-      { id: 'center_wheel', pos: NH35_LAYOUT.center, r: 5.2 },
-      { id: 'mainspring_barrel', pos: NH35_LAYOUT.barrel, r: 6.2 },
+      { id: 'balance_wheel', pos: CB216_LAYOUT.balance, r: 4.8 },
+      { id: 'escape_wheel', pos: CB216_LAYOUT.escape, r: 2.3 },
+      { id: 'pallet_fork', pos: CB216_LAYOUT.pallet, r: 2.0 },
+      { id: 'fourth_wheel', pos: CB216_LAYOUT.fourth, r: 3.9 },
+      { id: 'third_wheel', pos: CB216_LAYOUT.third, r: 4.3 },
+      { id: 'center_wheel', pos: CB216_LAYOUT.center, r: 5.2 },
+      { id: 'mainspring_barrel', pos: CB216_LAYOUT.barrel, r: 6.2 },
       { id: 'crown_stem', pos: [-15.2, 0], r: 2.4 },
     ]
     const hit = targets.find(
@@ -1136,13 +1136,13 @@ function formatPartTelemetry(
     case 'mainspring_barrel':
       return `${pose.rpm.barrel.toFixed(4)} RPM · ${(pose.mainspringTension * 100).toFixed(0)}% wound`
     case 'ratchet_wheel':
-      return `${(pose.mainspringTension * NH35_TRAIN_SPEC.usefulBarrelTurns).toFixed(2)} / ~6.8 turns wound`
+      return `${(pose.mainspringTension * CB216_TRAIN_SPEC.usefulBarrelTurns).toFixed(2)} / ~6.8 turns wound`
     case 'center_wheel':
       return `${pose.rpm.center.toFixed(3)} RPM · 1 rev/hr`
     case 'third_wheel':
       return `${pose.rpm.third.toFixed(3)} RPM · 8:1 step-up`
     case 'fourth_wheel':
-      return caliberId === 'gs_9r65'
+      return caliberId === 'cb_eg72'
         ? `${pose.rpm.fourth.toFixed(2)} RPM · Continuous silent glide`
         : `${pose.rpm.fourth.toFixed(2)} RPM · 60:1 vs center`
     case 'escape_wheel':
@@ -1150,14 +1150,14 @@ function formatPartTelemetry(
     case 'pallet_fork':
       return `±5.5° throw · ${pose.beatsPerSecond} impulses/s`
     case 'balance_wheel':
-    case 'blue_parachrom':
+    case 'blue_overcoil':
       return `${beatRateVph.toLocaleString()} vph (${pose.frequencyHz} Hz) · ${pose.balanceAmplitudeDeg.toFixed(0)}° amp`
     case 'crown_stem':
       return 'Pos 0 Wind · Pos 1 Date · Pos 2 Hack'
     case 'automatic_rotor':
     case 'peripheral_rotor':
-      return caliberId === 'jacob_jcam11'
-        ? 'Astronomia Diamond Satellite'
+      return caliberId === 'cb_ot4'
+        ? 'CB-OT4 Orbital Diamond Satellite'
         : 'Click rotor in 3D or use Wind to charge'
     case 'copper_coil':
       return '0.014 mm enameled bobbin · 1 Hz / 5 bps pulse'
@@ -1166,8 +1166,8 @@ function formatPartTelemetry(
     case 'quartz_canister':
       return '32,768 Hz vacuum tuning-fork crystal'
     case 'coin_battery':
-      return caliberId === 'seiko_vk63' ? '1.55V Ag₂O (~3 yr life)' : '1.55V SR920SW (~5 yr life)'
-    case 'lavet_rotor':
+      return caliberId === 'cb_hc5' ? '1.55V Ag₂O (~3 yr life)' : '1.55V SR920SW (~5 yr life)'
+    case 'stepper_rotor':
       return '180° alternating flip every 1.000 s (1 Hz)'
     case 'heart_cams':
     case 'reset_hammer':
@@ -1176,7 +1176,7 @@ function formatPartTelemetry(
       return '2h pusher tactile mechanical coupling'
     case 'glide_wheel':
       return `${pose.glideWheelRpm.toFixed(0)} RPM (8 rps) · 0 dB electromagnetic brake`
-    case 'tri_synchro_coil':
+    case 'em_brake_coil':
       return '~25 nW induced power · zero battery'
     case 'reserve_diff':
       return 'Tracks ~72h mainspring torque diff'
@@ -1390,7 +1390,7 @@ export function MovementLab() {
               disabled={crownPosition === 2}
               className="col-span-2 rounded-md border border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 px-2 py-1.5 font-semibold text-[var(--wl-accent-tech)] transition hover:brightness-110 disabled:opacity-40"
             >
-              Step +1 Sec (1 Hz Lavet Pulse)
+              Step +1 Sec (1 Hz Stepper Pulse)
             </button>
           ) : activeCal.engineType === 'spring_drive' ? (
             <div className="col-span-2 flex items-center justify-center rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-1.5 text-[10px] font-medium text-[var(--wl-accent-tech)]">
@@ -1479,7 +1479,7 @@ export function MovementLab() {
           <div className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] p-2 font-mono text-[10px] text-[var(--wl-text)] flex items-center justify-between">
             <span>32,768 Hz Crystal</span>
             <span className="text-[var(--wl-accent)]">÷2¹⁵</span>
-            <span className="text-[var(--wl-accent-tech)]">1 Hz Lavet Pulse</span>
+            <span className="text-[var(--wl-accent-tech)]">1 Hz Stepper Pulse</span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--wl-border)]">
             <div
@@ -1494,7 +1494,7 @@ export function MovementLab() {
         <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
-              Meca-Quartz Chrono Deck
+              Hybrid Mechanical Chrono Deck
             </span>
             <span className="font-mono text-[11px] font-semibold text-[var(--wl-accent-tech)]">
               {String(chronoMins).padStart(2, '0')}:{String(chronoSecs).padStart(2, '0')}.{chronoFifths}
@@ -1531,7 +1531,7 @@ export function MovementLab() {
         <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
-              Tri-Synchro Regulator
+              Triple-Mode EM Regulator
             </span>
             <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-400">
               0 dB SILENT
@@ -1789,10 +1789,10 @@ export function MovementLab() {
         ) : (
           <div className="rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2.5 py-1.5 font-mono text-[10px] text-[var(--wl-accent-tech)]">
             {activeCal.engineType === 'spring_drive'
-              ? 'Frequency: 32,768 Hz Tri-Synchro · 8 rps Glide (0 dB Silent)'
+              ? 'Frequency: 32,768 Hz Triple-Mode EM · 8 rps Glide (0 dB Silent)'
               : activeCal.engineType === 'meca_quartz'
                 ? 'Frequency: 32,768 Hz -> 1 Hz Time + 5 bps Chrono'
-                : 'Frequency: 32,768 Hz -> 1 Hz Lavet Stepper'}
+                : 'Frequency: 32,768 Hz -> 1 Hz Stepper Rotor'}
           </div>
         )}
 
@@ -1837,7 +1837,7 @@ export function MovementLab() {
           onPointerMissed={() => setSelectedPartId(null)}
           renderFallback={(reason) => <MovementSchematic2D reason={reason} />}
         >
-          <NH35MovementScene />
+          <MovementCutawayScene />
         </WebGLViewportGuard>
 
         {/* Top-Left Caliber Switcher & Live Spec Pill */}

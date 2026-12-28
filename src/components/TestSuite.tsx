@@ -1,9 +1,9 @@
 /**
- * WatchLab — Phase 4: Test Lab (Timegrapher, 48h Power Reserve, 1:1 Wrist Fit & Certificate).
+ * CalibreBench — Phase 4: Test Lab (Timegrapher, 48h Power Reserve, 1:1 Wrist Fit & Certificate).
  *
  * All four sub-views share the unified Zustand store (`src/store/watchStore.ts`),
- * link back to Build diagnostics & Design parts, handle both mechanical (NH35/28.8k)
- * and Compact Dress Quartz seamlessly, and honor Dark & Light workbench themes.
+ * link back to Build diagnostics & Design parts, handle both mechanical (CB-216/28.8k)
+ * and CB-Q02 Slim Rectangular Quartz seamlessly, and honor Dark & Light workbench themes.
  */
 
 import {
@@ -304,7 +304,7 @@ function TimegrapherScopeCanvas({
       ctx.setLineDash([])
 
       if (t.isSpringDrive) {
-        // Grand Seiko Tri-Synchro 0 dB Silent Continuous Electromagnetic Brake Waveform
+        // Triple-Mode EM Regulator 0 dB Silent Continuous Electromagnetic Brake Waveform
         const phase = useWatchStore.getState().phase
         ctx.strokeStyle = '#38BDF8'
         ctx.lineWidth = 2.4
@@ -322,12 +322,12 @@ function TimegrapherScopeCanvas({
         ctx.font = '600 11px ui-monospace, monospace'
         ctx.textAlign = 'center'
         ctx.fillText(
-          `TRI-SYNCHRO 0 dB SILENT GLIDE · ${t.glideWheelRpm.toFixed(0)} RPM GLIDE WHEEL · ~${t.inducedPowerNw} nW`,
+          `EM-REGULATOR 0 dB SILENT GLIDE · ${t.glideWheelRpm.toFixed(0)} RPM GLIDE WHEEL · ~${t.inducedPowerNw} nW`,
           w / 2,
           26,
         )
       } else if (t.isMecaQuartz) {
-        // Seiko VK63 Meca-Quartz: 1 Hz bottom trace + 5 bps chrono overlay + hammer snap spike
+        // CB-HC5 Hybrid Chrono: 1 Hz bottom trace + 5 bps chrono overlay + hammer snap spike
         const storeNow = useWatchStore.getState()
         const phase = storeNow.phase
         const chronoRunningNow = storeNow.chronoRunning
@@ -384,7 +384,7 @@ function TimegrapherScopeCanvas({
           20,
         )
         ctx.fillStyle = '#34D399'
-        ctx.fillText('TIME CH1: 1 Hz Lavet Quartz Pulse', 72, h - 22)
+        ctx.fillText('TIME CH1: 1 Hz Stepper Quartz Pulse', 72, h - 22)
       } else if (t.isQuartz) {
         // Crisp 1 Hz Quartz Pulse Oscilloscope
         const phase = useWatchStore.getState().phase
@@ -482,7 +482,7 @@ function BalanceRegulatorSvg({
   studOffsetMs: number
   disabled: boolean
 }) {
-  // Plus (+) slows beat wait? On real ETACHRON/NH35 regulator: toward + advances rate (+s/d)
+  // Rotating the balance-cock index regulator toward + advances rate (+s/d)
   const regAngleDeg = -regulatorOffsetSecPerDay * 0.75
   const studAngleDeg = studOffsetMs * 14
 
@@ -522,7 +522,7 @@ function BalanceRegulatorSvg({
         <circle cx="0" cy="-24" r="4" fill="#1E293B" stroke="#7CC4FA" strokeWidth="1.2" />
       </g>
 
-      {/* Diashock Synthetic Ruby Cap Jewel */}
+      {/* Spring-Jewel Shock Mount Synthetic Ruby Cap Jewel */}
       <circle cx="120" cy="68" r="8" fill="#DA8C9C" stroke="#E2BE72" strokeWidth="1.6" />
       <circle cx="120" cy="68" r="3" fill="#FCE7F3" opacity="0.7" />
     </svg>
@@ -675,7 +675,7 @@ export function TestSuite() {
   const strap = findStrap(design.strapId)
   const calSpec = findCaliber(movement.id)
   const calSteps =
-    movement.id !== 'tank_quartz_slim'
+    movement.id !== 'cb_q02'
       ? getAssemblyStepsForCaliber(state.activeCaliberId)
       : []
 
@@ -1005,7 +1005,7 @@ export function TestSuite() {
     const payload = {
       exportedAt: new Date().toISOString(),
       generator: 'CalibreBench Chronometer & Build Dossier',
-      notes: 'Simulated horological curves & non-NH35 cavity/wrist proportions are representative (~)',
+      notes: 'Simulated horological curves, cavity specs & wrist proportions are representative (~)',
       buildBench: {
         caliber: calSpec.name,
         specName: calSpec.specName,
@@ -1064,9 +1064,9 @@ export function TestSuite() {
 
   const handleCopySummary = async () => {
     const rateLine = telemetry.isSpringDrive
-      ? `Spring Drive Tri-Synchro (${telemetry.rateSecPerDay >= 0 ? '+' : ''}${telemetry.rateSecPerDay} s/d · 0 dB Silent · 480 RPM Glide)`
+      ? `EM-Glide Triple-Mode Regulator (${telemetry.rateSecPerDay >= 0 ? '+' : ''}${telemetry.rateSecPerDay} s/d · 0 dB Silent · 480 RPM Glide)`
       : telemetry.isMecaQuartz
-        ? `Meca-Quartz 1 Hz + 5 bps Chrono (${calSpec.reserveLabel})`
+        ? `Hybrid Mechanical Chrono 1 Hz + 5 bps (${calSpec.reserveLabel})`
         : telemetry.isQuartz
           ? `Quartz 1 Hz (~+0.3 s/d · ${calSpec.reserveLabel})`
           : `${telemetry.rateSecPerDay >= 0 ? '+' : ''}${telemetry.rateSecPerDay} s/d · Beat Err ${telemetry.beatErrorMs.toFixed(1)} ms · Amp ${telemetry.amplitudeDeg}° (Lift ${telemetry.liftAngleDeg}°)`
@@ -1125,7 +1125,7 @@ export function TestSuite() {
             <span className="text-[var(--wl-text-muted)]">·</span>
             <span className={rateToneClass(telemetry.rateSecPerDay, telemetry.isQuartz || telemetry.isMecaQuartz, calSpec.toleranceSecPerDay)}>
               {telemetry.isSpringDrive
-                ? '0 dB Spring Drive'
+                ? '0 dB EM-Glide Drive'
                 : telemetry.isMecaQuartz
                   ? '1 Hz + 5 bps Chrono'
                   : telemetry.isQuartz
@@ -1164,9 +1164,9 @@ export function TestSuite() {
                   <div>
                     <h2 className="text-sm font-bold text-[var(--wl-text)]">
                       {telemetry.isSpringDrive
-                        ? 'Tri-Synchro Electromagnetic Glide Oscilloscope'
+                        ? 'Triple-Mode Electromagnetic Glide Oscilloscope'
                         : telemetry.isMecaQuartz
-                          ? 'Meca-Quartz Dual-Channel Chrono Tester'
+                          ? 'Hybrid Chrono Dual-Channel Tester'
                           : telemetry.isQuartz
                             ? 'Quartz Stepping Pulse Oscilloscope'
                             : 'Live Acoustic Timegrapher'}
@@ -1192,7 +1192,7 @@ export function TestSuite() {
                   windowSec={timegrapher.timegrapherWindowSec}
                 />
 
-                {/* 4 Primary Readout Cards (Hide mechanical Amplitude & Lift on Quartz & Spring Drive!) */}
+                {/* 4 Primary Readout Cards (Hide mechanical Amplitude & Lift on Quartz & EM-Glide Drive!) */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2.5">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
@@ -1233,7 +1233,7 @@ export function TestSuite() {
                         : telemetry.isMecaQuartz
                           ? '1/5s chrono + <0.02s snap'
                           : telemetry.isQuartz
-                            ? '1 Hz Lavet stepper pulse'
+                            ? '1 Hz rotary stepper pulse'
                             : telemetry.beatErrorMs <= 0.4
                               ? 'Balanced pallet symmetry'
                               : 'Off-beat — adjust stud'}
@@ -1486,7 +1486,7 @@ export function TestSuite() {
                   <div className="flex items-center gap-2">
                     <Sliders className="h-4 w-4 text-[var(--wl-accent)]" />
                     <h3 className="text-sm font-bold text-[var(--wl-text)]">
-                      ETACHRON / Balance Cock Regulation
+                      Index Arm / Balance Cock Regulation
                     </h3>
                   </div>
                   {savedNotice && (
@@ -1506,7 +1506,7 @@ export function TestSuite() {
                 {telemetry.isMecaQuartz ? (
                   <div className="space-y-3 rounded-lg border border-[var(--wl-accent-tech)]/40 bg-[var(--wl-accent-tech)]/10 p-3 text-xs text-[var(--wl-text)]">
                     <div className="flex items-center justify-between">
-                      <strong>VK63 Chrono Stress Test (5 bps + Hammer Reset)</strong>
+                      <strong>CB-HC5 Chrono Stress Test (5 bps + Hammer Reset)</strong>
                       <span className="font-mono font-bold text-[var(--wl-accent-tech)]">
                         {String(chronoM).padStart(2, '0')}:{String(chronoS).padStart(2, '0')}.{chronoF}
                       </span>
@@ -1537,7 +1537,7 @@ export function TestSuite() {
                   </div>
                 ) : telemetry.isSpringDrive ? (
                   <div className="space-y-2 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-[var(--wl-text)]">
-                    <strong>Tri-Synchro Electromagnetic Brake (GS 9R65):</strong>
+                    <strong>Triple-Mode EM Regulator (CB-EG72):</strong>
                     <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
                       <div className="rounded bg-[var(--wl-surface)] p-2">1. Mainspring: ~72h Torque</div>
                       <div className="rounded bg-[var(--wl-surface)] p-2">2. Glide Wheel: 480 RPM (8 rps)</div>
@@ -1659,7 +1659,7 @@ export function TestSuite() {
                   <span>Synced Caliber Health:</span>
                   <span className="font-mono font-semibold text-[var(--wl-text)]">
                     {telemetry.isSpringDrive
-                      ? `0 dB Tri-Synchro · +${telemetry.rateSecPerDay} s/d`
+                      ? `0 dB EM-Regulator · +${telemetry.rateSecPerDay} s/d`
                       : isNonMechanicalScope
                         ? `Crystal Locked · ${calSpec.reserveLabel}`
                         : `${assembly.movementHealth.simulatedRateSecPerDay >= 0 ? '+' : ''}${assembly.movementHealth.simulatedRateSecPerDay} s/d · ${assembly.movementHealth.simulatedBeatErrorMs.toFixed(1)} ms`}
@@ -1809,10 +1809,10 @@ export function TestSuite() {
                     <text x="12" y="198" fill="var(--wl-text-muted)" fontSize="11">1.35V</text>
                     <text x="54" y="220" fill="var(--wl-text-muted)" fontSize="11">0 mo</text>
                     <text x="390" y="220" fill="var(--wl-text-muted)" fontSize="11">
-                      {calSpec.id === 'seiko_7n42' ? '30 mo' : '18 mo'}
+                      {calSpec.id === 'cb_q10' ? '30 mo' : '18 mo'}
                     </text>
                     <text x="735" y="220" fill="var(--wl-text-muted)" fontSize="11">
-                      {calSpec.id === 'seiko_7n42' ? '60 mo' : '36 mo'}
+                      {calSpec.id === 'cb_q10' ? '60 mo' : '36 mo'}
                     </text>
                     <path
                       d="M 50 42 Q 520 50 760 155"
@@ -2496,7 +2496,7 @@ export function TestSuite() {
                       <strong className="text-[var(--wl-text)]">
                         {isNonMechanicalScope
                           ? telemetry.isSpringDrive
-                            ? '0 dB (Tri-Synchro Locked)'
+                            ? '0 dB (EM-Regulator Locked)'
                             : 'N/A (Quartz)'
                           : sixPosSpread !== null
                             ? `${sixPosSpread} s/d`

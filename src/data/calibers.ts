@@ -1,33 +1,34 @@
 /**
- * Unified Master Caliber Registry for WatchLab (Learn, Build, Design, Test).
+ * Unified Master Caliber Registry for CalibreBench (Learn, Build, Design, Test).
  *
- * Includes 10 distinct horological machines:
- * - 6 Mechanical calibers (Seiko NH35, Omega 8900, Rolex 3235, JLC 899, F.P. Journe 1300.3, Jacob & Co. JCAM11)
- * - 3 Hybrid & Electronic calibers (Seiko Quartz 7N42, Seiko Meca-Quartz Chrono VK63, Grand Seiko Spring Drive 9R65)
- * - Compact Dress Quartz (for classic rectangular Tank fit testing)
+ * Includes 10 original white-labeled CB-Series horological architectures:
+ * - 6 Mechanical calibers (CB-216, CB-252, CB-288, CB-33U, CB-160R, CB-OT4)
+ * - 3 Hybrid & Electronic calibers (CB-Q10 Stepper Quartz, CB-HC5 Hybrid Chrono, CB-EG72 EM-Glide)
+ * - CB-Q02 Slim Rectangular Quartz (for classic slim Brancard dress case fit testing)
  *
  * Note: Simplified gear train ratios, cavity allowances, and positional deltas
  * are representative horological showcase models (~).
  */
 
 import type { BeatRateVph } from '../engine/kinematics'
+import { normalizeLegacyId } from '../utils/legacyMigration'
 import type { HandPostSpecId, SilhouetteShape } from './partsCatalog'
 
 export type MechanicalCaliberId =
-  | 'seiko_nh35'
-  | 'omega_8900'
-  | 'rolex_3235'
-  | 'jlc_899'
-  | 'fpj_1300_3'
-  | 'jacob_jcam11'
-  | 'gs_9r65'
+  | 'cb_216'
+  | 'cb_252'
+  | 'cb_288'
+  | 'cb_33u'
+  | 'cb_160r'
+  | 'cb_ot4'
+  | 'cb_eg72'
 
 export type LearnableCaliberId =
   | MechanicalCaliberId
-  | 'seiko_7n42'
-  | 'seiko_vk63'
+  | 'cb_q10'
+  | 'cb_hc5'
 
-export type MasterCaliberId = LearnableCaliberId | 'tank_quartz_slim'
+export type MasterCaliberId = LearnableCaliberId | 'cb_q02'
 
 export type CaliberEngineType =
   | 'mechanical'
@@ -84,14 +85,14 @@ export interface CaliberSpec {
 
 export const CALIBER_REGISTRY: CaliberSpec[] = [
   {
-    id: 'seiko_nh35',
-    name: 'Seiko NH35 / NH35A',
-    shortName: 'Seiko NH35',
-    maison: 'Seiko (SII / TMI)',
-    subtitle: '24-Jewel Bidirectional Magic Lever Workhorse',
-    architectureLabel: 'Single Barrel · Magic Lever',
+    id: 'cb_216',
+    name: 'CB-216 Standard Auto',
+    shortName: 'CB-216',
+    maison: 'CalibreBench Core Series',
+    subtitle: '24-Jewel Bi-Directional Pawl Winding Workhorse',
+    architectureLabel: 'Single Barrel · Twin-Pawl Lever',
     signatureTech:
-      'V-shaped twin-pawl Magic Lever riding an eccentric reduction cam, single-arm balance cock (1 screw), and Diashock protection.',
+      'V-shaped twin-pawl winding lever riding an eccentric reduction cam, single-arm balance cock (1 screw), and spring-jewel shock mount.',
     categoryTag: 'AUTO',
     engineType: 'mechanical',
     shape: 'round',
@@ -108,10 +109,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 41,
     reserveLabel: '~41 h reserve',
     liftAngleDeg: 52,
-    specName: 'NH35 Standard Spec',
+    specName: 'CB-216 Standard Spec',
     toleranceSecPerDay: { min: -20, max: 40 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 2.3,
     priceUsd: 42,
     priceInr: 3500,
@@ -124,14 +125,14 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#CBD2DC',
   },
   {
-    id: 'omega_8900',
-    name: 'Omega Calibre 8900',
-    shortName: 'Omega 8900',
-    maison: 'Omega (METAS)',
-    subtitle: 'Co-Axial Master Chronometer · Twin Barrels · Si14 (~Rep.)',
-    architectureLabel: 'Twin Series Barrels · Co-Axial',
+    id: 'cb_252',
+    name: 'CB-252 Twin-Barrel Dual-Impulse',
+    shortName: 'CB-252',
+    maison: 'CalibreBench Dual-Barrel',
+    subtitle: 'Dual-Impulse 3-Tier · Twin Barrels · Silicon Hairspring (~Rep.)',
+    architectureLabel: 'Twin Series Barrels · Dual-Impulse',
     signatureTech:
-      'Two meshing series barrels, 3-level radial Co-Axial escape wheel with 3-stone anchor fork, blackened twin-screw bridge & silicon Si14 hairspring at 25,200 vph.',
+      'Two meshing series barrels, 3-level radial Dual-Impulse escape wheel with 3-stone anchor fork, blackened twin-screw bridge & non-magnetic silicon hairspring at 25,200 vph.',
     categoryTag: 'AUTO',
     engineType: 'mechanical',
     shape: 'round',
@@ -148,10 +149,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 60,
     reserveLabel: '~60 h reserve',
     liftAngleDeg: 52,
-    specName: 'METAS Master Chronometer',
+    specName: 'Precision Dual-Barrel Spec',
     toleranceSecPerDay: { min: 0, max: 5 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 2.4,
     priceUsd: 460,
     priceInr: 38500,
@@ -164,14 +165,14 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#E3C068',
   },
   {
-    id: 'rolex_3235',
-    name: 'Rolex Calibre 3235',
-    shortName: 'Rolex 3235',
-    maison: 'Rolex (Superlative)',
-    subtitle: 'Chronergy Lattice · Blue Parachrom Overcoil · 70h (~Rep.)',
-    architectureLabel: 'Red Reversers · Chronergy',
+    id: 'cb_288',
+    name: 'CB-288 Overcoil Lattice',
+    shortName: 'CB-288',
+    maison: 'CalibreBench Chronometer Lab',
+    subtitle: 'Hollow-Lattice Escapement · Blue Alloy Overcoil · 70h (~Rep.)',
+    architectureLabel: 'Red Reversers · Hollow-Lattice',
     signatureTech:
-      'Twin crimson anodized reversing wheels (no Magic Lever), openworked Chronergy lattice escapement, full traversing bridge & blue Parachrom hairspring with rising Breguet overcoil.',
+      'Twin crimson anodized reversing wheels, openworked Hollow-Lattice escapement, full traversing bridge & blue alloy hairspring with rising Raised Overcoil.',
     categoryTag: 'AUTO',
     engineType: 'mechanical',
     shape: 'round',
@@ -188,10 +189,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 70,
     reserveLabel: '~70 h reserve',
     liftAngleDeg: 52,
-    specName: 'Superlative Chronometer',
+    specName: 'Chronometer Lab Spec',
     toleranceSecPerDay: { min: -2, max: 2 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 2.5,
     priceUsd: 520,
     priceInr: 43500,
@@ -204,11 +205,11 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#E2E8F0',
   },
   {
-    id: 'jlc_899',
-    name: 'Jaeger-LeCoultre Calibre 899',
-    shortName: 'JLC 899',
-    maison: 'Jaeger-LeCoultre',
-    subtitle: 'Ultra-Thin 3.30 mm Manufacture · 22k Peripheral Rotor (~Rep.)',
+    id: 'cb_33u',
+    name: 'CB-33U Ultra-Thin Auto',
+    shortName: 'CB-33U',
+    maison: 'CalibreBench Slim Atelier',
+    subtitle: 'Ultra-Thin 3.30 mm Architecture · 22k Peripheral Rotor (~Rep.)',
     architectureLabel: '3.3 mm Ultra-Thin · Peripheral Rotor',
     signatureTech:
       'Compressed 3.30 mm stack (~45% thinner than standard calibers) with deeply skeletonized 22k rose-gold outer mass rotor & white ceramic ball-bearing center race.',
@@ -229,10 +230,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 70,
     reserveLabel: '~70 h reserve',
     liftAngleDeg: 50,
-    specName: '1,000-Hour Control',
+    specName: 'Multi-Day Lab Control',
     toleranceSecPerDay: { min: -1, max: 6 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 1.65,
     priceUsd: 490,
     priceInr: 41000,
@@ -245,12 +246,12 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#E2E8F0',
   },
   {
-    id: 'fpj_1300_3',
-    name: 'F.P. Journe Calibre 1300.3',
-    shortName: 'F.P. Journe 1300.3',
-    maison: 'F.P. Journe (Invenit)',
+    id: 'cb_160r',
+    name: 'CB-160R Five-Day Rose-Gold',
+    shortName: 'CB-160R',
+    maison: 'CalibreBench Haute Atelier',
     subtitle: '18k Rose Gold Architecture · Off-Center 22k Rotor · 160h (~Rep.)',
-    architectureLabel: '18k Rose Gold · 160h Octa',
+    architectureLabel: '18k Rose Gold · 160h 5-Day',
     signatureTech:
       'Solid 18k rose-gold mainplate & circular-grained bridges, huge ~160h single barrel dominating half the caliber, off-center 22k guilloché rotor & straight-arm inertia-weight balance bridge.',
     categoryTag: 'AUTO',
@@ -269,10 +270,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 160,
     reserveLabel: '~160 h (5+ days)',
     liftAngleDeg: 52,
-    specName: 'Chronomètre Precision',
+    specName: 'Atelier Precision Spec',
     toleranceSecPerDay: { min: 0, max: 4 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 2.35,
     priceUsd: 680,
     priceInr: 56800,
@@ -285,10 +286,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#E2BE72',
   },
   {
-    id: 'jacob_jcam11',
-    name: 'Jacob & Co. Calibre JCAM11',
-    shortName: 'Jacob JCAM11',
-    maison: 'Jacob & Co. (Astronomia)',
+    id: 'cb_ot4',
+    name: 'CB-OT4 Orbital Tourbillon',
+    shortName: 'CB-OT4',
+    maison: 'CalibreBench Observatory',
     subtitle: 'Blued Titanium 4-Arm Orbital Flying Tourbillon (~Rep.)',
     architectureLabel: '4-Arm Orbital Tourbillon',
     signatureTech:
@@ -313,7 +314,7 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     specName: 'Orbital Tourbillon Spec',
     toleranceSecPerDay: { min: -3, max: 5 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 4.5,
     priceUsd: 950,
     priceInr: 79500,
@@ -326,14 +327,14 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#7CC4FA',
   },
   {
-    id: 'seiko_7n42',
-    name: 'Seiko Quartz Cal. 7N42',
-    shortName: 'Seiko 7N42 Quartz',
-    maison: 'Seiko Quartz',
+    id: 'cb_q10',
+    name: 'CB-Q10 Stepper Quartz',
+    shortName: 'CB-Q10 Quartz',
+    maison: 'CalibreBench Electronic',
     subtitle: '32,768 Hz Electronic Stepper · Copper Coil & PCB (~Rep.)',
     architectureLabel: 'Electronic 1 Hz Quartz',
     signatureTech:
-      'Zero mainspring or balance wheel: silver-oxide cell powers a 32,768 Hz quartz canister & CMOS divider pulsing a wound copper coil to flip a 2-pole Lavet stepper rotor 180° every second (~±15 s/mo).',
+      'Zero mainspring or balance wheel: silver-oxide cell powers a 32,768 Hz quartz canister & CMOS divider pulsing a wound copper coil to flip a 2-pole stepper rotor 180° every second (~±15 s/mo).',
     categoryTag: 'QUARTZ',
     engineType: 'quartz',
     shape: 'round',
@@ -350,7 +351,7 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 43800,
     reserveLabel: '~5 yr battery',
     liftAngleDeg: 0,
-    specName: 'Seiko 7N42 Quartz Spec',
+    specName: 'CB-Q10 Quartz Spec',
     toleranceSecPerDay: { min: -0.5, max: 0.5 },
     handPostsMm: { hour: 1.2, minute: 0.7, seconds: 0.17 },
     handPostFamily: 'quartz',
@@ -366,12 +367,12 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#B87333',
   },
   {
-    id: 'seiko_vk63',
-    name: 'Seiko Meca-Quartz Cal. VK63',
-    shortName: 'Seiko VK63 Chrono',
-    maison: 'Seiko Meca-Quartz',
+    id: 'cb_hc5',
+    name: 'CB-HC5 Hybrid Chrono',
+    shortName: 'CB-HC5 Chrono',
+    maison: 'CalibreBench Hybrid Chrono',
     subtitle: '1 Hz Quartz Time + 5 bps Mechanical Heart-Cam Chrono (~Rep.)',
-    architectureLabel: 'Dual-Deck Meca-Quartz',
+    architectureLabel: 'Dual-Deck Hybrid Chrono',
     signatureTech:
       'Two stacked worlds: electronic 1 Hz quartz base (dual copper coils & PCB) coupled to a mechanical steel chronograph deck with operating lever, 3 heart-shaped reset cams & instant hammer snap-back at 5 bps.',
     categoryTag: 'HYBRID',
@@ -391,10 +392,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 26280,
     reserveLabel: '~3 yr battery',
     liftAngleDeg: 0,
-    specName: 'VK63 Meca-Quartz Chrono',
+    specName: 'CB-HC5 Hybrid Mechanical Chrono',
     toleranceSecPerDay: { min: -0.7, max: 0.7 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 2.3,
     priceUsd: 38,
     priceInr: 3200,
@@ -407,12 +408,12 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#94A3B8',
   },
   {
-    id: 'gs_9r65',
-    name: 'Grand Seiko Spring Drive Cal. 9R65',
-    shortName: 'GS 9R65 Spring Drive',
-    maison: 'Grand Seiko (Shinshu)',
-    subtitle: 'Tri-Synchro Electromagnetic Glide · 0 dB Silent (~Rep.)',
-    architectureLabel: 'Tri-Synchro · 8 rps Glide Wheel',
+    id: 'cb_eg72',
+    name: 'CB-EG72 Silent EM-Glide',
+    shortName: 'CB-EG72 EM-Glide',
+    maison: 'CalibreBench Linear Studio',
+    subtitle: 'Triple-Mode EM Regulator · 8 rps Glide Wheel · 0 dB Silent (~Rep.)',
+    architectureLabel: 'EM-Glide Drive · 8 rps Wheel',
     signatureTech:
       'Zero battery and zero ticking escapement: 72h mainspring torque spins a one-way Glide Wheel at 8 rev/s inside a crescent copper stator coil inducing µW current to regulate its own silent magnetic brake (~±1 s/d).',
     categoryTag: 'HYBRID',
@@ -431,10 +432,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     powerReserveHours: 72,
     reserveLabel: '~72 h reserve',
     liftAngleDeg: 0,
-    specName: 'Tri-Synchro Silent Spec',
+    specName: 'Triple-Mode EM Silent Spec',
     toleranceSecPerDay: { min: -1, max: 1 },
     handPostsMm: { hour: 1.5, minute: 0.89, seconds: 0.21 },
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     stemHeightMm: 2.4,
     priceUsd: 720,
     priceInr: 60000,
@@ -447,14 +448,14 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     escapeHex: '#38BDF8',
   },
   {
-    id: 'tank_quartz_slim',
-    name: 'Compact Dress Quartz',
-    shortName: 'Dress Quartz',
+    id: 'cb_q02',
+    name: 'CB-Q02 Slim Rectangular Quartz',
+    shortName: 'CB-Q02 Quartz',
     maison: 'CalibreBench Quartz Ref.',
     subtitle: 'Ultra-thin 2-hand Rectangular Quartz · 1 Hz pulse (~Rep.)',
     architectureLabel: '2-Hand 1 Hz Quartz',
     signatureTech:
-      '32,768 Hz quartz crystal oscillator divided down to crisp 1 Hz stepping impulses for slim rectangular Tank cases (~3 yr cell life).',
+      '32,768 Hz quartz crystal oscillator divided down to crisp 1 Hz stepping impulses for slim rectangular Brancard cases (~3 yr cell life).',
     categoryTag: 'QUARTZ',
     engineType: 'quartz',
     shape: 'rectangular',
@@ -494,7 +495,7 @@ export interface LearnableCaliberSpec extends CaliberSpec {
 }
 
 export const SHOWCASE_CALIBERS: LearnableCaliberSpec[] = CALIBER_REGISTRY.filter(
-  (c): c is LearnableCaliberSpec => c.id !== 'tank_quartz_slim',
+  (c): c is LearnableCaliberSpec => c.id !== 'cb_q02',
 )
 
 export interface MechanicalCaliberSpec extends CaliberSpec {
@@ -502,9 +503,10 @@ export interface MechanicalCaliberSpec extends CaliberSpec {
 }
 
 export const MECHANICAL_CALIBERS: MechanicalCaliberSpec[] = CALIBER_REGISTRY.filter(
-  (c): c is MechanicalCaliberSpec => c.isMechanical && c.id !== 'tank_quartz_slim',
+  (c): c is MechanicalCaliberSpec => c.isMechanical && c.id !== 'cb_q02',
 )
 
 export function findCaliber(id: string | undefined | null): CaliberSpec {
-  return CALIBER_REGISTRY.find((c) => c.id === id) ?? CALIBER_REGISTRY[0]
+  const normalized = normalizeLegacyId(id)
+  return CALIBER_REGISTRY.find((c) => c.id === normalized) ?? CALIBER_REGISTRY[0]
 }

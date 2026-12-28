@@ -1,9 +1,9 @@
 /**
- * WatchLab Dedicated Architecture: Seiko NH35 / NH35A (`seiko_nh35`).
+ * CalibreBench Dedicated Architecture: CB-216 Standard Auto (`cb_216`).
  *
  * Signature physical features:
  * - Single flat alloy mainspring barrel
- * - True V-shaped twin-pawl Magic Lever riding an eccentric pin cam beside reduction wheel
+ * - True V-shaped twin-pawl winding lever riding an eccentric pin cam beside reduction wheel
  * - Standard 15T club-tooth Swiss lever escapement + 2-stone pallet fork
  * - Single-arm cantilevered balance cock (1 securing screw)
  * - Broad stamped half-disc oscillating rotor with heavy outer mass rim
@@ -12,9 +12,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { NH35_TRAIN_SPEC } from '../../engine/kinematics'
+import { CB216_TRAIN_SPEC } from '../../engine/kinematics'
 import { useWatchStore } from '../../store/watchStore'
 import {
+  CB216_LAYOUT,
   createBalanceCockGeometry,
   createEscapeWheelGeometry,
   createGearGeometry,
@@ -25,12 +26,11 @@ import {
   createTrainBridgeGeometry,
   EDUCATIONAL_COLORS,
   getMovementPalette,
-  NH35_LAYOUT,
 } from '../gearGeometry'
 import { createGenevaStripesTexture } from '../horologyTextures'
 import { MachinedMainplate } from '../MovementParts3D'
 import {
-  createVMagicLeverGeometry,
+  createTwinPawlLeverGeometry,
   RubyJewelCup,
   sampleCaliberPose,
   setHoverCursor,
@@ -40,7 +40,7 @@ import {
   type MovementComponentProps,
 } from './sharedParts'
 
-export function SeikoNH35Movement({
+export function CB216StandardMovement({
   mode,
   theme,
   explodeAmount = 0,
@@ -63,28 +63,28 @@ export function SeikoNH35Movement({
   }, [theme, isRealistic])
 
   const geos = useDisposedGeometries(() => {
-    const { radii } = NH35_LAYOUT
+    const { radii } = CB216_LAYOUT
     const rotorGeos = createRotorGeometry(1.65, 12.7, 0.45)
     return {
-      barrelDrum: createGearGeometry(NH35_TRAIN_SPEC.barrelTeeth, radii.barrelOuter, radii.barrelPitch - 0.18, 0.52, 0),
+      barrelDrum: createGearGeometry(CB216_TRAIN_SPEC.barrelTeeth, radii.barrelOuter, radii.barrelPitch - 0.18, 0.52, 0),
       mainspring: createSpiralSpringGeometry(0.9, 4.9, 5.2, 0.085, 0.46),
       ratchet: createGearGeometry(36, radii.ratchetOuter, radii.ratchetOuter - 0.35, 0.28, 6, 0.34),
       crownWheel: createGearGeometry(28, 2.35, 2.05, 0.28, 0, 0.32),
       windingPinion: createGearGeometry(14, 1.05, 0.82, 0.6, 0, 0.4),
-      centerPinion: createGearGeometry(NH35_TRAIN_SPEC.centerPinionLeaves, radii.centerPinionPitch + 0.16, radii.centerPinionPitch - 0.14, 0.56, 0, 0.35),
-      centerWheel: createGearGeometry(NH35_TRAIN_SPEC.centerWheelTeeth, radii.centerPitch + 0.18, radii.centerPitch - 0.15, 0.28, 5, 0.26),
-      thirdPinion: createGearGeometry(NH35_TRAIN_SPEC.thirdPinionLeaves, radii.thirdPinionPitch + 0.14, radii.thirdPinionPitch - 0.12, 0.55, 0, 0.35),
-      thirdWheel: createGearGeometry(NH35_TRAIN_SPEC.thirdWheelTeeth, radii.thirdPitch + 0.16, radii.thirdPitch - 0.14, 0.26, 5, 0.26),
-      fourthPinion: createGearGeometry(NH35_TRAIN_SPEC.fourthPinionLeaves, radii.fourthPinionPitch + 0.13, radii.fourthPinionPitch - 0.12, 0.55, 0, 0.35),
-      fourthWheel: createGearGeometry(NH35_TRAIN_SPEC.fourthWheelTeeth, radii.fourthPitch + 0.14, radii.fourthPitch - 0.12, 0.25, 5, 0.26),
-      escapePinion: createGearGeometry(NH35_TRAIN_SPEC.escapePinionLeaves, radii.escapePinionPitch + 0.1, radii.escapePinionPitch - 0.09, 0.5, 0, 0.35),
-      escapeWheel: createEscapeWheelGeometry(NH35_TRAIN_SPEC.escapeWheelTeeth, radii.escapeOuter, 0.22),
+      centerPinion: createGearGeometry(CB216_TRAIN_SPEC.centerPinionLeaves, radii.centerPinionPitch + 0.16, radii.centerPinionPitch - 0.14, 0.56, 0, 0.35),
+      centerWheel: createGearGeometry(CB216_TRAIN_SPEC.centerWheelTeeth, radii.centerPitch + 0.18, radii.centerPitch - 0.15, 0.28, 5, 0.26),
+      thirdPinion: createGearGeometry(CB216_TRAIN_SPEC.thirdPinionLeaves, radii.thirdPinionPitch + 0.14, radii.thirdPinionPitch - 0.12, 0.55, 0, 0.35),
+      thirdWheel: createGearGeometry(CB216_TRAIN_SPEC.thirdWheelTeeth, radii.thirdPitch + 0.16, radii.thirdPitch - 0.14, 0.26, 5, 0.26),
+      fourthPinion: createGearGeometry(CB216_TRAIN_SPEC.fourthPinionLeaves, radii.fourthPinionPitch + 0.13, radii.fourthPinionPitch - 0.12, 0.55, 0, 0.35),
+      fourthWheel: createGearGeometry(CB216_TRAIN_SPEC.fourthWheelTeeth, radii.fourthPitch + 0.14, radii.fourthPitch - 0.12, 0.25, 5, 0.26),
+      escapePinion: createGearGeometry(CB216_TRAIN_SPEC.escapePinionLeaves, radii.escapePinionPitch + 0.1, radii.escapePinionPitch - 0.09, 0.5, 0, 0.35),
+      escapeWheel: createEscapeWheelGeometry(CB216_TRAIN_SPEC.escapeWheelTeeth, radii.escapeOuter, 0.22),
       palletFork: createPalletForkGeometry(0.22),
       palletCock: createPalletCockGeometry(0.28),
       hairspring: createSpiralSpringGeometry(0.42, 2.35, 5.5, 0.045, 0.16),
       trainBridge: createTrainBridgeGeometry(0.4),
       balanceCock: createBalanceCockGeometry(0.38),
-      vMagicLever: createVMagicLeverGeometry(0.24),
+      twinPawlLever: createTwinPawlLeverGeometry(0.24),
       reductionGear: createGearGeometry(26, 2.3, 2.02, 0.24, 0, 0.3),
       rotorBody: rotorGeos.body,
       rotorRim: rotorGeos.heavyRim,
@@ -105,7 +105,7 @@ export function SeikoNH35Movement({
   const palletRef = useRef<THREE.Group>(null)
   const balanceRef = useRef<THREE.Group>(null)
   const hairspringRef = useRef<THREE.Mesh>(null)
-  const magicLeverRef = useRef<THREE.Mesh>(null)
+  const twinPawlRef = useRef<THREE.Mesh>(null)
   const reductionRef = useRef<THREE.Mesh>(null)
   const rotorRef = useRef<THREE.Group>(null)
 
@@ -119,7 +119,7 @@ export function SeikoNH35Movement({
       amplitudeOverrideDeg,
     })
 
-    const { meshOffsets } = NH35_LAYOUT
+    const { meshOffsets } = CB216_LAYOUT
     if (barrelRef.current) barrelRef.current.rotation.y = meshOffsets.barrel + pose.barrelAngleRad
     if (mainspringRef.current) {
       const coilScale = 1 - pose.mainspringTension * 0.2
@@ -139,9 +139,9 @@ export function SeikoNH35Movement({
     if (palletRef.current) palletRef.current.rotation.y = pose.palletForkAngleRad
     if (balanceRef.current) balanceRef.current.rotation.y = pose.balanceWheelAngleRad
     if (hairspringRef.current) hairspringRef.current.scale.set(pose.hairspringScale, 1, pose.hairspringScale)
-    if (magicLeverRef.current) {
-      magicLeverRef.current.position.x = -2.2 + Math.cos(pose.rotorAngleRad * 2) * 0.28
-      magicLeverRef.current.rotation.y = -0.35 + Math.sin(pose.rotorAngleRad * 2) * 0.14
+    if (twinPawlRef.current) {
+      twinPawlRef.current.position.x = -2.2 + Math.cos(pose.rotorAngleRad * 2) * 0.28
+      twinPawlRef.current.rotation.y = -0.35 + Math.sin(pose.rotorAngleRad * 2) * 0.14
     }
     if (reductionRef.current) reductionRef.current.rotation.y = Math.abs(pose.rotorAngleRad) * 0.45 + pose.ratchetAngleRad * 0.5
     if (rotorRef.current) rotorRef.current.rotation.y = pose.rotorAngleRad
@@ -187,7 +187,7 @@ export function SeikoNH35Movement({
           {stepVisible(installedSteps, 'keyless_works') && (
             <mesh
               geometry={geos.windingPinion}
-              position={[NH35_LAYOUT.windingPinion[0], 0, NH35_LAYOUT.windingPinion[1]]}
+              position={[CB216_LAYOUT.windingPinion[0], 0, CB216_LAYOUT.windingPinion[1]]}
               rotation={[0, 0, Math.PI / 2]}
             >
               <meshStandardMaterial color={palette.screw} metalness={0.85} roughness={0.24} />
@@ -231,7 +231,7 @@ export function SeikoNH35Movement({
       {stepVisible(installedSteps, 'barrel') && (
         <group
           ref={barrelRef}
-          position={[NH35_LAYOUT.barrel[0], yBarrel, NH35_LAYOUT.barrel[1]]}
+          position={[CB216_LAYOUT.barrel[0], yBarrel, CB216_LAYOUT.barrel[1]]}
           onClick={click('mainspring_barrel')}
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
@@ -259,12 +259,12 @@ export function SeikoNH35Movement({
         </group>
       )}
 
-      {/* Standard NH35 4-Wheel Going Train */}
+      {/* Standard CB-216 4-Wheel Going Train */}
       {stepVisible(installedSteps, 'gear_train') && (
         <group>
           <group
             ref={centerRef}
-            position={[NH35_LAYOUT.center[0], yCenter, NH35_LAYOUT.center[1]]}
+            position={[CB216_LAYOUT.center[0], yCenter, CB216_LAYOUT.center[1]]}
             onClick={click('center_wheel')}
             onPointerOver={() => setHoverCursor(true)}
             onPointerOut={() => setHoverCursor(false)}
@@ -278,7 +278,7 @@ export function SeikoNH35Movement({
           </group>
           <group
             ref={thirdRef}
-            position={[NH35_LAYOUT.third[0], yThird, NH35_LAYOUT.third[1]]}
+            position={[CB216_LAYOUT.third[0], yThird, CB216_LAYOUT.third[1]]}
             onClick={click('third_wheel')}
             onPointerOver={() => setHoverCursor(true)}
             onPointerOut={() => setHoverCursor(false)}
@@ -292,7 +292,7 @@ export function SeikoNH35Movement({
           </group>
           <group
             ref={fourthRef}
-            position={[NH35_LAYOUT.fourth[0], yFourth, NH35_LAYOUT.fourth[1]]}
+            position={[CB216_LAYOUT.fourth[0], yFourth, CB216_LAYOUT.fourth[1]]}
             onClick={click('fourth_wheel')}
             onPointerOver={() => setHoverCursor(true)}
             onPointerOut={() => setHoverCursor(false)}
@@ -306,7 +306,7 @@ export function SeikoNH35Movement({
           </group>
           <group
             ref={escapeRef}
-            position={[NH35_LAYOUT.escape[0], yEscape, NH35_LAYOUT.escape[1]]}
+            position={[CB216_LAYOUT.escape[0], yEscape, CB216_LAYOUT.escape[1]]}
             onClick={click('escape_wheel')}
             onPointerOver={() => setHoverCursor(true)}
             onPointerOut={() => setHoverCursor(false)}
@@ -325,7 +325,7 @@ export function SeikoNH35Movement({
       {stepVisible(installedSteps, 'pallet_fork') && (
         <group
           ref={palletRef}
-          position={[NH35_LAYOUT.pallet[0], yPallet, NH35_LAYOUT.pallet[1]]}
+          position={[CB216_LAYOUT.pallet[0], yPallet, CB216_LAYOUT.pallet[1]]}
           onClick={click('pallet_fork')}
           onPointerOver={() => setHoverCursor(true)}
           onPointerOut={() => setHoverCursor(false)}
@@ -354,14 +354,14 @@ export function SeikoNH35Movement({
         <group position={[0, yBridge, 0]}>
           <mesh geometry={geos.trainBridge} receiveShadow castShadow>
             <meshStandardMaterial
-              key={genevaTex?.uuid ?? 'nh-tb'}
+              key={genevaTex?.uuid ?? 'cb216-tb'}
               color={genevaTex && isRealistic ? '#ffffff' : palette.bridge}
               map={genevaTex ?? undefined}
               metalness={palette.metalnessBridge}
               roughness={palette.roughnessBridge}
             />
           </mesh>
-          {[NH35_LAYOUT.center, NH35_LAYOUT.third, NH35_LAYOUT.fourth, NH35_LAYOUT.escape].map(([jx, jz], i) => (
+          {[CB216_LAYOUT.center, CB216_LAYOUT.third, CB216_LAYOUT.fourth, CB216_LAYOUT.escape].map(([jx, jz], i) => (
             <RubyJewelCup key={i} position={[jx, 0.23, jz]} color={palette.jewel} />
           ))}
           <SlottedScrew position={[-2.2, 0.25, -7.2]} color={palette.screw} />
@@ -376,7 +376,7 @@ export function SeikoNH35Movement({
           <mesh
             ref={ratchetRef}
             geometry={geos.ratchet}
-            position={[NH35_LAYOUT.barrel[0], 0, NH35_LAYOUT.barrel[1]]}
+            position={[CB216_LAYOUT.barrel[0], 0, CB216_LAYOUT.barrel[1]]}
             onClick={click('ratchet_wheel')}
           >
             <meshStandardMaterial color={palette.ratchet} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
@@ -384,11 +384,11 @@ export function SeikoNH35Movement({
           <mesh
             ref={crownWheelRef}
             geometry={geos.crownWheel}
-            position={[NH35_LAYOUT.crownWheel[0], -0.1, NH35_LAYOUT.crownWheel[1]]}
+            position={[CB216_LAYOUT.crownWheel[0], -0.1, CB216_LAYOUT.crownWheel[1]]}
           >
             <meshStandardMaterial color={palette.crownWheel} metalness={palette.metalnessWheel} roughness={palette.roughnessWheel} />
           </mesh>
-          <group ref={clickRef} position={[NH35_LAYOUT.click[0], 0, NH35_LAYOUT.click[1]]}>
+          <group ref={clickRef} position={[CB216_LAYOUT.click[0], 0, CB216_LAYOUT.click[1]]}>
             <mesh position={[-1.0, 0, 0.35]} rotation={[0, -0.45, 0]}>
               <boxGeometry args={[2.1, 0.22, 0.45]} />
               <meshStandardMaterial color={palette.click} metalness={0.75} roughness={0.32} />
@@ -397,7 +397,7 @@ export function SeikoNH35Movement({
         </group>
       )}
 
-      {/* V-Shaped Twin-Pawl Magic Lever & Reduction Gear */}
+      {/* V-Shaped Twin-Pawl Bidirectional Lever & Reduction Gear */}
       {stepVisible(installedSteps, 'magic_lever') && (
         <group position={[0, yRatchet + 0.28, 0]}>
           <mesh
@@ -409,8 +409,8 @@ export function SeikoNH35Movement({
             <meshStandardMaterial color={palette.fourthWheel} metalness={palette.metalnessWheel} roughness={0.28} />
           </mesh>
           <mesh
-            ref={magicLeverRef}
-            geometry={geos.vMagicLever}
+            ref={twinPawlRef}
+            geometry={geos.twinPawlLever}
             position={[-2.2, 0.12, -0.2]}
             rotation={[0, -0.35, 0]}
             onClick={click('automatic_rotor')}
@@ -423,7 +423,7 @@ export function SeikoNH35Movement({
       {/* Balance Wheel & Single-Arm Cantilevered Balance Cock (1 screw) */}
       {stepVisible(installedSteps, 'balance_assembly') && (
         <group>
-          <group position={[NH35_LAYOUT.balance[0], yBalance, NH35_LAYOUT.balance[1]]}>
+          <group position={[CB216_LAYOUT.balance[0], yBalance, CB216_LAYOUT.balance[1]]}>
             <group
               ref={balanceRef}
               onClick={click('balance_wheel')}
@@ -454,14 +454,14 @@ export function SeikoNH35Movement({
             <group position={[0, yBalanceCock, 0]}>
               <mesh geometry={geos.balanceCock} castShadow receiveShadow>
                 <meshStandardMaterial
-                  key={genevaTex?.uuid ?? 'nh-bc'}
+                  key={genevaTex?.uuid ?? 'cb216-bc'}
                   color={genevaTex && isRealistic ? '#ffffff' : palette.bridge}
                   map={genevaTex ?? undefined}
                   metalness={palette.metalnessBridge}
                   roughness={palette.roughnessBridge}
                 />
               </mesh>
-              <RubyJewelCup position={[NH35_LAYOUT.balance[0], 0.24, NH35_LAYOUT.balance[1]]} color={palette.jewel} radius={0.5} />
+              <RubyJewelCup position={[CB216_LAYOUT.balance[0], 0.24, CB216_LAYOUT.balance[1]]} color={palette.jewel} radius={0.5} />
               <SlottedScrew position={[-11.3, 0.24, 7.2]} rotationY={0.5} color={palette.screw} />
             </group>
           )}
@@ -483,7 +483,7 @@ export function SeikoNH35Movement({
         >
           <mesh geometry={geos.rotorBody} castShadow>
             <meshStandardMaterial
-              key={genevaTex?.uuid ?? 'nh-rot'}
+              key={genevaTex?.uuid ?? 'cb216-rot'}
               color={genevaTex && isRealistic ? '#ffffff' : palette.rotor}
               map={genevaTex ?? undefined}
               metalness={isRealistic ? 0.86 : 0.45}

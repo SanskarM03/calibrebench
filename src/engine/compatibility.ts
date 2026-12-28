@@ -113,11 +113,11 @@ export function evaluateDesignCompatibility(
       id: 'case_movement_cavity',
       severity: 'error',
       pair: ['case', 'movement'],
-      title: 'Caliber Exceeds Tank Cavity Width',
+      title: 'Caliber Exceeds Rectangular Cavity Width',
       detail: `${m.name} (Ø ${mDia.toFixed(1)} mm) exceeds ${c.name} cavity width (${cW.toFixed(1)} mm) by ${deficit} mm.`,
       actualValue: `Ø ${mDia.toFixed(1)} mm`,
       limitValue: `≤ ${cW.toFixed(1)} mm width`,
-      fixHint: 'Switch to Compact Dress Quartz or select a Round 36/40 mm case.',
+      fixHint: 'Switch to CB-Q02 Slim Rectangular Quartz or select a Round 36/40 mm case.',
     })
   } else if (m.shape === 'rectangular' && c.shape === 'round') {
     const mW = m.widthMm ?? 18.0
@@ -138,7 +138,7 @@ export function evaluateDesignCompatibility(
           : `${m.name} (${mW.toFixed(1)} × ${mL.toFixed(1)} mm) requires a custom stepped spacer ring inside ${c.name}.`,
       actualValue: `${mW.toFixed(1)}×${mL.toFixed(1)} mm`,
       limitValue: `Ø ${cDia.toFixed(1)} mm cavity`,
-      fixHint: 'Pair Compact Dress Quartz with a Rectangular Tank case, or choose NH35 for Round.',
+      fixHint: 'Pair CB-Q02 Slim Rectangular Quartz with a Brancard case, or choose CB-216 for Round.',
     })
   } else if (m.shape === 'round' && c.shape === 'round') {
     const mDia = m.diameterMm ?? 27.4
@@ -187,11 +187,11 @@ export function evaluateDesignCompatibility(
       id: 'case_movement_cavity',
       severity: okFit ? 'ok' : 'error',
       pair: ['case', 'movement'],
-      title: okFit ? 'Tank Cavity Fit Verified' : 'Quartz Module Exceeds Tank Cavity',
+      title: okFit ? 'Brancard Cavity Fit Verified' : 'Quartz Module Exceeds Brancard Cavity',
       detail: `${mW.toFixed(1)} × ${mL.toFixed(1)} mm movement vs ${cW.toFixed(1)} × ${cL.toFixed(1)} mm inner recess.`,
       actualValue: `${mW.toFixed(1)}×${mL.toFixed(1)} mm`,
       limitValue: `${cW.toFixed(1)}×${cL.toFixed(1)} mm`,
-      fixHint: okFit ? 'No change needed.' : 'Select Tank Large 28 × 38 mm case.',
+      fixHint: okFit ? 'No change needed.' : 'Select Brancard Large 28 mm case.',
     })
   }
 
@@ -202,7 +202,7 @@ export function evaluateDesignCompatibility(
     !m.isMechanical ||
     m.isUltraThin ||
     !m.hasCenterSeconds ||
-    m.id === 'rolex_3235'
+    m.id === 'cb_288'
   const handStackClearanceMm =
     m.handPostFamily === 'quartz' || !m.isMechanical ? 0.9 : isSlimDressPinion ? 0.85 : 1.5
   const totalStackMm = Number(
@@ -220,7 +220,7 @@ export function evaluateDesignCompatibility(
       detail: `Movement (${m.heightMm.toFixed(2)}) + dial (0.40) + hands (${handStackClearanceMm.toFixed(2)}) = ${totalStackMm.toFixed(2)} mm overflows ${c.innerHeightMm.toFixed(2)} mm cavity by ${Math.abs(clearanceMm).toFixed(2)} mm.`,
       actualValue: `${totalStackMm.toFixed(2)} mm stack`,
       limitValue: `≤ ${c.innerHeightMm.toFixed(2)} mm`,
-      fixHint: 'Select a deeper case or switch to Slim Quartz (2.60 mm) / JLC Cal. 899 Ultra-Thin (3.30 mm).',
+      fixHint: 'Select a deeper case or switch to CB-Q10 Slim Quartz (2.60 mm) / CB-33U Ultra-Thin (3.30 mm).',
     })
   } else if (clearanceMm < tightWarningThreshold) {
     results.push({
@@ -282,8 +282,8 @@ export function evaluateDesignCompatibility(
       id: 'dial_shape_fit',
       severity: err ? 'error' : 'ok',
       pair: ['case', 'dial'],
-      title: err ? 'Tank Dial Size Mismatch' : 'Tank Dial Aperture Verified',
-      detail: `${dw.toFixed(1)} × ${dh.toFixed(1)} mm dial vs ${cw.toFixed(1)} × ${ch.toFixed(1)} mm Tank aperture.`,
+      title: err ? 'Brancard Dial Size Mismatch' : 'Brancard Dial Aperture Verified',
+      detail: `${dw.toFixed(1)} × ${dh.toFixed(1)} mm dial vs ${cw.toFixed(1)} × ${ch.toFixed(1)} mm Brancard aperture.`,
       actualValue: `${dw.toFixed(1)}×${dh.toFixed(1)} mm`,
       limitValue: `${cw.toFixed(1)}×${ch.toFixed(1)} mm`,
       fixHint: err
@@ -301,23 +301,25 @@ export function evaluateDesignCompatibility(
       detail: `Open-Heart Onyx frames the 6 o'clock oscillating balance wheel and cannot pair with ${m.name} / ${c.shape} case.`,
       actualValue: `${d.name} + ${m.name}`,
       limitValue: 'Round Automatic caliber',
-      fixHint: 'Pair Open-Heart Onyx with NH35 / High-Beat Auto inside a Round case.',
+      fixHint: 'Pair Open-Heart Onyx with CB-216 / High-Beat Auto inside a Round case.',
     })
   }
 
   // 4. Hand Pinion Post Compatibility & Sweep Radius
   if (input.handPostFamily !== m.handPostFamily) {
-    const selPosts = input.handPostFamily === 'nh35' ? '1.50 / 0.89 mm' : '1.20 / 0.70 mm'
+    const selPosts = input.handPostFamily === 'cb_std' ? '1.50 / 0.89 mm' : '1.20 / 0.70 mm'
+    const selFamilyLabel = input.handPostFamily === 'cb_std' ? 'CB-Standard' : 'Quartz'
+    const targetFamilyLabel = m.handPostFamily === 'cb_std' ? 'CB-Standard' : 'Quartz'
     const movPosts = `${m.handPostsMm.hour.toFixed(2)} / ${m.handPostsMm.minute.toFixed(2)} mm`
     results.push({
       id: 'hand_pinion_fit',
       severity: 'error',
       pair: ['movement', 'hands'],
       title: 'Hand Pinion Bore Mismatch',
-      detail: `${m.name} uses ${movPosts} posts vs. selected ${selPosts} hands — collets will split or spin loosely.`,
+      detail: `${m.name} uses ${movPosts} posts vs. selected ${selFamilyLabel} (${selPosts}) hands — collets will split or spin loosely.`,
       actualValue: selPosts,
       limitValue: movPosts,
-      fixHint: `Switch hand post specification to ${m.handPostFamily.toUpperCase()} (${movPosts}).`,
+      fixHint: `Switch hand post specification to ${targetFamilyLabel} (${movPosts}).`,
     })
   } else if (input.showSecondsHand && m.handPostsMm.seconds === null) {
     results.push({
@@ -328,7 +330,7 @@ export function evaluateDesignCompatibility(
       detail: `${m.name} has no seconds pinion post (2-hand dress architecture).`,
       actualValue: '3-hand stack',
       limitValue: '2-hand (Hour + Min only)',
-      fixHint: 'Toggle Seconds Hand OFF for clean 2-hand Tank proportions.',
+      fixHint: 'Toggle Seconds Hand OFF for clean 2-hand Brancard proportions.',
     })
   } else {
     const maxRadius =
@@ -503,7 +505,7 @@ export function evaluateDesignCompatibility(
       detail: `${m.name} is configured as a dateless 2-hand dress caliber.`,
       actualValue: 'Date ON',
       limitValue: 'No-Date Dial',
-      fixHint: 'Turn Date Window OFF for clean Tank symmetry.',
+      fixHint: 'Turn Date Window OFF for clean Brancard symmetry.',
     })
   }
 

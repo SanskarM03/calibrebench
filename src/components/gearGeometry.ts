@@ -1,14 +1,14 @@
 /**
  * Clean-room procedural horological 3D geometry builders & layout coordinates
- * for WatchLab's Caliber NH35 Movement Lab.
+ * for CalibreBench's Caliber CB-216 Movement Lab.
  *
  * Coordinate convention:
- * - 1 scene unit = 1 mm (NH35 mainplate Ø 27.4 mm -> radius 13.7 mm)
+ * - 1 scene unit = 1 mm (CB-216 mainplate Ø 27.4 mm -> radius 13.7 mm)
  * - +Y faces movement/caseback side; -Y faces dial/hands side (12 o'clock at -Z, 3 o'clock at -X)
  */
 
 import * as THREE from 'three'
-import { computeMeshPhaseOffsetRad, NH35_TRAIN_SPEC } from '../engine/kinematics'
+import { CB216_TRAIN_SPEC, computeMeshPhaseOffsetRad } from '../engine/kinematics'
 
 export interface MovementLayoutCoords {
   readonly mainplateRadius: number
@@ -56,23 +56,23 @@ function polarOffset(
   return [origin[0] + distance * Math.cos(rad), origin[1] + distance * Math.sin(rad)]
 }
 
-function buildNH35Layout(): MovementLayoutCoords {
+function buildCB216Layout(): MovementLayoutCoords {
   // Module-consistent pitch radii (mm) within Ø 27.4 mm mainplate
   const mBC = 0.17
-  const barrelPitch = (mBC * NH35_TRAIN_SPEC.barrelTeeth) / 2 // 6.12 mm
-  const centerPinionPitch = (mBC * NH35_TRAIN_SPEC.centerPinionLeaves) / 2 // 1.02 mm
+  const barrelPitch = (mBC * CB216_TRAIN_SPEC.barrelTeeth) / 2 // 6.12 mm
+  const centerPinionPitch = (mBC * CB216_TRAIN_SPEC.centerPinionLeaves) / 2 // 1.02 mm
 
   const mC3 = 0.16
-  const centerPitch = (mC3 * NH35_TRAIN_SPEC.centerWheelTeeth) / 2 // 5.12 mm
-  const thirdPinionPitch = (mC3 * NH35_TRAIN_SPEC.thirdPinionLeaves) / 2 // 0.64 mm
+  const centerPitch = (mC3 * CB216_TRAIN_SPEC.centerWheelTeeth) / 2 // 5.12 mm
+  const thirdPinionPitch = (mC3 * CB216_TRAIN_SPEC.thirdPinionLeaves) / 2 // 0.64 mm
 
   const m34 = 0.14
-  const thirdPitch = (m34 * NH35_TRAIN_SPEC.thirdWheelTeeth) / 2 // 4.20 mm
-  const fourthPinionPitch = (m34 * NH35_TRAIN_SPEC.fourthPinionLeaves) / 2 // 0.56 mm
+  const thirdPitch = (m34 * CB216_TRAIN_SPEC.thirdWheelTeeth) / 2 // 4.20 mm
+  const fourthPinionPitch = (m34 * CB216_TRAIN_SPEC.fourthPinionLeaves) / 2 // 0.56 mm
 
   const m4E = 0.09
-  const fourthPitch = (m4E * NH35_TRAIN_SPEC.fourthWheelTeeth) / 2 // 3.78 mm
-  const escapePinionPitch = (m4E * NH35_TRAIN_SPEC.escapePinionLeaves) / 2 // 0.315 mm
+  const fourthPitch = (m4E * CB216_TRAIN_SPEC.fourthWheelTeeth) / 2 // 3.78 mm
+  const escapePinionPitch = (m4E * CB216_TRAIN_SPEC.escapePinionLeaves) / 2 // 0.315 mm
 
   const center: readonly [number, number] = [0, 0]
   const barrel = polarOffset(center, barrelPitch + centerPinionPitch, -135) // (-5.05, -5.05)
@@ -88,36 +88,36 @@ function buildNH35Layout(): MovementLayoutCoords {
 
   const centerOffset = 0
   const barrelOffset = computeMeshPhaseOffsetRad(
-    NH35_TRAIN_SPEC.centerPinionLeaves,
-    NH35_TRAIN_SPEC.barrelTeeth,
+    CB216_TRAIN_SPEC.centerPinionLeaves,
+    CB216_TRAIN_SPEC.barrelTeeth,
     center,
     barrel,
     centerOffset,
   )
   const thirdOffset = computeMeshPhaseOffsetRad(
-    NH35_TRAIN_SPEC.centerWheelTeeth,
-    NH35_TRAIN_SPEC.thirdPinionLeaves,
+    CB216_TRAIN_SPEC.centerWheelTeeth,
+    CB216_TRAIN_SPEC.thirdPinionLeaves,
     center,
     third,
     centerOffset,
   )
   const fourthOffset = computeMeshPhaseOffsetRad(
-    NH35_TRAIN_SPEC.thirdWheelTeeth,
-    NH35_TRAIN_SPEC.fourthPinionLeaves,
+    CB216_TRAIN_SPEC.thirdWheelTeeth,
+    CB216_TRAIN_SPEC.fourthPinionLeaves,
     third,
     fourth,
     thirdOffset,
   )
   const escapeOffset = computeMeshPhaseOffsetRad(
-    NH35_TRAIN_SPEC.fourthWheelTeeth,
-    NH35_TRAIN_SPEC.escapePinionLeaves,
+    CB216_TRAIN_SPEC.fourthWheelTeeth,
+    CB216_TRAIN_SPEC.escapePinionLeaves,
     fourth,
     escape,
     fourthOffset,
   )
   const minuteWheelOffset = computeMeshPhaseOffsetRad(
-    NH35_TRAIN_SPEC.cannonPinionTeeth,
-    NH35_TRAIN_SPEC.minuteWheelTeeth,
+    CB216_TRAIN_SPEC.cannonPinionTeeth,
+    CB216_TRAIN_SPEC.minuteWheelTeeth,
     center,
     minuteWheel,
     centerOffset,
@@ -161,10 +161,10 @@ function buildNH35Layout(): MovementLayoutCoords {
   }
 }
 
-export const NH35_LAYOUT = buildNH35Layout()
+export const CB216_LAYOUT = buildCB216Layout()
 
 /**
- * Educational color map strictly matched to docs/REFERENCE.md + Phase 1 spec.
+ * Educational color map for CalibreBench functional horology coding.
  */
 export const EDUCATIONAL_COLORS = {
   barrel: '#E75B55',
@@ -269,8 +269,8 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
     id: 'automatic_rotor',
     name: 'Automatic Oscillating Rotor',
     subsystem: 'Automatic Winding',
-    role: 'Swings freely on a central ball bearing; NH35 uses Seiko Magic Lever pawls for bidirectional winding.',
-    toothCountLabel: 'Bidirectional Magic Lever',
+    role: 'Swings freely on a central ball bearing; CB-216 uses a Twin-Pawl Lever for bidirectional winding.',
+    toothCountLabel: 'Bi-Directional Twin-Pawl Lever',
     colorHex: EDUCATIONAL_COLORS.rotor,
   },
   crown_stem: {
@@ -292,25 +292,25 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
   reversing_wheels: {
     id: 'reversing_wheels',
     name: 'Crimson Anodized Reversing Wheels',
-    subsystem: 'Perpetual Automatic Winding',
-    role: 'Twin Rolex-signature red-anodized reversing clutch wheels rectifying clockwise and counter-clockwise rotor swing into barrel torque.',
+    subsystem: 'Bidirectional Automatic Winding',
+    role: 'Twin red-anodized reversing clutch wheels rectifying clockwise and counter-clockwise rotor swing into barrel torque.',
     toothCountLabel: 'Twin 22T reversers (rep.)',
     colorHex: '#E11D48',
   },
-  coaxial_escapement: {
-    id: 'coaxial_escapement',
-    name: '3-Level Co-Axial Escape Wheel & Fork',
-    subsystem: 'Co-Axial Escapement',
-    role: 'Three-tier radial impulse escapement and 3-stone anchor lever reducing sliding friction for 25,200 vph METAS stability.',
-    toothCountLabel: 'Dual-tier Co-Axial + 3 stones',
+  dual_impulse_escapement: {
+    id: 'dual_impulse_escapement',
+    name: '3-Level Dual-Impulse Escape Wheel & Fork',
+    subsystem: 'Dual-Impulse Escapement',
+    role: 'Three-tier radial impulse escapement and 3-stone anchor lever reducing sliding friction for 25,200 vph stability.',
+    toothCountLabel: 'Dual-tier radial + 3 stones',
     colorHex: '#E3C068',
   },
-  blue_parachrom: {
-    id: 'blue_parachrom',
-    name: 'Blue Parachrom Breguet Overcoil',
+  blue_overcoil: {
+    id: 'blue_overcoil',
+    name: 'Blue Alloy Raised Overcoil',
     subsystem: 'Oscillator',
-    role: 'Paramagnetic Nb-Zr oxide-blue balance spring rising physically into a raised +Y Breguet terminal overcoil for concentric breathing.',
-    toothCountLabel: 'Nb-Zr +Y Breguet Overcoil',
+    role: 'Paramagnetic Nb-Zr oxide-blue balance spring rising physically into a raised +Y terminal overcoil for concentric breathing.',
+    toothCountLabel: 'Nb-Zr +Y Raised Overcoil',
     colorHex: '#2563EB',
   },
   peripheral_rotor: {
@@ -325,7 +325,7 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
     id: 'copper_coil',
     name: 'Exposed Enameled Copper Coil',
     subsystem: 'Electromagnetic Pulse',
-    role: 'Thousands of fine copper turns converting microsecond IC pulses (7N42/VK63) or 8 rps generator flux (9R65) into stator magnetism.',
+    role: 'Thousands of fine copper turns converting microsecond IC pulses (CB-Q10 / CB-HC5) or 8 rps generator flux (CB-EG72) into stator magnetism.',
     toothCountLabel: '0.014 mm Cu windings (~rep.)',
     colorHex: '#B87333',
   },
@@ -333,7 +333,7 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
     id: 'pcb_ic',
     name: 'Green FR4 PCB & CMOS Divider IC',
     subsystem: 'Electronic Divider',
-    role: '15-stage binary divider IC counting 32,768 Hz quartz crystal oscillations down to 1 Hz time steps (or 5 bps VK63 chrono).',
+    role: '15-stage binary divider IC counting 32,768 Hz quartz crystal oscillations down to 1 Hz time steps (or 5 bps CB-HC5 chrono).',
     toothCountLabel: '÷32,768 Binary CMOS IC',
     colorHex: '#155E3A',
   },
@@ -349,30 +349,30 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
     id: 'coin_battery',
     name: '1.55 V Silver-Oxide Coin Battery',
     subsystem: 'Electrical Power',
-    role: 'Primary silver-oxide power cell held under a spring retention clip (~5 yr in 7N42; ~3 yr in VK63 chrono).',
+    role: 'Primary silver-oxide power cell held under a spring retention clip (~5 yr in CB-Q10; ~3 yr in CB-HC5 chrono).',
     toothCountLabel: '1.55 V Ag₂O Cell',
     colorHex: '#E2E8F0',
   },
-  lavet_rotor: {
-    id: 'lavet_rotor',
-    name: '2-Pole Lavet Stepper Rotor & U-Stator',
+  stepper_rotor: {
+    id: 'stepper_rotor',
+    name: '2-Pole Stepper Rotor & U-Stator',
     subsystem: 'Stepper Actuator',
     role: 'Magnetized 2-pole rotor centered inside an asymmetrically notched soft-iron stator flipping cleanly 180° once per second.',
-    toothCountLabel: '180°/sec Lavet Flip',
+    toothCountLabel: '180°/sec Stepper Flip',
     colorHex: '#4BAFA7',
   },
   heart_cams: {
     id: 'heart_cams',
     name: '3 Heart-Shaped Mechanical Reset Cams',
-    subsystem: 'Meca-Quartz Chrono',
-    role: 'Assymetrical steel cams on center seconds, 60-min & 24h registers translating reset hammer pressure cleanly back to 00:00.',
+    subsystem: 'Hybrid Mechanical Chrono',
+    role: 'Asymmetrical steel cams on center seconds, 60-min & 24h registers translating reset hammer pressure cleanly back to 00:00.',
     toothCountLabel: '3 Heart-Cam Lobes',
     colorHex: '#E2E8F0',
   },
   start_stop_lever: {
     id: 'start_stop_lever',
     name: '2h Start/Stop Operating Lever',
-    subsystem: 'Meca-Quartz Chrono',
+    subsystem: 'Hybrid Mechanical Chrono',
     role: 'Blanked steel pusher lever giving tactile mechanical detent engagement for 5 bps (1/5-sec) chronograph timing.',
     toothCountLabel: '5 bps Chrono Clutch',
     colorHex: '#CBD5E1',
@@ -380,7 +380,7 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
   reset_hammer: {
     id: 'reset_hammer',
     name: 'Spring-Loaded Dual-Beak Reset Hammer',
-    subsystem: 'Meca-Quartz Chrono',
+    subsystem: 'Hybrid Mechanical Chrono',
     role: 'Broad steel reset hammer slamming all 3 heart-shaped cams simultaneously for instantaneous zero snap-back.',
     toothCountLabel: '<0.02 s Zero Reset',
     colorHex: '#F06449',
@@ -388,15 +388,15 @@ export const MOVEMENT_PARTS_CATALOG: Record<string, PartMetadata> = {
   glide_wheel: {
     id: 'glide_wheel',
     name: 'One-Way 3-Arm Glide Wheel (8 rps)',
-    subsystem: 'Tri-Synchro Regulator',
+    subsystem: 'Triple-Mode EM Regulator',
     role: 'Spins continuously in one direction at 480 RPM (8 rev/s) inside a copper coil—eliminating ticks and pallet friction completely.',
     toothCountLabel: '8 rev/s Silent Glide',
     colorHex: '#38BDF8',
   },
-  tri_synchro_coil: {
-    id: 'tri_synchro_coil',
-    name: 'Tri-Synchro Copper Coil & Zero-Battery IC',
-    subsystem: 'Tri-Synchro Regulator',
+  em_brake_coil: {
+    id: 'em_brake_coil',
+    name: 'Triple-Mode EM Copper Coil & Zero-Battery IC',
+    subsystem: 'Triple-Mode EM Regulator',
     role: 'Generates ~25 nW current straight from the spinning Glide Wheel and modulates eddy-current braking against a 32,768 Hz quartz crystal.',
     toothCountLabel: '0 dB Electromagnetic Brake',
     colorHex: '#B87333',
@@ -752,7 +752,7 @@ export function createTrainBridgeGeometry(thickness = 0.42): THREE.BufferGeometr
 
 export function createBalanceCockGeometry(thickness = 0.4): THREE.BufferGeometry {
   const shape = new THREE.Shape()
-  // Classic NH35-style balance cock spanning from mainplate rim (-12.5, 6.2) to balance pivot (-4.45, 7.25)
+  // Classic CB-216 balance cock spanning from mainplate rim (-12.5, 6.2) to balance pivot (-4.45, 7.25)
   shape.moveTo(-12.2, 4.4)
   shape.quadraticCurveTo(-13.1, 6.6, -11.4, 8.6)
   shape.quadraticCurveTo(-7.8, 8.9, -4.1, 8.4)
@@ -842,9 +842,9 @@ export function createPalletCockGeometry(thickness = 0.28): THREE.BufferGeometry
 }
 
 /**
- * Generates Seiko Magic Lever Y-pawl arm & automatic winding framework plate.
+ * Generates Twin-Pawl Lever Y-pawl arm & automatic winding framework plate.
  */
-export function createMagicLeverGeometry(thickness = 0.24): THREE.BufferGeometry {
+export function createTwinPawlBridgeGeometry(thickness = 0.24): THREE.BufferGeometry {
   const shape = new THREE.Shape()
   shape.moveTo(-2.6, -0.3)
   shape.quadraticCurveTo(-3.4, -2.5, -2.8, -5.2)
@@ -872,7 +872,7 @@ export function createMagicLeverGeometry(thickness = 0.24): THREE.BufferGeometry
 }
 
 /**
- * Generates an NH35 Ø 28.5 mm dial disc with center hand-tube bore and 3 o'clock (-X) date aperture.
+ * Generates a CB-216 Ø 28.5 mm dial disc with center hand-tube bore and 3 o'clock (-X) date aperture.
  */
 export function createDialPlateGeometry(
   outerRadius = 14.25,

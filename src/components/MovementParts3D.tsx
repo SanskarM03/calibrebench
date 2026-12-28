@@ -15,7 +15,7 @@ import {
   createWatchHandGeometry,
   disposeGeometries,
   getHandStyleColors,
-  NH35_LAYOUT,
+  CB216_LAYOUT,
   type MovementPaletteConfig,
 } from './gearGeometry'
 import {
@@ -115,12 +115,12 @@ export function MachinedMainplate({
 
       {/* Lower synthetic ruby jewel bearings seated in mainplate */}
       {[
-        NH35_LAYOUT.center,
-        NH35_LAYOUT.third,
-        NH35_LAYOUT.fourth,
-        NH35_LAYOUT.escape,
-        NH35_LAYOUT.pallet,
-        NH35_LAYOUT.balance,
+        CB216_LAYOUT.center,
+        CB216_LAYOUT.third,
+        CB216_LAYOUT.fourth,
+        CB216_LAYOUT.escape,
+        CB216_LAYOUT.pallet,
+        CB216_LAYOUT.balance,
       ].map(([jx, jz], idx) => (
         <mesh
           key={idx}

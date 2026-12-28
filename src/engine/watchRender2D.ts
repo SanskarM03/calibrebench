@@ -91,7 +91,7 @@ export function renderWatchTopDown2D(
       lumeMode: d.lumeMode,
       showSafeZones: false,
       isObservatory,
-      isJourneCaliber: movement.id === 'fpj_1300_3',
+      isAtelier160Caliber: movement.id === 'cb_160r',
       logoImage: loadedLogoImg,
       logoTransform: d.logoTransform,
       dialText: d.dialText,
@@ -111,7 +111,7 @@ export function renderWatchTopDown2D(
     const startY = dir * (halfL2L - 1.2)
     const rectY = dir === -1 ? startY - strapLen : startY
 
-    if (strap.material === 'steel' || strap.material === 'jubilee') {
+    if (strap.material === 'steel' || strap.material === 'five_link') {
       const linkColor = caseFinish.hex
       ctx.fillStyle = linkColor
       drawRoundedRectPath(ctx, -strapHalfW, rectY, strap.widthMm, strapLen, 1.0)
@@ -119,7 +119,7 @@ export function renderWatchTopDown2D(
 
       // Polished center links + link articulation dividers
       ctx.fillStyle = 'rgba(255,255,255,0.22)'
-      if (strap.material === 'jubilee') {
+      if (strap.material === 'five_link') {
         ctx.fillRect(-strapHalfW * 0.42, rectY, strap.widthMm * 0.42, strapLen)
       } else {
         ctx.fillRect(-strapHalfW * 0.28, rectY, strap.widthMm * 0.28, strapLen)
@@ -161,7 +161,7 @@ export function renderWatchTopDown2D(
   ctx.lineWidth = 0.22
   ctx.stroke()
   if (!isRound) {
-    // Sapphire cabochon tip on Tank crown
+    // Sapphire cabochon tip on Brancard crown
     ctx.beginPath()
     ctx.arc(crownX + 0.95, 0, 0.85, 0, Math.PI * 2)
     ctx.fillStyle = '#1D4ED8'
@@ -185,7 +185,7 @@ export function renderWatchTopDown2D(
       }
     }
 
-    // Crown guards on Diver cases + Helium Escape Valve + Chrono Pushers (VK63)
+    // Crown guards on Diver cases + Helium Escape Valve + Chrono Pushers (CB-HC5)
     if (caseItem.supportsBezel) {
       for (const zDir of [-1, 1]) {
         ctx.fillStyle = caseFinish.hex
@@ -302,7 +302,7 @@ export function renderWatchTopDown2D(
     const dw = caseItem.dialWindowWidthMm ?? 19.6
     const dh = caseItem.dialWindowHeightMm ?? 24.4
 
-    // Extended Tank brancards + lug horns
+    // Extended Brancard rails + lug horns
     ctx.fillStyle = caseFinish.hex
     for (const xDir of [-1, 1]) {
       const bx = xDir > 0 ? w / 2 - 2.4 : -w / 2
@@ -310,7 +310,7 @@ export function renderWatchTopDown2D(
       ctx.fill()
     }
 
-    // Main Tank Case Box
+    // Main Rectangular Brancard Case Box
     ctx.fillStyle = caseFinish.hex
     drawRoundedRectPath(ctx, -w / 2, -l / 2, w, l, 1.4)
     ctx.fill()
@@ -324,7 +324,7 @@ export function renderWatchTopDown2D(
     ctx.lineWidth = 0.25
     ctx.stroke()
 
-    // Tank Dial Face
+    // Rectangular Dial Face
     ctx.save()
     drawRoundedRectPath(ctx, -dw / 2, -dh / 2, dw, dh, 0.9)
     ctx.clip()
@@ -332,7 +332,7 @@ export function renderWatchTopDown2D(
     ctx.restore()
   }
 
-  // 4. Live Ticking Hands (or Astronomia 4-Arm Orbital Stage)
+  // 4. Live Ticking Hands (or CB-OT4 4-Arm Orbital Stage)
   const calFor2D = findCaliber(movement.id)
   const activeVph: BeatRateVph =
     movement.beatRateVph === 28800
@@ -424,7 +424,7 @@ export function renderWatchTopDown2D(
   const shouldHideMainHands = Boolean(movement.isOrbitalTourbillon && isRound)
   if (!shouldHideMainHands) {
     // Subdial hands for Panda Chrono (3h 24h, 6h 1Hz sec, 9h 60m chrono)
-    if (isRound && (d.dialId === 'panda_chrono_white' || movement.id === 'seiko_vk63')) {
+    if (isRound && (d.dialId === 'panda_chrono_white' || movement.id === 'cb_hc5')) {
       const subR = ((caseItem.dialWindowMm ?? 28.5) / 2) * 0.44
       const drawSub = (sx: number, sy: number, ang: number, col: string) => {
         ctx.save()
@@ -443,8 +443,8 @@ export function renderWatchTopDown2D(
       drawSub(-subR, 0, pose.chronoMinutesAngleRad, '#E2E8F0')
     }
 
-    // 72h Power Reserve Fan Needle on Snowflake Spring Drive
-    if (isRound && (d.dialId === 'snowflake_white' || movement.id === 'gs_9r65')) {
+    // 72h Power Reserve Fan Needle on Frosted Drift EM-Glide
+    if (isRound && (d.dialId === 'frosted_drift' || movement.id === 'cb_eg72')) {
       const rOff = ((caseItem.dialWindowMm ?? 28.5) / 2) * 0.34
       const pct = Math.max(0, Math.min(1, state.powerReservePct / 100))
       ctx.save()
@@ -481,7 +481,7 @@ export function renderWatchTopDown2D(
       const secAng =
         movement.engineType === 'meca_quartz'
           ? pose.chronoSecondsAngleRad
-          : movement.engineType === 'quartz' || movement.id === 'tank_quartz_slim'
+          : movement.engineType === 'quartz' || movement.id === 'cb_q02'
             ? pose.quartzSecondsAngleRad
             : pose.fourthWheelAngleRad
       ctx.save()
@@ -513,8 +513,8 @@ export function renderWatchTopDown2D(
     ctx.fill()
   }
 
-  // Optional 2.5x Cyclops Lens Indicator over 3 o'clock Date Window
-  if (d.showCyclopsLens && d.showDateWindow && isRound && !isObservatory) {
+  // Optional 2.5x Date Magnifier Lens Indicator over 3 o'clock Date Window
+  if (d.showDateMagnifier && d.showDateWindow && isRound && !isObservatory) {
     const dR = (caseItem.dialWindowMm ?? 28.5) / 2
     ctx.save()
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)'
@@ -596,7 +596,7 @@ export function exportCertificatePng(opts: {
   const movement = findMovement(state.design.movementId)
   const calSpec = findCaliber(movement.id)
   const calSteps =
-    movement.id !== 'tank_quartz_slim'
+    movement.id !== 'cb_q02'
       ? getAssemblyStepsForCaliber(state.activeCaliberId)
       : []
   const dialMeta = findDial(state.design.dialId)
@@ -616,7 +616,7 @@ export function exportCertificatePng(opts: {
 
   // Header Crest
   const calTag = calSpec.shortName.replace(/[^A-Z0-9]/gi, '').slice(0, 6).toUpperCase()
-  const serialId = `CB-2026-${calTag}-${String((Math.round(state.phase * 13) % 8999) + 1000)}`
+  const serialId = `CB-2026-${calTag}-${String((Math.round(state.phase * 13) % 9000) + 1000)}`
   ctx.fillStyle = '#C8A96A'
   ctx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace'
   ctx.fillText(`CALIBREBENCH ATELIER · ${calSpec.maison.toUpperCase()} TEST & BUILD DOSSIER`, 68, 78)
@@ -765,10 +765,10 @@ export function exportCertificatePng(opts: {
   }
   ctx.restore()
 
-  // Timegrapher Metrics Grid beside Mini Scope (Never display mechanical Lift/Amp on Quartz or Spring Drive)
+  // Timegrapher Metrics Grid beside Mini Scope (Never display mechanical Lift/Amp on Quartz or EM-Glide Drive)
   const metrics = telemetry.isSpringDrive
     ? [
-        ['GLIDE PRECISION', `${telemetry.rateSecPerDay >= 0 ? '+' : ''}${telemetry.rateSecPerDay} s/d (Tri-Synchro)`],
+        ['GLIDE PRECISION', `${telemetry.rateSecPerDay >= 0 ? '+' : ''}${telemetry.rateSecPerDay} s/d (EM-Glide)`],
         ['GLIDE WHEEL', `${telemetry.glideWheelRpm.toFixed(0)} RPM (8 rps)`],
         ['ACOUSTIC LEVEL', '0 dB Continuous Glide'],
         ['INDUCED / RES.', `~${telemetry.inducedPowerNw} nW · 72h Barrel`],

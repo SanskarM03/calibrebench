@@ -1,9 +1,9 @@
 /**
  * Reusable horological 3D primitives & procedural geometry builders shared across
- * all 9 dedicated WatchLab caliber components under `src/components/movements/`.
+ * all 9 dedicated CalibreBench caliber components under `src/components/movements/`.
  *
  * Strictly reusable primitives ONLY — each caliber file composes its own distinct
- * real-world architecture (no generic cloned movement templates).
+ * architecture (no generic cloned movement templates).
  *
  * Coordinate convention:
  * - 1 scene unit = 1 mm
@@ -112,10 +112,10 @@ export function sampleCaliberPose(opts: {
 // ---------------------------------------------------------------------------
 
 /**
- * Generates a Breguet overcoil balance spring: inner spiral stays flat, final outer turn
+ * Generates a raised terminal overcoil balance spring: inner spiral stays flat, final outer turn
  * rises physically upward in +Y via a smooth knee curve and loops back inward toward the stud.
  */
-export function createBreguetOvercoilGeometry(
+export function createRaisedOvercoilGeometry(
   innerR = 0.45,
   outerR = 2.45,
   turns = 5.2,
@@ -130,7 +130,7 @@ export function createBreguetOvercoilGeometry(
     points.push(new THREE.Vector3(Math.cos(angle) * r, 0, Math.sin(angle) * r))
   }
 
-  // Rising Breguet terminal overcoil knee (+Y = +0.42 mm over plane, sweeping inward)
+  // Rising terminal overcoil knee (+Y = +0.44 mm over plane, sweeping inward)
   const overcoilSteps = 34
   const startAngle = turns * Math.PI * 2
   for (let j = 1; j <= overcoilSteps; j += 1) {
@@ -148,9 +148,9 @@ export function createBreguetOvercoilGeometry(
 }
 
 /**
- * Generates Omega Co-Axial 3-level dual-radius star escape wheel profile.
+ * Generates CB-252 Dual-Impulse 3-tier radial escape wheel profile.
  */
-export function createCoAxialEscapeGeometry(
+export function createDualImpulseEscapeGeometry(
   outerRadius = 2.25,
   thickness = 0.18,
 ): THREE.BufferGeometry {
@@ -198,9 +198,9 @@ export function createCoAxialEscapeGeometry(
 }
 
 /**
- * Generates Rolex Chronergy hollow-lattice skeletonized escape wheel geometry.
+ * Generates CB-288 hollow-lattice skeletonized escape wheel geometry.
  */
-export function createChronergyEscapeGeometry(
+export function createHollowLatticeEscapeGeometry(
   outerRadius = 2.15,
   thickness = 0.2,
 ): THREE.BufferGeometry {
@@ -226,7 +226,6 @@ export function createChronergyEscapeGeometry(
   bore.absarc(0, 0, 0.22, 0, Math.PI * 2, true)
   shape.holes.push(bore)
 
-  // Thin openworked lattice openings (3 wide windows)
   for (let s = 0; s < 3; s += 1) {
     const sa = (s * Math.PI * 2) / 3 + 0.16
     const ea = ((s + 1) * Math.PI * 2) / 3 - 0.16
@@ -248,7 +247,7 @@ export function createChronergyEscapeGeometry(
 }
 
 /**
- * Generates an asymmetrical heart-shaped chronograph zero-reset cam (Adolphe Nicole profile).
+ * Generates an asymmetrical heart-shaped chronograph zero-reset cam.
  */
 export function createHeartCamGeometry(
   radius = 1.45,
@@ -258,7 +257,6 @@ export function createHeartCamGeometry(
   const steps = 40
   for (let i = 0; i <= steps; i += 1) {
     const t = (i / steps) * Math.PI * 2
-    // Cardioid/heart horological cam lobe: narrow cusp on -Z (+X/Y oriented), wide base opposite
     const r = radius * (0.62 + 0.38 * Math.cos(t) + 0.12 * Math.cos(2 * t))
     const x = Math.sin(t) * r * 0.86
     const y = Math.cos(t) * r
@@ -285,11 +283,10 @@ export function createHeartCamGeometry(
 }
 
 /**
- * Generates an authentic Seiko V-shaped twin-pawl Magic Lever arm.
+ * Generates a V-shaped bidirectional twin-pawl winding lever arm.
  */
-export function createVMagicLeverGeometry(thickness = 0.24): THREE.BufferGeometry {
+export function createTwinPawlLeverGeometry(thickness = 0.24): THREE.BufferGeometry {
   const shape = new THREE.Shape()
-  // Right arm (pulling pawl) + left arm (pushing pawl) meeting at eccentric cam ring
   shape.moveTo(-0.7, 0.45)
   shape.lineTo(2.4, 2.2)
   shape.lineTo(2.65, 1.85)
@@ -319,7 +316,7 @@ export function createVMagicLeverGeometry(thickness = 0.24): THREE.BufferGeometr
 }
 
 /**
- * Generates Grand Seiko 9R65 unidirectional 3-arm low-inertia Glide Wheel.
+ * Generates CB-EG72 unidirectional 3-arm low-inertia Glide Wheel.
  */
 export function createGlideWheelGeometry(
   outerRadius = 2.65,
@@ -374,7 +371,7 @@ export function createCutoutRotorGeometry(
 
   for (let i = 0; i < windowCount; i += 1) {
     const sa = start + (i / windowCount) * arcSpan + 0.11
-    const ea = start + ((i + 1) / windowCount) * arcSpan - 0.11
+    const ea = start + ((i + 1) * arcSpan) / windowCount - 0.11
     const win = new THREE.Path()
     win.absarc(0, 0, outerR * 0.82, sa, ea, false)
     win.absarc(0, 0, innerR + 1.1, ea, sa, true)
@@ -397,7 +394,7 @@ export function createCutoutRotorGeometry(
 }
 
 /**
- * U-shaped asymmetrical notched stator yoke framing a Lavet stepper rotor opening.
+ * U-shaped asymmetrical notched stator yoke framing a stepper rotor opening.
  */
 export function createUStatorGeometry(
   length = 8.4,
@@ -530,12 +527,10 @@ export function WoundCopperCoil({
       onPointerOver={onClick ? () => setHoverCursor(true) : undefined}
       onPointerOut={onClick ? () => setHoverCursor(false) : undefined}
     >
-      {/* Laminated permalloy iron core bar extending into stator */}
       <mesh position={[0, -0.1, 0]} castShadow>
         <boxGeometry args={[length + 2.2, 0.34, radius * 1.15]} />
         <meshStandardMaterial color="#94A3B8" metalness={0.85} roughness={0.26} />
       </mesh>
-      {/* Copper wire core cylinder */}
       <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[radius * 0.92, radius * 0.92, length, 24]} />
         <meshStandardMaterial
@@ -546,7 +541,6 @@ export function WoundCopperCoil({
           emissiveIntensity={pulseGlow * 0.45}
         />
       </mesh>
-      {/* Fine copper winding ribs */}
       {Array.from({ length: 11 }).map((_, idx) => {
         const x = -length * 0.45 + (idx / 10) * (length * 0.9)
         return (
@@ -562,7 +556,6 @@ export function WoundCopperCoil({
           </mesh>
         )
       })}
-      {/* Plastic bobbin end flanges */}
       {[-1, 1].map((sgn) => (
         <mesh
           key={sgn}
@@ -610,12 +603,10 @@ export function GreenPCBWithIC({
       onPointerOver={onClick ? () => setHoverCursor(true) : undefined}
       onPointerOut={onClick ? () => setHoverCursor(false) : undefined}
     >
-      {/* FR4 Emerald PCB slab */}
       <mesh castShadow receiveShadow>
         <boxGeometry args={[width, 0.28, depth]} />
         <meshStandardMaterial color="#155E3A" roughness={0.45} metalness={0.18} />
       </mesh>
-      {/* Gold PCB signal traces */}
       {[-1.4, -0.5, 0.5, 1.4].map((tz, i) => (
         <mesh key={i} position={[0, 0.16, tz]}>
           <boxGeometry args={[width * 0.78, 0.04, 0.14]} />
@@ -628,7 +619,6 @@ export function GreenPCBWithIC({
           />
         </mesh>
       ))}
-      {/* Black epoxy CMOS Divider IC + silver gull-wing pins */}
       <mesh position={[0, 0.34, 0]} castShadow>
         <boxGeometry args={[width * 0.42, 0.38, depth * 0.52]} />
         <meshStandardMaterial color="#111827" roughness={0.42} metalness={0.15} />
@@ -678,7 +668,6 @@ export function QuartzCrystalCanister({
         <cylinderGeometry args={[0.76, 0.76, 0.3, 24]} />
         <meshStandardMaterial color="#1E293B" roughness={0.5} />
       </mesh>
-      {/* Twin crystal leads */}
       {[-0.28, 0.28].map((lz, i) => (
         <mesh key={i} position={[-2.75, -0.05, lz]} rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[0.08, 0.08, 0.95, 8]} />
@@ -690,7 +679,7 @@ export function QuartzCrystalCanister({
 }
 
 /**
- * Silver-oxide coin battery (e.g., SR920SW / SR936SW) held inside a spring stainless `+` clamp.
+ * Silver-oxide coin battery held inside a spring stainless `+` clamp.
  */
 export function CoinBatteryWithClip({
   position,
@@ -720,17 +709,14 @@ export function CoinBatteryWithClip({
       onPointerOver={onClick ? () => setHoverCursor(true) : undefined}
       onPointerOut={onClick ? () => setHoverCursor(false) : undefined}
     >
-      {/* Coin cell drum */}
       <mesh castShadow receiveShadow>
         <cylinderGeometry args={[radius, radius, thickness, 36]} />
         <meshStandardMaterial color="#E5E7EB" metalness={0.92} roughness={0.16} />
       </mesh>
-      {/* Crisp insulating gasket ring flat on top face (XZ) */}
       <mesh position={[0, thickness * 0.51, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[radius * 0.84, radius * 0.96, 36]} />
         <meshStandardMaterial color="#334155" roughness={0.6} side={THREE.DoubleSide} />
       </mesh>
-      {/* Spring metal + battery retention clip bridging across */}
       <mesh position={[0, thickness * 0.58, 0]} castShadow>
         <boxGeometry args={[radius * 1.9, 0.14, 1.35]} />
         <meshStandardMaterial color="#CBD5E1" metalness={0.86} roughness={0.22} />
@@ -739,9 +725,6 @@ export function CoinBatteryWithClip({
   )
 }
 
-/**
- * Shared disposable helper hook for simple local geometry dictionaries inside caliber modules.
- */
 export function useDisposedGeometries<T extends Record<string, THREE.BufferGeometry>>(
   factory: () => T,
 ): T {
@@ -750,9 +733,6 @@ export function useDisposedGeometries<T extends Record<string, THREE.BufferGeome
   return geos
 }
 
-/**
- * Convenience helper for stepped wheel stacks across several calibers.
- */
 export function createStandardWheelGeos() {
   return {
     gear36: createGearGeometry(36, 4.2, 3.85, 0.28, 6, 0.3),

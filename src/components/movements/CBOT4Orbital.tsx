@@ -1,5 +1,5 @@
 /**
- * WatchLab Dedicated Architecture: Jacob & Co. Calibre JCAM11 Astronomia (`jacob_jcam11`).
+ * CalibreBench Dedicated Architecture: CB-OT4 Orbital Tourbillon (`cb_ot4`).
  *
  * Signature physical features:
  * - Zero flat watch plate layout: deep blued-titanium starfield celestial floor
@@ -11,7 +11,7 @@
  *   Arm 4: Faceted crystal diamond sphere
  */
 
-import { AstronomiaOrbitalAssembly } from '../HauteCaliber3D'
+import { OrbitalTourbillonAssembly } from '../HauteCaliber3D'
 import { createGearGeometry } from '../gearGeometry'
 import {
   stepVisible,
@@ -19,7 +19,7 @@ import {
   type MovementComponentProps,
 } from './sharedParts'
 
-export function JacobAstronomiaMovement({
+export function CBOT4OrbitalMovement({
   mode,
   explodeAmount = 0,
   onSelectPart,
@@ -32,7 +32,7 @@ export function JacobAstronomiaMovement({
 
   return (
     <group>
-      <AstronomiaOrbitalAssembly
+      <OrbitalTourbillonAssembly
         scale={1.06}
         yOffset={explodeAmount * 1.4}
         educational={mode === 'educational'}
@@ -51,7 +51,6 @@ export function JacobAstronomiaMovement({
         onSelectPart={(pid) => onSelectPart?.(pid)}
       />
 
-      {/* Dual Recessed Manual-Wind Barrels beneath Celestial Baseplate */}
       {stepVisible(installedSteps, 'barrel') && (
         <group
           position={[0, -0.45 - explodeAmount * 1.6, 0]}

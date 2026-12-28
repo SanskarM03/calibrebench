@@ -1,5 +1,5 @@
 /**
- * WatchLab — Build Mode: NH35 Guided Assembly Bench & Consequence Diagnostics.
+ * CalibreBench — Build Mode: Guided Assembly Bench & Consequence Diagnostics.
  *
  * Phase 2.5 upgrades:
  * - Strictly horizontal XZ orientations for mainplate, holder ring, gasket & sapphire glass
@@ -62,7 +62,7 @@ import {
   disposeGeometries,
   getHandStyleColors,
   HAND_FINISH_OPTIONS,
-  NH35_LAYOUT,
+  CB216_LAYOUT,
 } from './gearGeometry'
 import {
   SapphireExhibitionGlass,
@@ -75,13 +75,13 @@ function mapPartIdToAssemblyStep(
   partId: string,
   caliberId: LearnableCaliberId,
 ): string {
-  if (caliberId === 'seiko_7n42') {
+  if (caliberId === 'cb_q10') {
     const map: Record<string, string> = {
       mainplate: 'mainplate',
       center_wheel: 'gear_train',
       third_wheel: 'gear_train',
       fourth_wheel: 'gear_train',
-      lavet_rotor: 'stepper_rotor',
+      stepper_rotor: 'stepper_rotor',
       copper_coil: 'copper_coil',
       pcb_ic: 'pcb_quartz',
       quartz_canister: 'pcb_quartz',
@@ -90,11 +90,11 @@ function mapPartIdToAssemblyStep(
     }
     return map[partId] ?? 'mainplate'
   }
-  if (caliberId === 'seiko_vk63') {
+  if (caliberId === 'cb_hc5') {
     const map: Record<string, string> = {
       mainplate: 'mainplate',
       copper_coil: 'quartz_train',
-      lavet_rotor: 'quartz_train',
+      stepper_rotor: 'quartz_train',
       pcb_ic: 'pcb_battery',
       coin_battery: 'pcb_battery',
       heart_cams: 'chrono_cams',
@@ -104,7 +104,7 @@ function mapPartIdToAssemblyStep(
     }
     return map[partId] ?? 'mainplate'
   }
-  if (caliberId === 'gs_9r65') {
+  if (caliberId === 'cb_eg72') {
     const map: Record<string, string> = {
       mainplate: 'mainplate',
       mainspring_barrel: 'barrel',
@@ -115,13 +115,13 @@ function mapPartIdToAssemblyStep(
       glide_wheel: 'glide_wheel',
       crown_stem: 'winding_stem',
       automatic_rotor: 'rotor',
-      tri_synchro_coil: 'tri_synchro_coil',
+      em_brake_coil: 'em_brake_coil',
       pcb_ic: 'quartz_flex_ic',
       quartz_canister: 'quartz_flex_ic',
     }
     return map[partId] ?? 'mainplate'
   }
-  if (caliberId === 'jacob_jcam11') {
+  if (caliberId === 'cb_ot4') {
     const map: Record<string, string> = {
       mainplate: 'mainplate',
       barrel: 'magic_lever',
@@ -146,7 +146,7 @@ function mapPartIdToAssemblyStep(
     crown_stem: 'winding_stem',
     pallet_fork: 'pallet_fork',
     balance_wheel: 'balance_assembly',
-    blue_parachrom: 'balance_assembly',
+    blue_overcoil: 'balance_assembly',
     automatic_rotor: 'rotor',
     peripheral_rotor: 'rotor',
   }
@@ -410,7 +410,7 @@ function ToolActionActor() {
 /**
  * Interactive 3D Assembly Bench scene.
  */
-function NH35BenchScene() {
+function CaliberBenchScene() {
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const theme = useWatchStore((s) => s.theme)
   const materialMode = useWatchStore((s) => s.materialMode)
@@ -634,8 +634,8 @@ function NH35BenchScene() {
         onSelectPart={(pid) => inspectStep(mapPartIdToAssemblyStep(pid, activeCaliberId))}
       />
 
-      {/* VK63 Side Chrono Pushers step */}
-      {activeCaliberId === 'seiko_vk63' && installedSet.has('case_pushers') && (
+      {/* CB-HC5 Side Chrono Pushers step */}
+      {activeCaliberId === 'cb_hc5' && installedSet.has('case_pushers') && (
         <AnimatedSeat startOffset={getStepOffset('case_pushers')}>
           <group
             onClick={(ev) => {
@@ -659,7 +659,7 @@ function NH35BenchScene() {
       )}
 
       {/* Dial step (-Y facing) */}
-      {showDial && activeCaliberId !== 'jacob_jcam11' && (
+      {showDial && activeCaliberId !== 'cb_ot4' && (
         <AnimatedSeat startOffset={getStepOffset(installedSet.has('dial_hands') ? 'dial_hands' : 'dial')}>
           <group
             position={[0, -0.58, 0]}
@@ -673,7 +673,7 @@ function NH35BenchScene() {
             <mesh geometry={geos.dialPlate} receiveShadow>
               <meshStandardMaterial
                 color={
-                  activeCaliberId === 'gs_9r65' || activeCaliberId === 'seiko_vk63'
+                  activeCaliberId === 'cb_eg72' || activeCaliberId === 'cb_hc5'
                     ? '#EEF2F6'
                     : theme === 'dark'
                       ? '#1E2430'
@@ -684,7 +684,7 @@ function NH35BenchScene() {
               />
             </mesh>
             {Array.from({ length: 12 }).map((_, i) => {
-              if (i === 3 && activeCaliberId !== 'seiko_vk63') return null
+              if (i === 3 && activeCaliberId !== 'cb_hc5') return null
               const a = (i / 12) * Math.PI * 2
               return (
                 <mesh
@@ -702,7 +702,7 @@ function NH35BenchScene() {
       )}
 
       {/* Watch Hands (-Y facing) */}
-      {(showHandsHM || showHandSec) && activeCaliberId !== 'jacob_jcam11' && (
+      {(showHandsHM || showHandSec) && activeCaliberId !== 'cb_ot4' && (
         <group
           onClick={(ev) => {
             ev.stopPropagation()
@@ -732,7 +732,7 @@ function NH35BenchScene() {
       {/* Case Housing, Gasket & Crystal */}
       {installedSet.has('case_caseback') && (
         <AnimatedSeat startOffset={getStepOffset('case_caseback')}>
-          {activeCaliberId === 'jacob_jcam11' ? (
+          {activeCaliberId === 'cb_ot4' ? (
             <group
               position={[0, 0.5, 0]}
               onClick={(ev) => {
@@ -1049,7 +1049,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.stroke()
           ctx.restore()
         }
-      } else if (updated.activeCaliberId === 'seiko_7n42') {
+      } else if (updated.activeCaliberId === 'cb_q10') {
         if (installed.has('mainplate')) {
           ctx.beginPath()
           ctx.arc(0, 0, 12.6, 0, Math.PI * 2)
@@ -1065,7 +1065,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
         if (installed.has('stepper_rotor')) {
           ctx.save()
           ctx.translate(4.8, 1.4)
-          ctx.rotate(-pose.lavetStepperAngleRad)
+          ctx.rotate(-pose.stepperAngleRad)
           ctx.fillStyle = '#EF4444'
           ctx.fillRect(-1.2, -1.2, 2.4, 1.2)
           ctx.fillStyle = '#38BDF8'
@@ -1086,7 +1086,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.fillStyle = '#E2E8F0'
           ctx.fill()
         }
-      } else if (updated.activeCaliberId === 'seiko_vk63') {
+      } else if (updated.activeCaliberId === 'cb_hc5') {
         if (installed.has('mainplate')) {
           ctx.beginPath()
           ctx.arc(0, 0, 13.8, 0, Math.PI * 2)
@@ -1122,7 +1122,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.fillStyle = '#F06449'
           ctx.fillRect(-6.0, 1.8, 12.0, 1.1)
         }
-      } else if (updated.activeCaliberId === 'jacob_jcam11') {
+      } else if (updated.activeCaliberId === 'cb_ot4') {
         if (installed.has('mainplate')) {
           ctx.beginPath()
           ctx.arc(0, 0, 13.7, 0, Math.PI * 2)
@@ -1177,7 +1177,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.beginPath()
           ctx.arc(0, 0, 13.7, 0, Math.PI * 2)
           ctx.fillStyle =
-            updated.activeCaliberId === 'fpj_1300_3'
+            updated.activeCaliberId === 'cb_160r'
               ? '#C98F7E'
               : updated.theme === 'dark'
                 ? '#1F242D'
@@ -1206,17 +1206,17 @@ function BenchSchematic2D({ reason }: { reason: string }) {
 
         if (installed.has('barrel')) {
           drawDisc(
-            NH35_LAYOUT.barrel,
-            NH35_LAYOUT.radii.barrelOuter,
+            CB216_LAYOUT.barrel,
+            CB216_LAYOUT.radii.barrelOuter,
             palette.barrel,
             pose.barrelAngleRad,
           )
         }
         if (installed.has('gear_train')) {
-          drawDisc(NH35_LAYOUT.center, NH35_LAYOUT.radii.centerPitch, palette.centerWheel, pose.centerWheelAngleRad)
-          drawDisc(NH35_LAYOUT.third, NH35_LAYOUT.radii.thirdPitch, palette.thirdWheel, pose.thirdWheelAngleRad)
-          drawDisc(NH35_LAYOUT.fourth, NH35_LAYOUT.radii.fourthPitch, palette.fourthWheel, pose.fourthWheelAngleRad)
-          drawDisc(NH35_LAYOUT.escape, NH35_LAYOUT.radii.escapeOuter, palette.escapeWheel, pose.escapeWheelAngleRad)
+          drawDisc(CB216_LAYOUT.center, CB216_LAYOUT.radii.centerPitch, palette.centerWheel, pose.centerWheelAngleRad)
+          drawDisc(CB216_LAYOUT.third, CB216_LAYOUT.radii.thirdPitch, palette.thirdWheel, pose.thirdWheelAngleRad)
+          drawDisc(CB216_LAYOUT.fourth, CB216_LAYOUT.radii.fourthPitch, palette.fourthWheel, pose.fourthWheelAngleRad)
+          drawDisc(CB216_LAYOUT.escape, CB216_LAYOUT.radii.escapeOuter, palette.escapeWheel, pose.escapeWheelAngleRad)
         }
         if (installed.has('train_bridge')) {
           ctx.fillStyle = palette.bridge
@@ -1230,7 +1230,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
         }
         if (installed.has('pallet_fork')) {
           ctx.save()
-          ctx.translate(NH35_LAYOUT.pallet[0], NH35_LAYOUT.pallet[1])
+          ctx.translate(CB216_LAYOUT.pallet[0], CB216_LAYOUT.pallet[1])
           ctx.rotate(-pose.palletForkAngleRad)
           ctx.strokeStyle = palette.palletFork
           ctx.lineWidth = 0.4
@@ -1244,7 +1244,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
         }
         if (installed.has('balance_assembly')) {
           ctx.save()
-          ctx.translate(NH35_LAYOUT.balance[0], NH35_LAYOUT.balance[1])
+          ctx.translate(CB216_LAYOUT.balance[0], CB216_LAYOUT.balance[1])
           ctx.rotate(isRunningLive ? -pose.balanceWheelAngleRad : 0.32)
           ctx.beginPath()
           ctx.arc(0, 0, 4.2, 0, Math.PI * 2)
@@ -1265,7 +1265,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.fill()
           ctx.restore()
         }
-        if (updated.activeCaliberId === 'gs_9r65') {
+        if (updated.activeCaliberId === 'cb_eg72') {
           if (installed.has('glide_wheel')) {
             ctx.save()
             ctx.translate(2.8, 6.8)
@@ -1277,7 +1277,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
             ctx.stroke()
             ctx.restore()
           }
-          if (installed.has('tri_synchro_coil')) {
+          if (installed.has('em_brake_coil')) {
             ctx.beginPath()
             ctx.arc(2.8, 6.8, 3.2, -0.3, Math.PI + 0.3)
             ctx.strokeStyle = '#B87333'
@@ -1543,7 +1543,7 @@ export function AssemblyBench() {
           fov={38}
           renderFallback={(reason) => <BenchSchematic2D reason={reason} />}
         >
-          <NH35BenchScene />
+          <CaliberBenchScene />
         </WebGLViewportGuard>
 
         {/* Top Floating HUD */}
@@ -1728,7 +1728,7 @@ export function AssemblyBench() {
                 Blocked by Fault
               </span>
             )}
-            {activeCaliberId === 'seiko_vk63' && (
+            {activeCaliberId === 'cb_hc5' && (
               <>
                 <button
                   type="button"
@@ -2104,7 +2104,7 @@ export function AssemblyBench() {
                             }`}
                           >
                             <Droplets className="h-3 w-3" />
-                            {cp.label} ({cp.recommendedOil === 'oiler_9010' ? '9010' : 'HP-1300'})
+                            {cp.label} ({cp.recommendedOil === 'oiler_light' ? 'Light A' : 'Heavy B'})
                           </button>
                         )
                       })}
@@ -2211,8 +2211,8 @@ export function AssemblyBench() {
             <div className="space-y-2.5">
               {assembly.diagnostics.length === 0 ? (
                 <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-4 text-center text-xs text-[var(--wl-text-muted)]">
-                  No mechanical faults logged. Keep jewels clean, match Moebius 9010 vs.
-                  HP-1300 viscosity, and seat the Pallet Fork before the Balance Assembly.
+                  No mechanical faults logged. Keep jewels clean, match Oiler A (Light) vs.
+                  Oiler B (Heavy) viscosity, and seat the Pallet Fork before the Balance Assembly.
                 </div>
               ) : (
                 assembly.diagnostics.map((diag) => (

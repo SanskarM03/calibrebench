@@ -1,5 +1,5 @@
 /**
- * WatchLab — Unified application shell with header tabs and Dark/Light workbench theme.
+ * CalibreBench — Unified application shell with header tabs and Dark/Light workbench theme.
  */
 
 import { useEffect } from 'react'
@@ -9,11 +9,11 @@ import { CustomStudio } from './components/CustomStudio'
 import { MovementLab } from './components/MovementLab'
 import { TestSuite } from './components/TestSuite'
 import { findCaliber } from './data/calibers'
-import { useWatchStore, type WatchLabMode } from './store/watchStore'
+import { useWatchStore, type CalibreBenchMode } from './store/watchStore'
 import { initRangeSliderSync } from './utils/sliderSync'
 
 const NAV_TABS: Array<{
-  id: WatchLabMode
+  id: CalibreBenchMode
   label: string
   badge?: string
   icon: typeof BookOpen
@@ -105,9 +105,7 @@ export function App() {
         <nav aria-label="CalibreBench modes" className="flex items-center gap-1">
           {NAV_TABS.map(({ id, label, badge, icon: Icon }) => {
             const active = activeTab === id
-            useEffect(() => initRangeSliderSync(), [])
-
-  return (
+            return (
               <button
                 key={id}
                 type="button"
@@ -160,6 +158,11 @@ export function App() {
           {activeTab === 'test' && <TestSuite />}
         </div>
       </main>
+
+      {/* Subtle Commercial Disclaimer Footer */}
+      <footer className="shrink-0 border-t border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-1 text-center text-[10px] text-[var(--wl-text-muted)]">
+        CalibreBench — Independent interactive horology simulation. All movements, ratios, dimensions, and performance curves are original representative models for educational and design exploration.
+      </footer>
     </div>
   )
 }

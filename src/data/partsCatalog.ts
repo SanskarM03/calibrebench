@@ -1,9 +1,9 @@
 /**
  * Curated horological parts catalog for Design Mode (Custom Studio).
- * Synced directly with `src/data/calibers.ts` (all 7 calibers), plus
- * Round Diver/Dress/Ultra-Thin/Haute-Horlogerie/Observatory Dome & Rectangular Tank cases.
+ * Synced directly with `src/data/calibers.ts` (all 10 CB-Series calibers), plus
+ * Round Diver/Dress/Ultra-Thin/Long-Reserve/Observatory Dome & Rectangular Brancard cases.
  *
- * Note: Prices and non-NH35 case cavity specifications are representative showcase specs (~).
+ * Note: Prices and representative case cavity specifications are showcase specs (~).
  */
 
 import {
@@ -13,22 +13,23 @@ import {
   type MasterCaliberId,
 } from './calibers'
 import type { BeatRateVph } from '../engine/kinematics'
+import { normalizeLegacyId } from '../utils/legacyMigration'
 
 export type SilhouetteShape = 'round' | 'rectangular'
 export type MovementCatalogId = MasterCaliberId
 export type CaseCatalogId =
   | 'case_dress_36'
   | 'case_field_40'
-  | 'case_omega_diver_41'
+  | 'case_wave_diver_41'
   | 'case_fluted_40'
   | 'case_ultrathin_38'
-  | 'case_journe_40'
-  | 'case_astronomia_47'
+  | 'case_atelier_40'
+  | 'case_observatory_47'
   | 'case_quartz_field_38'
   | 'case_panda_chrono_39'
-  | 'case_zaratsu_40'
-  | 'case_tank_classic'
-  | 'case_tank_xl'
+  | 'case_mirror_40'
+  | 'case_rect_25'
+  | 'case_rect_28'
 export type CaseFinishId = 'silver_brushed' | 'gold_yg' | 'rose_gold' | 'black_pvd'
 export type DialFinishId =
   | 'oxblood_lacquer'
@@ -41,19 +42,19 @@ export type DialFinishId =
   | 'open_heart_onyx'
   | 'wave_diver_blue'
   | 'guilloche_silver'
-  | 'chrome_bleu'
+  | 'mirror_cobalt'
   | 'aventurine_cosmos'
   | 'sunburst_champagne_fluted'
   | 'panda_chrono_white'
-  | 'snowflake_white'
+  | 'frosted_drift'
 export type DialSizeProfileId =
   | 'round_28_5'
   | 'round_36_0'
-  | 'tank_classic_19_6'
-  | 'tank_xl_21_6'
+  | 'rect_19_6'
+  | 'rect_21_6'
 export type DialIndexStyle = 'baton' | 'roman' | 'arabic' | 'sterile'
-export type HandShapeId = 'sword' | 'baton' | 'dauphine' | 'benz'
-export type HandPostSpecId = 'nh35' | 'quartz'
+export type HandShapeId = 'sword' | 'baton' | 'dauphine' | 'ring_pointer'
+export type HandPostSpecId = 'cb_std' | 'quartz'
 export type BezelCatalogId =
   | 'bezel_smooth'
   | 'bezel_dive_black'
@@ -63,10 +64,10 @@ export type BezelCatalogId =
 export type ChapterRingId = 'ring_none' | 'ring_brushed_steel' | 'ring_minute_track'
 export type StrapCatalogId =
   | 'strap_black_leather'
-  | 'strap_espresso_tank'
+  | 'strap_espresso_19'
   | 'strap_tan_suede'
   | 'strap_steel_bracelet'
-  | 'strap_jubilee_bracelet'
+  | 'strap_five_link'
   | 'strap_olive_nato'
   | 'strap_observatory_22'
 
@@ -109,12 +110,12 @@ export interface CaseCatalogItem {
     | 'scalloped_diver'
     | 'fluted_classic'
     | 'ultrathin'
-    | 'journe_dress'
+    | 'atelier_dress'
     | 'observatory_dome'
     | 'quartz_slim'
     | 'chrono_panda'
-    | 'zaratsu'
-    | 'tank'
+    | 'mirror_bevel'
+    | 'brancard'
   diameterMm?: number
   widthMm?: number
   lengthMm?: number
@@ -164,10 +165,10 @@ export interface DialCatalogItem {
     | 'open_heart'
     | 'wave'
     | 'guilloche'
-    | 'chrome_blue'
+    | 'mirror_cobalt'
     | 'aventurine'
     | 'panda_chrono'
-    | 'snowflake'
+    | 'frosted_drift'
   supportedShapes: SilhouetteShape[]
   priceUsd: number
   priceInr: number
@@ -215,7 +216,7 @@ export interface ChapterRingItem {
 export interface StrapCatalogItem {
   id: StrapCatalogId
   name: string
-  material: 'leather' | 'suede' | 'steel' | 'jubilee' | 'nato'
+  material: 'leather' | 'suede' | 'steel' | 'five_link' | 'nato'
   widthMm: number
   primaryHex: string
   stitchHex: string
@@ -254,8 +255,8 @@ export const MOVEMENT_CATALOG: MovementCatalogItem[] = CALIBER_REGISTRY.map((c) 
 
 export const CASE_CATALOG: CaseCatalogItem[] = [
   {
-    id: 'case_omega_diver_41',
-    name: 'Scalloped Diver 41 mm',
+    id: 'case_wave_diver_41',
+    name: 'Scalloped Wave Diver 41',
     subtitle: 'Helium escape valve (10h) · Scalloped bezel · Twisted lyre lugs',
     shape: 'round',
     exteriorStyle: 'scalloped_diver',
@@ -277,8 +278,8 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
   },
   {
     id: 'case_fluted_40',
-    name: 'Fluted Classic 40 mm',
-    subtitle: 'Machined 72-flute light-catching bezel · Jubilee/Oyster fit',
+    name: 'Fluted Classic 40',
+    subtitle: 'Machined 72-flute light-catching bezel · Sport/5-link fit',
     shape: 'round',
     exteriorStyle: 'fluted_classic',
     diameterMm: 40.0,
@@ -300,8 +301,8 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
   },
   {
     id: 'case_ultrathin_38',
-    name: 'Ultra-Thin Dress 38 mm',
-    subtitle: 'Razor-slim 8.2 mm dress case (4.8 mm cavity · JLC 899 ref)',
+    name: 'Ultra-Thin Dress 38',
+    subtitle: 'Razor-slim 8.2 mm dress case (4.8 mm cavity · CB-33U ref)',
     shape: 'round',
     exteriorStyle: 'ultrathin',
     diameterMm: 38.0,
@@ -321,11 +322,11 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
     specsApprox: true,
   },
   {
-    id: 'case_journe_40',
-    name: 'Haute Horlogerie 40 mm',
+    id: 'case_atelier_40',
+    name: 'Long-Reserve Atelier 40',
     subtitle: 'Slim domed dress profile · Wide exhibition back · 20 mm lugs',
     shape: 'round',
-    exteriorStyle: 'journe_dress',
+    exteriorStyle: 'atelier_dress',
     diameterMm: 40.0,
     lugToLugMm: 46.8,
     thicknessMm: 10.6,
@@ -343,8 +344,8 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
     specsApprox: true,
   },
   {
-    id: 'case_astronomia_47',
-    name: 'Sapphire Observatory Dome 47 mm',
+    id: 'case_observatory_47',
+    name: 'Observatory Dome 47',
     subtitle: 'High-domed sapphire dome · Openworked lugs · Full 3D orbital stage',
     shape: 'round',
     exteriorStyle: 'observatory_dome',
@@ -366,8 +367,8 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
   },
   {
     id: 'case_quartz_field_38',
-    name: 'Slim Field Quartz 38 mm',
-    subtitle: 'Ultra-slim 7.6 mm profile (4.4 mm cavity · Seiko 7N42 fit)',
+    name: 'Slim Field Quartz 38',
+    subtitle: 'Ultra-slim 7.6 mm profile (4.4 mm cavity · CB-Q10 fit)',
     shape: 'round',
     exteriorStyle: 'quartz_slim',
     diameterMm: 38.0,
@@ -388,8 +389,8 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
   },
   {
     id: 'case_panda_chrono_39',
-    name: 'Racing Chrono 39 mm',
-    subtitle: 'Fixed Ceramic Tachymeter · Dual 2h/4h Chrono Pushers (VK63)',
+    name: 'Racing Panda Chrono 39',
+    subtitle: 'Fixed Ceramic Tachymeter · Dual 2h/4h Chrono Pushers (CB-HC5)',
     shape: 'round',
     exteriorStyle: 'chrono_panda',
     diameterMm: 39.0,
@@ -410,11 +411,11 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
     specsApprox: true,
   },
   {
-    id: 'case_zaratsu_40',
-    name: 'Zaratsu Heritage 40 mm',
-    subtitle: 'Sharp mirror-beveled Zaratsu facets · Spring Drive Exhibition Back',
+    id: 'case_mirror_40',
+    name: 'Heritage Drift 40',
+    subtitle: 'Sharp Mirror-Bevel facets · EM-Glide Exhibition Back',
     shape: 'round',
-    exteriorStyle: 'zaratsu',
+    exteriorStyle: 'mirror_bevel',
     diameterMm: 40.5,
     lugToLugMm: 46.6,
     thicknessMm: 12.5,
@@ -433,7 +434,7 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
   },
   {
     id: 'case_field_40',
-    name: 'Round Diver / Field 40 mm',
+    name: 'Field Diver 40',
     subtitle: 'Rotating bezel insert + Chapter ring · Exhibition back',
     shape: 'round',
     exteriorStyle: 'round_std',
@@ -476,11 +477,11 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
     specsApprox: true,
   },
   {
-    id: 'case_tank_classic',
-    name: 'Rectangular Tank 25.5 × 33.7 mm',
-    subtitle: 'Slim gadrooned brancards · 19 mm lugs · Cabochon crown',
+    id: 'case_rect_25',
+    name: 'Classic Brancard 25.5',
+    subtitle: 'Slim gadrooned Brancard rails · 19 mm lugs · Cabochon crown',
     shape: 'rectangular',
-    exteriorStyle: 'tank',
+    exteriorStyle: 'brancard',
     widthMm: 25.5,
     lengthMm: 33.7,
     lugToLugMm: 33.7,
@@ -501,11 +502,11 @@ export const CASE_CATALOG: CaseCatalogItem[] = [
     specsApprox: true,
   },
   {
-    id: 'case_tank_xl',
-    name: 'Rectangular Tank Large 28 × 38 mm',
-    subtitle: 'Bold rectangular silhouette · 20 mm lugs · Cabochon crown',
+    id: 'case_rect_28',
+    name: 'Brancard Large 28',
+    subtitle: 'Bold rectangular Brancard silhouette · 20 mm lugs · Cabochon crown',
     shape: 'rectangular',
-    exteriorStyle: 'tank',
+    exteriorStyle: 'brancard',
     widthMm: 28.0,
     lengthMm: 38.0,
     lugToLugMm: 38.0,
@@ -569,12 +570,12 @@ export const DIAL_CATALOG: DialCatalogItem[] = [
     priceInr: 7700,
   },
   {
-    id: 'chrome_bleu',
-    name: 'Tantalum Chrome Blue',
+    id: 'mirror_cobalt',
+    name: 'Mirror Cobalt Blue',
     subtitle: 'Electric mirror-finish cobalt dress',
     baseHex: '#1D4ED8',
     accentHex: '#60A5FA',
-    textureKind: 'chrome_blue',
+    textureKind: 'mirror_cobalt',
     supportedShapes: ['round', 'rectangular'],
     priceUsd: 84,
     priceInr: 7000,
@@ -679,12 +680,12 @@ export const DIAL_CATALOG: DialCatalogItem[] = [
     priceInr: 3850,
   },
   {
-    id: 'snowflake_white',
-    name: 'Snowflake Ice-Frost',
-    subtitle: 'Shinshu ice-drift grain + 72h reserve fan (7-8h)',
+    id: 'frosted_drift',
+    name: 'Frosted Drift White',
+    subtitle: 'Linear-frosted ice-drift grain + 72h reserve fan (7-8h)',
     baseHex: '#F5F7FA',
     accentHex: '#DCE4EE',
-    textureKind: 'snowflake',
+    textureKind: 'frosted_drift',
     supportedShapes: ['round'],
     priceUsd: 88,
     priceInr: 7400,
@@ -706,15 +707,15 @@ export const DIAL_SIZE_PROFILES: DialSizeProfile[] = [
   { id: 'round_28_5', label: 'Round 28.5 mm', shape: 'round', diameterMm: 28.5 },
   { id: 'round_36_0', label: 'Observatory 36.0 mm', shape: 'round', diameterMm: 36.0 },
   {
-    id: 'tank_classic_19_6',
-    label: 'Tank 19.6 × 24.4 mm',
+    id: 'rect_19_6',
+    label: 'Brancard 19.6 × 24.4 mm',
     shape: 'rectangular',
     widthMm: 19.6,
     heightMm: 24.4,
   },
   {
-    id: 'tank_xl_21_6',
-    label: 'Tank XL 21.6 × 27.0 mm',
+    id: 'rect_21_6',
+    label: 'Brancard Large 21.6 × 27.0 mm',
     shape: 'rectangular',
     widthMm: 21.6,
     heightMm: 27.0,
@@ -745,7 +746,7 @@ export const HAND_SHAPE_CATALOG: HandShapeItem[] = [
   {
     id: 'dauphine',
     name: 'Dress Dauphine',
-    subtitle: 'Sharp triangular bevels for dress & Tank',
+    subtitle: 'Sharp triangular bevels for dress & Brancard',
     hourLengthMm: 5.8,
     minuteLengthMm: 8.8,
     secondsLengthMm: 9.2,
@@ -753,9 +754,9 @@ export const HAND_SHAPE_CATALOG: HandShapeItem[] = [
     priceInr: 1700,
   },
   {
-    id: 'benz',
-    name: 'Cathedral / Explorer',
-    subtitle: 'High-legibility diver silhouette',
+    id: 'ring_pointer',
+    name: 'Ring-Pointer Sport',
+    subtitle: 'High-legibility ring-tip sport silhouette',
     hourLengthMm: 6.9,
     minuteLengthMm: 10.8,
     secondsLengthMm: 11.8,
@@ -779,26 +780,26 @@ export const CHAPTER_RING_CATALOG: ChapterRingItem[] = [
 ]
 
 export const STRAP_CATALOG: StrapCatalogItem[] = [
-  { id: 'strap_steel_bracelet', name: 'Brushed 316L Oyster (20 mm)', material: 'steel', widthMm: 20, primaryHex: '#B8C0CA', stitchHex: '#E2E8F0', priceUsd: 45, priceInr: 3800 },
-  { id: 'strap_jubilee_bracelet', name: '5-Link Jubilee Bracelet (20 mm)', material: 'jubilee', widthMm: 20, primaryHex: '#CBD5E1', stitchHex: '#F8FAFC', priceUsd: 58, priceInr: 4900 },
-  { id: 'strap_black_leather', name: 'Black Alligator Butterfly (20 mm)', material: 'leather', widthMm: 20, primaryHex: '#1D1F24', stitchHex: '#3A3F4B', priceUsd: 28, priceInr: 2300 },
-  { id: 'strap_espresso_tank', name: 'Espresso Leather Butterfly (19 mm)', material: 'leather', widthMm: 19, primaryHex: '#4A2C20', stitchHex: '#6F4736', priceUsd: 30, priceInr: 2500 },
+  { id: 'strap_steel_bracelet', name: 'Brushed 3-Link Sport (20 mm)', material: 'steel', widthMm: 20, primaryHex: '#B8C0CA', stitchHex: '#E2E8F0', priceUsd: 45, priceInr: 3800 },
+  { id: 'strap_five_link', name: '5-Link Dress Bracelet (20 mm)', material: 'five_link', widthMm: 20, primaryHex: '#CBD5E1', stitchHex: '#F8FAFC', priceUsd: 58, priceInr: 4900 },
+  { id: 'strap_black_leather', name: 'Black Embossed Butterfly (20 mm)', material: 'leather', widthMm: 20, primaryHex: '#1D1F24', stitchHex: '#3A3F4B', priceUsd: 28, priceInr: 2300 },
+  { id: 'strap_espresso_19', name: 'Espresso Leather Butterfly (19 mm)', material: 'leather', widthMm: 19, primaryHex: '#4A2C20', stitchHex: '#6F4736', priceUsd: 30, priceInr: 2500 },
   { id: 'strap_tan_suede', name: 'Tan Vintage Suede (20 mm)', material: 'suede', widthMm: 20, primaryHex: '#B68A59', stitchHex: '#DFC39D', priceUsd: 26, priceInr: 2200 },
   { id: 'strap_olive_nato', name: 'Olive Ribbed Canvas (20 mm)', material: 'nato', widthMm: 20, primaryHex: '#4A5540', stitchHex: '#6B7A5D', priceUsd: 18, priceInr: 1500 },
-  { id: 'strap_observatory_22', name: 'Midnight Alligator Observatory (22 mm)', material: 'leather', widthMm: 22, primaryHex: '#17223B', stitchHex: '#3B5998', priceUsd: 65, priceInr: 5400 },
+  { id: 'strap_observatory_22', name: 'Midnight Leather Observatory (22 mm)', material: 'leather', widthMm: 22, primaryHex: '#17223B', stitchHex: '#3B5998', priceUsd: 65, priceInr: 5400 },
 ]
 
 export type DesignPresetId =
-  | 'omega_seamaster_8900'
-  | 'rolex_datejust_3235'
-  | 'jlc_ultrathin_899'
-  | 'fpj_octa_1300_3'
-  | 'jacob_astronomia_jcam11'
-  | 'seiko_quartz_38'
-  | 'seiko_vk63_panda'
-  | 'gs_snowflake_9r65'
-  | 'classic_tank'
-  | 'nh35_diver_40'
+  | 'cb_wave_diver_41'
+  | 'cb_fluted_40'
+  | 'cb_ultrathin_38'
+  | 'cb_atelier_40'
+  | 'cb_observatory_47'
+  | 'cb_slim_quartz_38'
+  | 'cb_racing_chrono_39'
+  | 'cb_heritage_drift_40'
+  | 'cb_brancard_25'
+  | 'cb_field_diver_40'
 
 export interface DesignPreset {
   id: DesignPresetId
@@ -810,7 +811,7 @@ export interface DesignPreset {
   dialSizeProfile: DialSizeProfileId
   indexStyle: DialIndexStyle
   showDateWindow: boolean
-  showCyclopsLens?: boolean
+  showDateMagnifier?: boolean
   handShape: HandShapeId
   handPostFamily: HandPostSpecId
   handFinish: 'rhodium_lume' | 'blued_steel' | 'gilt_gold' | 'coral_tip' | 'rose_gold' | 'obsidian_lume'
@@ -822,18 +823,18 @@ export interface DesignPreset {
 
 export const DESIGN_PRESETS: DesignPreset[] = [
   {
-    id: 'omega_seamaster_8900',
-    label: 'Omega Seamaster 8900',
-    caseId: 'case_omega_diver_41',
+    id: 'cb_wave_diver_41',
+    label: 'Scalloped Wave Diver 41',
+    caseId: 'case_wave_diver_41',
     caseFinish: 'silver_brushed',
-    movementId: 'omega_8900',
+    movementId: 'cb_252',
     dialId: 'wave_diver_blue',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: true,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'sword',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'rhodium_lume',
     showSecondsHand: true,
     bezelId: 'bezel_dive_black',
@@ -841,37 +842,37 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_steel_bracelet',
   },
   {
-    id: 'rolex_datejust_3235',
-    label: 'Rolex Datejust Fluted 3235',
+    id: 'cb_fluted_40',
+    label: 'Fluted Classic 40',
     caseId: 'case_fluted_40',
     caseFinish: 'silver_brushed',
-    movementId: 'rolex_3235',
+    movementId: 'cb_288',
     dialId: 'sunburst_champagne_fluted',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: true,
-    showCyclopsLens: true,
+    showDateMagnifier: true,
     handShape: 'baton',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'gilt_gold',
     showSecondsHand: true,
     bezelId: 'bezel_fluted',
     chapterRingId: 'ring_none',
-    strapId: 'strap_jubilee_bracelet',
+    strapId: 'strap_five_link',
   },
   {
-    id: 'jlc_ultrathin_899',
-    label: 'JLC Ultra-Thin 899',
+    id: 'cb_ultrathin_38',
+    label: 'Ultra-Thin Dress 38',
     caseId: 'case_ultrathin_38',
     caseFinish: 'rose_gold',
-    movementId: 'jlc_899',
+    movementId: 'cb_33u',
     dialId: 'porcelain_white',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: false,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'dauphine',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'gilt_gold',
     showSecondsHand: true,
     bezelId: 'bezel_smooth',
@@ -879,18 +880,18 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_black_leather',
   },
   {
-    id: 'fpj_octa_1300_3',
-    label: 'F.P. Journe Octa 1300.3',
-    caseId: 'case_journe_40',
+    id: 'cb_atelier_40',
+    label: 'Long-Reserve Atelier 40',
+    caseId: 'case_atelier_40',
     caseFinish: 'rose_gold',
-    movementId: 'fpj_1300_3',
+    movementId: 'cb_160r',
     dialId: 'guilloche_silver',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'arabic',
     showDateWindow: true,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'dauphine',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'blued_steel',
     showSecondsHand: false,
     bezelId: 'bezel_smooth',
@@ -898,18 +899,18 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_black_leather',
   },
   {
-    id: 'jacob_astronomia_jcam11',
-    label: 'Jacob & Co. Astronomia',
-    caseId: 'case_astronomia_47',
+    id: 'cb_observatory_47',
+    label: 'Observatory Dome 47',
+    caseId: 'case_observatory_47',
     caseFinish: 'rose_gold',
-    movementId: 'jacob_jcam11',
+    movementId: 'cb_ot4',
     dialId: 'aventurine_cosmos',
     dialSizeProfile: 'round_36_0',
     indexStyle: 'sterile',
     showDateWindow: false,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'dauphine',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'gilt_gold',
     showSecondsHand: false,
     bezelId: 'bezel_smooth',
@@ -917,37 +918,37 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_observatory_22',
   },
   {
-    id: 'classic_tank',
-    label: 'Classic Dress Tank',
-    caseId: 'case_tank_classic',
+    id: 'cb_brancard_25',
+    label: 'Classic Brancard 25.5',
+    caseId: 'case_rect_25',
     caseFinish: 'gold_yg',
-    movementId: 'tank_quartz_slim',
+    movementId: 'cb_q02',
     dialId: 'champagne_gilt',
-    dialSizeProfile: 'tank_classic_19_6',
+    dialSizeProfile: 'rect_19_6',
     indexStyle: 'roman',
     showDateWindow: false,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'dauphine',
     handPostFamily: 'quartz',
     handFinish: 'blued_steel',
     showSecondsHand: false,
     bezelId: 'bezel_smooth',
     chapterRingId: 'ring_none',
-    strapId: 'strap_espresso_tank',
+    strapId: 'strap_espresso_19',
   },
   {
-    id: 'nh35_diver_40',
-    label: 'Seiko NH35 Diver 40',
+    id: 'cb_field_diver_40',
+    label: 'Field Diver 40',
     caseId: 'case_field_40',
     caseFinish: 'silver_brushed',
-    movementId: 'seiko_nh35',
+    movementId: 'cb_216',
     dialId: 'sunburst_blue',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: true,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'sword',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'rhodium_lume',
     showSecondsHand: true,
     bezelId: 'bezel_dive_black',
@@ -955,16 +956,16 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_steel_bracelet',
   },
   {
-    id: 'seiko_quartz_38',
-    label: 'Seiko Classic Quartz 38',
+    id: 'cb_slim_quartz_38',
+    label: 'Slim Field Quartz 38',
     caseId: 'case_quartz_field_38',
     caseFinish: 'silver_brushed',
-    movementId: 'seiko_7n42',
+    movementId: 'cb_q10',
     dialId: 'matte_black',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: true,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'baton',
     handPostFamily: 'quartz',
     handFinish: 'rhodium_lume',
@@ -974,18 +975,18 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_black_leather',
   },
   {
-    id: 'seiko_vk63_panda',
-    label: 'Seiko VK63 Panda Chrono 39',
+    id: 'cb_racing_chrono_39',
+    label: 'Racing Panda Chrono 39',
     caseId: 'case_panda_chrono_39',
     caseFinish: 'silver_brushed',
-    movementId: 'seiko_vk63',
+    movementId: 'cb_hc5',
     dialId: 'panda_chrono_white',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: false,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'baton',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'coral_tip',
     showSecondsHand: true,
     bezelId: 'bezel_tachymeter',
@@ -993,18 +994,18 @@ export const DESIGN_PRESETS: DesignPreset[] = [
     strapId: 'strap_steel_bracelet',
   },
   {
-    id: 'gs_snowflake_9r65',
-    label: 'Grand Seiko Snowflake 9R65',
-    caseId: 'case_zaratsu_40',
+    id: 'cb_heritage_drift_40',
+    label: 'Heritage Drift 40',
+    caseId: 'case_mirror_40',
     caseFinish: 'silver_brushed',
-    movementId: 'gs_9r65',
-    dialId: 'snowflake_white',
+    movementId: 'cb_eg72',
+    dialId: 'frosted_drift',
     dialSizeProfile: 'round_28_5',
     indexStyle: 'baton',
     showDateWindow: true,
-    showCyclopsLens: false,
+    showDateMagnifier: false,
     handShape: 'dauphine',
-    handPostFamily: 'nh35',
+    handPostFamily: 'cb_std',
     handFinish: 'blued_steel',
     showSecondsHand: true,
     bezelId: 'bezel_smooth',
@@ -1014,27 +1015,31 @@ export const DESIGN_PRESETS: DesignPreset[] = [
 ]
 
 export function findCase(id: CaseCatalogId | string): CaseCatalogItem {
-  return CASE_CATALOG.find((c) => c.id === id) ?? CASE_CATALOG[0]
+  const normalized = normalizeLegacyId(id)
+  return CASE_CATALOG.find((c) => c.id === normalized) ?? CASE_CATALOG[0]
 }
 export function findMovement(id: MovementCatalogId | string): MovementCatalogItem {
-  const normalized =
-    id === 'nh35_std' ? 'seiko_nh35' : id === 'nh35_hibeat' ? 'rolex_3235' : id
+  const normalized = normalizeLegacyId(id)
   const found = MOVEMENT_CATALOG.find((m) => m.id === normalized)
   if (found) return found
-  const cal = findCaliber('seiko_nh35')
+  const cal = findCaliber('cb_216')
   return MOVEMENT_CATALOG.find((m) => m.id === cal.id) ?? MOVEMENT_CATALOG[0]
 }
 export function findDial(id: DialFinishId | string): DialCatalogItem {
-  return DIAL_CATALOG.find((d) => d.id === id) ?? DIAL_CATALOG[0]
+  const normalized = normalizeLegacyId(id)
+  return DIAL_CATALOG.find((d) => d.id === normalized) ?? DIAL_CATALOG[0]
 }
 export function findDialSize(id: DialSizeProfileId | string): DialSizeProfile {
-  return DIAL_SIZE_PROFILES.find((d) => d.id === id) ?? DIAL_SIZE_PROFILES[0]
+  const normalized = normalizeLegacyId(id)
+  return DIAL_SIZE_PROFILES.find((d) => d.id === normalized) ?? DIAL_SIZE_PROFILES[0]
 }
 export function findHandShape(id: HandShapeId | string): HandShapeItem {
-  return HAND_SHAPE_CATALOG.find((h) => h.id === id) ?? HAND_SHAPE_CATALOG[0]
+  const normalized = normalizeLegacyId(id)
+  return HAND_SHAPE_CATALOG.find((h) => h.id === normalized) ?? HAND_SHAPE_CATALOG[0]
 }
 export function findStrap(id: StrapCatalogId | string): StrapCatalogItem {
-  return STRAP_CATALOG.find((s) => s.id === id) ?? STRAP_CATALOG[0]
+  const normalized = normalizeLegacyId(id)
+  return STRAP_CATALOG.find((s) => s.id === normalized) ?? STRAP_CATALOG[0]
 }
 export function findCaseFinish(id: CaseFinishId | string): CaseFinishOption {
   return CASE_FINISH_OPTIONS.find((f) => f.id === id) ?? CASE_FINISH_OPTIONS[0]
