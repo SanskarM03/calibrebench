@@ -548,6 +548,7 @@ export function TestSuite() {
     theme,
     design,
     assembly,
+    customBlueprint,
     timegrapher,
     soundEnabled,
     powerReservePct,
@@ -555,6 +556,7 @@ export function TestSuite() {
     chronoRunning,
     chronoElapsedSeconds,
     setActiveTab,
+    clearCustomBlueprint,
     toggleSound,
     toggleChrono,
     resetChrono,
@@ -665,26 +667,43 @@ export function TestSuite() {
     }
   }, [timegrapher.cameraTryOnOpen])
 
-  const caseItem = findCase(design.caseId)
-  const caseFinish = findCaseFinish(design.caseFinish)
+  const bp = customBlueprint
+  const caseItem = findCase(bp ? bp.caseId : design.caseId)
+  const caseFinish = findCaseFinish(bp ? bp.caseFinish : design.caseFinish)
   const movement = findMovement(design.movementId)
-  const dialMeta = findDial(design.dialId)
-  const handShape = findHandShape(design.handShape)
-  const bezel = findBezel(design.bezelId)
-  const chapterRing = findChapterRing(design.chapterRingId)
-  const strap = findStrap(design.strapId)
-  const calSpec = findCaliber(movement.id)
+  const dialMeta = findDial(bp ? bp.dialId : design.dialId)
+  const handShape = findHandShape(bp ? bp.handShape : design.handShape)
+  const bezel = findBezel(bp ? 'bezel_smooth' : design.bezelId)
+  const chapterRing = findChapterRing(bp ? 'ring_none' : design.chapterRingId)
+  const strap = findStrap(bp ? bp.strapId : design.strapId)
+  const baseCalSpec = findCaliber(movement.id)
+  const calSpec = bp
+    ? {
+        ...baseCalSpec,
+        id: baseCalSpec.id,
+        name: bp.name,
+        shortName: 'Node Build',
+        specName: 'Custom Node Specification',
+        powerReserveHours: bp.powerReserveHours,
+        reserveLabel: bp.batteryLifeYears ? `~${bp.batteryLifeYears} yr` : `~${bp.powerReserveHours} h reserve`,
+        windingType: bp.windingType,
+        liftAngleDeg: bp.liftAngleDeg,
+        toleranceSecPerDay: bp.toleranceSecPerDay,
+        jewels: bp.estimatedTotalParts > 150 ? 32 : 24,
+      }
+    : baseCalSpec
   const calSteps =
     movement.id !== 'cb_q02'
       ? getAssemblyStepsForCaliber(state.activeCaliberId)
       : []
 
+  const activeTargetVph = bp ? bp.beatRateVph : movement.beatRateVph
   const activeVph: BeatRateVph =
-    movement.beatRateVph === 28800
+    activeTargetVph === 28800
       ? 28800
-      : movement.beatRateVph === 25200
+      : activeTargetVph === 25200
         ? 25200
-        : movement.beatRateVph === 21600
+        : activeTargetVph === 21600
           ? 21600
           : state.beatRateVph
 
@@ -703,14 +722,15 @@ export function TestSuite() {
     () =>
       computePositionTelemetry({
         movementId: movement.id,
+        customBlueprint: bp,
         beatRateVph: activeVph,
-        oilingQualityPct: base.oilingQualityPct,
-        hasUnresolvedFaults: base.hasUnresolvedFaults,
-        baseRateSecPerDay: base.baseRate,
-        baseBeatErrorMs: base.baseBeatError,
-        baseMaxAmplitudeDeg: base.baseMaxAmp,
-        isOperational: base.isOperational,
-        installedPartCount: assembly.installedPartIds.length,
+        oilingQualityPct: bp ? 100 : base.oilingQualityPct,
+        hasUnresolvedFaults: bp ? false : base.hasUnresolvedFaults,
+        baseRateSecPerDay: bp ? 1.5 : base.baseRate,
+        baseBeatErrorMs: bp ? 0.1 : base.baseBeatError,
+        baseMaxAmplitudeDeg: bp ? 280 : base.baseMaxAmp,
+        isOperational: bp ? true : base.isOperational,
+        installedPartCount: bp ? 0 : assembly.installedPartIds.length,
         powerReservePct,
         position: timegrapher.position,
         liftAngleDeg: timegrapher.liftAngleDeg,
@@ -719,6 +739,7 @@ export function TestSuite() {
       }),
     [
       movement.id,
+      bp,
       activeVph,
       base,
       assembly.installedPartIds.length,
@@ -733,38 +754,49 @@ export function TestSuite() {
   const compatibility = useMemo(
     () =>
       evaluateDesignCompatibility({
-        caseId: design.caseId,
+        caseId: caseItem.id,
         movementId: design.movementId,
-        dialId: design.dialId,
-        dialSizeProfile: design.dialSizeProfile,
-        indexStyle: design.indexStyle,
-        showDateWindow: design.showDateWindow,
-        handShape: design.handShape,
-        handPostFamily: design.handPostFamily,
-        showSecondsHand: design.showSecondsHand,
-        bezelId: design.bezelId,
-        chapterRingId: design.chapterRingId,
-        strapId: design.strapId,
+        dialId: dialMeta.id,
+        dialSizeProfile:
+          caseItem.shape === 'rectangular'
+            ? caseItem.id === 'case_rect_28'
+              ? 'rect_21_6'
+              : 'rect_19_6'
+            : caseItem.id === 'case_observatory_47'
+              ? 'round_36_0'
+              : bp
+                ? 'round_28_5'
+                : design.dialSizeProfile,
+        indexStyle: bp ? bp.indexStyle : design.indexStyle,
+        showDateWindow: bp ? false : design.showDateWindow,
+        handShape: handShape.id,
+        handPostFamily: bp ? bp.handPostFamily : design.handPostFamily,
+        showSecondsHand: bp ? bp.showSecondsHand : design.showSecondsHand,
+        bezelId: bezel.id,
+        chapterRingId: chapterRing.id,
+        strapId: strap.id,
         logoDataUrl: design.logoDataUrl,
         logoTransform: design.logoTransform,
         dialText: design.dialText,
       }),
-    [design],
+    [design, bp, caseItem.id, caseItem.shape, dialMeta.id, handShape.id, bezel.id, chapterRing.id, strap.id],
   )
 
   const powerSim = useMemo(
     () =>
       simulate48Hours({
         movementId: movement.id,
+        customBlueprint: bp,
         beatRateVph: activeVph,
         startReservePct: powerReservePct,
         baseRateSecPerDay: telemetry.rateSecPerDay,
-        maxAmplitudeDeg: base.baseMaxAmp,
+        maxAmplitudeDeg: bp ? 280 : base.baseMaxAmp,
         hourlySchedule: timegrapher.hourlySchedule,
         horizonHours: timegrapher.reserveHorizonHours,
       }),
     [
       movement.id,
+      bp,
       activeVph,
       powerReservePct,
       telemetry.rateSecPerDay,
@@ -858,7 +890,7 @@ export function TestSuite() {
         Number((s.timegrapher.wristCircumferenceMm * 0.345).toFixed(1))
 
       // Calculate effective pixels-per-mm (Real 1:1 vs Fit Screen so mobile never clips!)
-      const activeCase = findCase(s.design.caseId)
+      const activeCase = findCase(s.customBlueprint ? s.customBlueprint.caseId : s.design.caseId)
       const neededSpanMm = Math.max(spanMm + 16, activeCase.lugToLugMm + 34)
       const maxFitScale = Math.min((w - 28) / neededSpanMm, (h - 32) / neededSpanMm)
       const pxPerMm =
@@ -1020,17 +1052,25 @@ export function TestSuite() {
       },
       design: {
         case: caseItem,
-        caseFinish: design.caseFinish,
-        movement,
+        caseFinish: caseFinish.id,
+        movement: bp ? { id: bp.id, name: bp.name, engineType: bp.engineType, diameterMm: bp.estimatedDiameterMm, heightMm: bp.estimatedHeightMm } : movement,
         dial: dialMeta,
-        indexStyle: design.indexStyle,
-        hands: { shape: handShape, finish: handFinish, showSeconds: design.showSecondsHand },
+        indexStyle: bp ? bp.indexStyle : design.indexStyle,
+        hands: { shape: handShape, finish: bp ? bp.handFinish : handFinish, showSeconds: bp ? bp.showSecondsHand : design.showSecondsHand },
         bezel: caseItem.supportsBezel ? bezel : null,
         chapterRing: caseItem.supportsChapterRing ? chapterRing : null,
         strap,
         estimatedCost: { usdApprox: totalUsd, inrApprox: totalInr },
-        compatibility,
+        compatibility: bp ? { ...compatibility, customNodeBuild: true } : compatibility,
       },
+      customNodeBlueprint: bp
+        ? {
+            name: bp.name,
+            totalReductionRatio: bp.totalReductionRatio,
+            stages: bp.stages,
+            generatedCode: bp.generatedCode,
+          }
+        : null,
       testLab: {
         telemetry,
         liftAngleDeg: timegrapher.liftAngleDeg,
@@ -1113,15 +1153,30 @@ export function TestSuite() {
           })}
         </div>
 
-        {/* Active Built Watch Telemetry Context + Sound Toggle */}
+        {/* Active Built Watch Telemetry Context + Custom Node Build Badge + Sound Toggle */}
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          {bp && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96A] bg-[#C8A96A]/15 px-2.5 py-0.5 font-semibold text-[var(--wl-accent)]">
+              <Sparkles className="h-3 w-3" />
+              <span>Custom Node Build: {bp.name}</span>
+              <button
+                type="button"
+                onClick={clearCustomBlueprint}
+                className="ml-1 inline-flex items-center gap-0.5 rounded bg-[var(--wl-surface)] px-1.5 py-0.2 text-[10px] font-medium text-[var(--wl-text)] hover:text-[#E75B55]"
+              >
+                <X className="h-2.5 w-2.5" />
+                Clear Custom Build
+              </button>
+            </div>
+          )}
+
           <div className="hidden md:flex items-center gap-2 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-1 font-mono text-[var(--wl-text)]">
             <Watch className="h-3.5 w-3.5 text-[var(--wl-accent)]" />
             <span className="font-semibold">{caseItem.name}</span>
             <span className="text-[var(--wl-text-muted)]">·</span>
-            <span className="text-[var(--wl-accent-tech)]">{movement.name}</span>
+            <span className="text-[var(--wl-accent-tech)]">{calSpec.name}</span>
             <span className="text-[var(--wl-text-muted)]">·</span>
-            <span>Oil {base.oilingQualityPct}%</span>
+            <span>Oil {bp ? 100 : base.oilingQualityPct}%</span>
             <span className="text-[var(--wl-text-muted)]">·</span>
             <span className={rateToneClass(telemetry.rateSecPerDay, telemetry.isQuartz || telemetry.isMecaQuartz, calSpec.toleranceSecPerDay)}>
               {telemetry.isSpringDrive
@@ -2456,22 +2511,30 @@ export function TestSuite() {
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-1.5">
                     <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent-tech)]">
-                      <Watch className="h-3.5 w-3.5" /> Custom Design &amp; Fit (Phase 3)
+                      <Watch className="h-3.5 w-3.5" /> {bp ? 'Custom Node Recipe (Phase 6)' : 'Custom Design & Fit (Phase 3)'}
                     </div>
                     <p className="text-[var(--wl-text-muted)]">
-                      Caliber: <strong className="text-[var(--wl-text)]">{movement.name}</strong>
+                      Caliber: <strong className="text-[var(--wl-text)]">{calSpec.name}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
                       Exterior: <strong className="text-[var(--wl-text)]">{caseFinish.name}</strong> ·{' '}
                       <strong className="text-[var(--wl-text)]">{strap.name}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
-                      Fit Engine:{' '}
-                      <strong className={compatibility.errors === 0 ? 'text-[#10B981]' : 'text-[#E75B55]'}>
-                        {compatibility.errors === 0
-                          ? `All Clear (${compatibility.warnings} warnings)`
-                          : `${compatibility.errors} Errors`}
-                      </strong>
+                      {bp ? (
+                        <>
+                          Gear Stages: <strong className="text-[#10B981]">{bp.stages.length} ({bp.totalReductionRatio}:1 · Ø {bp.estimatedDiameterMm}×{bp.estimatedHeightMm} mm)</strong>
+                        </>
+                      ) : (
+                        <>
+                          Fit Engine:{' '}
+                          <strong className={compatibility.errors === 0 ? 'text-[#10B981]' : 'text-[#E75B55]'}>
+                            {compatibility.errors === 0
+                              ? `All Clear (${compatibility.warnings} warnings)`
+                              : `${compatibility.errors} Errors`}
+                          </strong>
+                        </>
+                      )}
                     </p>
                   </div>
 
@@ -2529,6 +2592,20 @@ export function TestSuite() {
                   </div>
                 </div>
               </div>
+
+              {bp && (
+                <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--wl-accent-tech)]">
+                    <span>Compiled Node Graph Recipe ({bp.name})</span>
+                    <span className="font-mono text-[10px] text-[var(--wl-text-muted)]">
+                      {bp.stages.length} stage(s) · {bp.totalReductionRatio}:1
+                    </span>
+                  </div>
+                  <pre className="max-h-40 overflow-auto rounded border border-[var(--wl-border)] bg-[var(--wl-bg)] p-2 font-mono text-[10px] text-[var(--wl-text)]">
+                    {bp.generatedCode}
+                  </pre>
+                </div>
+              )}
             </div>
           </div>
         )}

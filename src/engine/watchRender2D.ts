@@ -65,36 +65,50 @@ export function renderWatchTopDown2D(
   { state, loadedLogoImg, dialCanvas, compareCaseId, phaseSec }: WatchRender2DOptions,
 ): void {
   const d = state.design
-  const caseItem = findCase(d.caseId)
-  const caseFinish = findCaseFinish(d.caseFinish)
+  const bp = state.customBlueprint
+  const caseItem = findCase(bp ? bp.caseId : d.caseId)
+  const caseFinish = findCaseFinish(bp ? bp.caseFinish : d.caseFinish)
   const movement = findMovement(d.movementId)
-  const dialSize = findDialSize(d.dialSizeProfile)
-  const handShape = findHandShape(d.handShape)
-  const bezel = findBezel(d.bezelId)
-  const strap = findStrap(d.strapId)
-  const hColors = getHandStyleColors(state.handFinish)
+  const derivedProfileId =
+    caseItem.shape === 'rectangular'
+      ? caseItem.id === 'case_rect_28'
+        ? 'rect_21_6'
+        : 'rect_19_6'
+      : caseItem.id === 'case_observatory_47'
+        ? 'round_36_0'
+        : 'round_28_5'
+  const dialSize = findDialSize(bp ? derivedProfileId : d.dialSizeProfile)
+  const dialId = bp ? bp.dialId : d.dialId
+  const indexStyle = bp ? bp.indexStyle : d.indexStyle
+  const handShape = findHandShape(bp ? bp.handShape : d.handShape)
+  const bezel = findBezel(bp ? 'bezel_smooth' : d.bezelId)
+  const strap = findStrap(bp ? bp.strapId : d.strapId)
+  const hColors = getHandStyleColors(bp ? bp.handFinish : state.handFinish)
 
   // Paint crisp dial canvas before stamping
   const isObservatory =
-    caseItem.exteriorStyle === 'observatory_dome' || Boolean(movement.isOrbitalTourbillon)
+    caseItem.exteriorStyle === 'observatory_dome' ||
+    Boolean(bp ? bp.hasTourbillon : movement.isOrbitalTourbillon)
   const dCtx = dialCanvas.getContext('2d')
   if (dCtx) {
     drawDialToCanvas(dCtx, dialCanvas.width, {
-      dialId: d.dialId,
+      dialId,
       shape: dialSize.shape,
       aspectRatio:
         dialSize.shape === 'rectangular'
           ? (dialSize.widthMm ?? 19.6) / (dialSize.heightMm ?? 24.4)
           : 1,
-      indexStyle: d.indexStyle,
-      showDateWindow: d.showDateWindow,
+      indexStyle,
+      showDateWindow: bp ? false : d.showDateWindow,
       lumeMode: d.lumeMode,
       showSafeZones: false,
       isObservatory,
-      isAtelier160Caliber: movement.id === 'cb_160r',
+      isAtelier160Caliber: bp ? bp.powerReserveHours >= 120 : movement.id === 'cb_160r',
       logoImage: loadedLogoImg,
       logoTransform: d.logoTransform,
-      dialText: d.dialText,
+      dialText: bp
+        ? { ...d.dialText, line1: 'CALIBREBENCH', line2: bp.name.toUpperCase().slice(0, 20) }
+        : d.dialText,
     })
   }
 
@@ -277,7 +291,7 @@ export function renderWatchTopDown2D(
     ctx.clip()
 
     // If Open-Heart, paint mini balance wheel first inside 6 o'clock hole
-    if (d.dialId === 'open_heart_onyx') {
+    if (dialId === 'open_heart_onyx') {
       ctx.fillStyle = '#181B20'
       ctx.fillRect(-dialR, -dialR, dialR * 2, dialR * 2)
       ctx.beginPath()
@@ -334,10 +348,11 @@ export function renderWatchTopDown2D(
 
   // 4. Live Ticking Hands (or CB-OT4 4-Arm Orbital Stage)
   const calFor2D = findCaliber(movement.id)
+  const activeTargetVph = bp ? bp.beatRateVph : movement.beatRateVph
   const activeVph: BeatRateVph =
-    movement.beatRateVph === 28800
+    activeTargetVph === 28800
       ? 28800
-      : movement.beatRateVph === 25200
+      : activeTargetVph === 25200
         ? 25200
         : 21600
   const pose = computeGearPose({
@@ -348,13 +363,13 @@ export function renderWatchTopDown2D(
     isPlaying: true,
     speedMultiplier: 1,
     manualCrownAngleRad: 0,
-    engineType: calFor2D.engineType,
+    engineType: bp ? bp.engineType : calFor2D.engineType,
     chronoRunning: state.chronoRunning,
     chronoElapsedSeconds: state.chronoElapsedSeconds,
     amplitudeOverrideDeg: state.assembly.movementHealth.simulatedAmplitudeDeg,
   })
 
-  if (movement.isOrbitalTourbillon) {
+  if (bp ? bp.hasTourbillon : movement.isOrbitalTourbillon) {
     ctx.save()
     ctx.rotate(-pose.orbitalCarrierAngleRad)
     ctx.strokeStyle = '#DDA08E'
@@ -421,10 +436,10 @@ export function renderWatchTopDown2D(
         ? 0.75
         : 0.98
 
-  const shouldHideMainHands = Boolean(movement.isOrbitalTourbillon && isRound)
+  const shouldHideMainHands = Boolean((bp ? bp.hasTourbillon : movement.isOrbitalTourbillon) && isRound)
   if (!shouldHideMainHands) {
     // Subdial hands for Panda Chrono (3h 24h, 6h 1Hz sec, 9h 60m chrono)
-    if (isRound && (d.dialId === 'panda_chrono_white' || movement.id === 'cb_hc5')) {
+    if (isRound && (dialId === 'panda_chrono_white' || (bp ? bp.hasChrono : movement.id === 'cb_hc5'))) {
       const subR = ((caseItem.dialWindowMm ?? 28.5) / 2) * 0.44
       const drawSub = (sx: number, sy: number, ang: number, col: string) => {
         ctx.save()
@@ -444,7 +459,7 @@ export function renderWatchTopDown2D(
     }
 
     // 72h Power Reserve Fan Needle on Frosted Drift EM-Glide
-    if (isRound && (d.dialId === 'frosted_drift' || movement.id === 'cb_eg72')) {
+    if (isRound && (dialId === 'frosted_drift' || (bp ? bp.isSpringDrive : movement.id === 'cb_eg72'))) {
       const rOff = ((caseItem.dialWindowMm ?? 28.5) / 2) * 0.34
       const pct = Math.max(0, Math.min(1, state.powerReservePct / 100))
       ctx.save()
@@ -476,12 +491,17 @@ export function renderWatchTopDown2D(
       hColors.lumeInlay,
     )
 
-    const showSec = Boolean(movement.handPostsMm.seconds !== null && d.showSecondsHand)
+    const showSec = Boolean(
+      bp
+        ? bp.showSecondsHand
+        : movement.handPostsMm.seconds !== null && d.showSecondsHand,
+    )
     if (showSec) {
+      const engineForSec = bp ? bp.engineType : movement.engineType
       const secAng =
-        movement.engineType === 'meca_quartz'
+        engineForSec === 'meca_quartz'
           ? pose.chronoSecondsAngleRad
-          : movement.engineType === 'quartz' || movement.id === 'cb_q02'
+          : engineForSec === 'quartz' || (!bp && movement.id === 'cb_q02')
             ? pose.quartzSecondsAngleRad
             : pose.fourthWheelAngleRad
       ctx.save()
@@ -591,17 +611,30 @@ export function exportCertificatePng(opts: {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  const caseItem = findCase(state.design.caseId)
-  const caseFinish = findCaseFinish(state.design.caseFinish)
+  const bp = state.customBlueprint
+  const caseItem = findCase(bp ? bp.caseId : state.design.caseId)
+  const caseFinish = findCaseFinish(bp ? bp.caseFinish : state.design.caseFinish)
   const movement = findMovement(state.design.movementId)
-  const calSpec = findCaliber(movement.id)
+  const baseCalSpec = findCaliber(movement.id)
+  const calSpec = bp
+    ? {
+        ...baseCalSpec,
+        name: bp.name,
+        shortName: 'CUSTOM-NODE',
+        maison: 'CalibreBench Node Lab',
+        jewels: bp.estimatedTotalParts > 150 ? 32 : 24,
+        specName: 'Custom Node Specification',
+        toleranceSecPerDay: bp.toleranceSecPerDay,
+        reserveLabel: bp.batteryLifeYears ? `~${bp.batteryLifeYears} yr` : `~${bp.powerReserveHours} h reserve`,
+      }
+    : baseCalSpec
   const calSteps =
     movement.id !== 'cb_q02'
       ? getAssemblyStepsForCaliber(state.activeCaliberId)
       : []
-  const dialMeta = findDial(state.design.dialId)
-  const handShape = findHandShape(state.design.handShape)
-  const strap = findStrap(state.design.strapId)
+  const dialMeta = findDial(bp ? bp.dialId : state.design.dialId)
+  const handShape = findHandShape(bp ? bp.handShape : state.design.handShape)
+  const strap = findStrap(bp ? bp.strapId : state.design.strapId)
 
   // Background & double luxury gold frame
   ctx.fillStyle = '#121417'
@@ -822,18 +855,20 @@ export function exportCertificatePng(opts: {
   ctx.fillText('MOVEMENT & DESIGN SPECIFICATIONS', 604, 466)
 
   const specLines: Array<[string, string]> = [
-    ['Caliber', `${calSpec.shortName} · ${calSpec.jewels} Jewels`],
+    ['Caliber', bp ? `${bp.name} · Ø ${bp.estimatedDiameterMm}×${bp.estimatedHeightMm} mm` : `${calSpec.shortName} · ${calSpec.jewels} Jewels`],
     ['Spec Class', `${calSpec.specName} (${calSpec.toleranceSecPerDay.min}/${calSpec.toleranceSecPerDay.max >= 0 ? '+' : ''}${calSpec.toleranceSecPerDay.max} s/d)`],
     ['Case & Finish', `${caseItem.name} (${caseFinish.name})`],
-    ['Dial / Index', `${dialMeta.name} (${state.design.indexStyle})`],
-    ['Hands', `${handShape.name} (${state.handFinish})`],
+    ['Dial / Index', `${dialMeta.name} (${bp ? bp.indexStyle : state.design.indexStyle})`],
+    ['Hands', `${handShape.name} (${bp ? bp.handFinish : state.handFinish})`],
     ['Strap', strap.name],
-    ['Custom Sign.', state.design.logoDataUrl ? `PNG (${state.design.logoTransform.tint})` : state.design.dialText.line1 || 'Standard'],
+    ['Custom Sign.', bp ? `Node Recipe (${bp.estimatedTotalParts} parts)` : state.design.logoDataUrl ? `PNG (${state.design.logoTransform.tint})` : state.design.dialText.line1 || 'Standard'],
     [
       'Build Bench',
-      state.assembly.installedPartIds.length > 0 && calSteps.length > 0
-        ? `${state.assembly.installedPartIds.length}/${calSteps.length} parts · ${state.assembly.mistakesCount} mistakes`
-        : 'Default Studio Reference',
+      bp
+        ? `Node Builder Graph (${bp.stages.length} gear stages · ${bp.totalReductionRatio}:1)`
+        : state.assembly.installedPartIds.length > 0 && calSteps.length > 0
+          ? `${state.assembly.installedPartIds.length}/${calSteps.length} parts · ${state.assembly.mistakesCount} mistakes`
+          : 'Default Studio Reference',
     ],
     [
       'Wrist Fit (1:1)',

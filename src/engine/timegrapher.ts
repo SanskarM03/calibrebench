@@ -13,6 +13,7 @@ import {
   type CaliberEngineType,
   type MasterCaliberId,
 } from '../data/calibers'
+import type { CustomWatchBlueprint } from '../types/nodeGraph'
 import {
   clamp,
   computeBalanceAmplitudeDeg,
@@ -400,6 +401,7 @@ export const POSITION_META: Record<
 
 export interface TelemetryCalcInput {
   movementId: MasterCaliberId
+  customBlueprint?: CustomWatchBlueprint | null
   beatRateVph: BeatRateVph
   oilingQualityPct: number
   hasUnresolvedFaults: boolean
@@ -448,25 +450,35 @@ export interface PositionTelemetry {
  */
 export function computePositionTelemetry(input: TelemetryCalcInput): PositionTelemetry {
   const cal = findCaliber(input.movementId)
+  const bp = input.customBlueprint
+  const engineType = bp ? bp.engineType : cal.engineType
+  const specName = bp ? bp.name : cal.specName
+  const toleranceSecPerDay = bp ? bp.toleranceSecPerDay : cal.toleranceSecPerDay
 
-  if (cal.engineType === 'quartz' || cal.engineType === 'meca_quartz') {
-    const monthly = cal.id === 'cb_hc5' ? 12 : 9
+  if (engineType === 'quartz' || engineType === 'meca_quartz') {
+    const monthly = bp
+      ? bp.isMecaQuartz
+        ? 12
+        : 9
+      : cal.id === 'cb_hc5'
+        ? 12
+        : 9
     return {
       isQuartz: true,
       isSpringDrive: false,
-      isMecaQuartz: cal.engineType === 'meca_quartz',
-      engineType: cal.engineType,
+      isMecaQuartz: engineType === 'meca_quartz',
+      engineType,
       caliberId: cal.id,
-      specName: cal.specName,
-      toleranceSecPerDay: cal.toleranceSecPerDay,
+      specName,
+      toleranceSecPerDay,
       position: input.position,
-      rateSecPerDay: cal.id === 'cb_hc5' ? 0.4 : 0.3,
+      rateSecPerDay: engineType === 'meca_quartz' ? 0.4 : 0.3,
       beatErrorMs: 0,
       amplitudeDeg: 0,
       rawPhysicalAmplitudeDeg: 0,
       liftAngleDeg: 0,
       referenceLiftAngleDeg: 0,
-      beatRateVph: cal.engineType === 'meca_quartz' ? 18000 : 3600,
+      beatRateVph: engineType === 'meca_quartz' ? 18000 : 3600,
       glideWheelRpm: 0,
       inducedPowerNw: 0,
       jitterMs: 0.03,
@@ -476,10 +488,11 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
     }
   }
 
-  const benchBlocked = input.installedPartCount > 0 && !input.isOperational
+  const benchBlocked = !bp && input.installedPartCount > 0 && !input.isOperational
   const stopped = benchBlocked || input.powerReservePct <= 0.05
 
-  if (cal.engineType === 'spring_drive') {
+  if (engineType === 'spring_drive') {
+    const glideRpm = bp ? bp.glideRps * 60 : 480
     const rate = stopped ? 0 : 0.4
     return {
       isQuartz: false,
@@ -487,8 +500,8 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
       isMecaQuartz: false,
       engineType: 'spring_drive',
       caliberId: cal.id,
-      specName: cal.specName,
-      toleranceSecPerDay: cal.toleranceSecPerDay,
+      specName,
+      toleranceSecPerDay,
       position: input.position,
       rateSecPerDay: rate,
       beatErrorMs: 0,
@@ -497,7 +510,7 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
       liftAngleDeg: 0,
       referenceLiftAngleDeg: 0,
       beatRateVph: 28800,
-      glideWheelRpm: stopped ? 0 : 480,
+      glideWheelRpm: stopped ? 0 : glideRpm,
       inducedPowerNw: stopped ? 0 : 25,
       jitterMs: 0.01,
       monthlyRateSec: 12,
@@ -507,10 +520,12 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
   }
 
   const posMeta = POSITION_META[input.position]
+  const targetVph = bp ? bp.beatRateVph : cal.beatRateVph
   const activeVph: BeatRateVph =
-    cal.beatRateVph === 28800 || cal.beatRateVph === 25200 || cal.beatRateVph === 21600
-      ? cal.beatRateVph
+    targetVph === 28800 || targetVph === 25200 || targetVph === 21600
+      ? targetVph
       : input.beatRateVph
+  const refLift = (bp ? bp.liftAngleDeg : cal.liftAngleDeg) || 52
 
   if (stopped) {
     return {
@@ -519,15 +534,15 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
       isMecaQuartz: false,
       engineType: 'mechanical',
       caliberId: cal.id,
-      specName: cal.specName,
-      toleranceSecPerDay: cal.toleranceSecPerDay,
+      specName,
+      toleranceSecPerDay,
       position: input.position,
       rateSecPerDay: 0,
       beatErrorMs: 0,
       amplitudeDeg: 0,
       rawPhysicalAmplitudeDeg: 0,
       liftAngleDeg: input.liftAngleDeg,
-      referenceLiftAngleDeg: cal.liftAngleDeg,
+      referenceLiftAngleDeg: refLift,
       beatRateVph: activeVph,
       glideWheelRpm: 0,
       inducedPowerNw: 0,
@@ -540,8 +555,11 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
 
   // Poor lubrication or unresolved Build diagnostics amplify positional gravity drag & scatter.
   // Precision Twin-Barrel / Hollow-Lattice / Orbital calibers tighten baseline positional delta (~rep.)
-  const precisionGravityScale =
-    cal.id === 'cb_288' || cal.id === 'cb_252'
+  const precisionGravityScale = bp
+    ? bp.hasTourbillon || bp.hairspringType === 'black_silicon' || bp.hairspringType === 'blue_overcoil'
+      ? 0.5
+      : 0.85
+    : cal.id === 'cb_288' || cal.id === 'cb_252'
       ? 0.45
       : cal.id === 'cb_33u' || cal.id === 'cb_160r' || cal.id === 'cb_ot4'
         ? 0.55
@@ -565,7 +583,6 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
   )
 
   // Lift Angle adjustment alters ONLY displayed amplitude readout, never rate or beat error
-  const refLift = cal.liftAngleDeg || 52
   const displayedAmp = clamp(
     Math.round(rawPhysicalAmplitudeDeg + (input.liftAngleDeg - refLift) * 4.6),
     90,
@@ -602,20 +619,20 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
   )
 
   const withinCaliberSpec =
-    rateSecPerDay >= cal.toleranceSecPerDay.min &&
-    rateSecPerDay <= cal.toleranceSecPerDay.max &&
+    rateSecPerDay >= toleranceSecPerDay.min &&
+    rateSecPerDay <= toleranceSecPerDay.max &&
     beatErrorMs <= 0.5
 
   let statusVerdict: PositionTelemetry['statusVerdict'] = 'within_spec'
   if (input.oilingQualityPct < 75 || input.hasUnresolvedFaults || rawPhysicalAmplitudeDeg < 210) {
     statusVerdict = 'service_needed'
-  } else if (withinCaliberSpec && cal.id !== 'cb_216') {
+  } else if (withinCaliberSpec && (bp || cal.id !== 'cb_216')) {
     statusVerdict = 'chronometer'
-  } else if (cal.id === 'cb_216' && rateSecPerDay >= -4 && rateSecPerDay <= 6 && beatErrorMs <= 0.4) {
+  } else if (!bp && cal.id === 'cb_216' && rateSecPerDay >= -4 && rateSecPerDay <= 6 && beatErrorMs <= 0.4) {
     statusVerdict = 'chronometer'
   } else if (
-    rateSecPerDay < cal.toleranceSecPerDay.min ||
-    rateSecPerDay > cal.toleranceSecPerDay.max ||
+    rateSecPerDay < toleranceSecPerDay.min ||
+    rateSecPerDay > toleranceSecPerDay.max ||
     beatErrorMs > 1.2
   ) {
     statusVerdict = 'service_needed'
@@ -627,8 +644,8 @@ export function computePositionTelemetry(input: TelemetryCalcInput): PositionTel
     isMecaQuartz: false,
     engineType: 'mechanical',
     caliberId: cal.id,
-    specName: cal.specName,
-    toleranceSecPerDay: cal.toleranceSecPerDay,
+    specName,
+    toleranceSecPerDay,
     position: input.position,
     rateSecPerDay,
     beatErrorMs,
@@ -706,6 +723,7 @@ const WIND_CHARGE_PCT_PER_HOUR: Record<ActivityKind, number> = {
 
 export function simulate48Hours(input: {
   movementId: MasterCaliberId
+  customBlueprint?: CustomWatchBlueprint | null
   beatRateVph: BeatRateVph
   startReservePct: number
   baseRateSecPerDay: number
@@ -714,8 +732,9 @@ export function simulate48Hours(input: {
   horizonHours?: 48 | 168
 }): PowerReserveSimResult {
   const cal = findCaliber(input.movementId)
+  const bp = input.customBlueprint
   const horizon: 48 | 168 = input.horizonHours ?? 48
-  const isQuartz = !cal.isMechanical
+  const isQuartz = bp ? bp.isQuartz || bp.isMecaQuartz : !cal.isMechanical
   const hours: HourlyPowerPoint[] = []
 
   if (isQuartz) {
@@ -743,7 +762,8 @@ export function simulate48Hours(input: {
     }
   }
 
-  const nominalReserveH = cal.powerReserveHours || 41
+  const nominalReserveH = (bp ? bp.powerReserveHours : cal.powerReserveHours) || 41
+  const windingType = bp ? bp.windingType : cal.windingType
   const drainPerHour = 100 / nominalReserveH
   let reserve = clamp(input.startReservePct, 0, 100)
   let drift = 0
@@ -753,9 +773,9 @@ export function simulate48Hours(input: {
     const act = input.hourlySchedule[h % 24] ?? 'sleep'
     if (h > 0) {
       const prevAct = input.hourlySchedule[(h - 1) % 24] ?? 'sleep'
-      // Manual-wind CB-OT4 receives zero automatic rotor wrist charge
+      // Manual-wind calibers receive zero automatic rotor wrist charge
       const charge =
-        cal.windingType === 'manual' ? 0 : (WIND_CHARGE_PCT_PER_HOUR[prevAct] ?? 0)
+        windingType === 'manual' ? 0 : (WIND_CHARGE_PCT_PER_HOUR[prevAct] ?? 0)
       reserve = clamp(reserve - drainPerHour + charge, 0, 100)
       if (reserve <= 0.05 && stoppedAtHour === null) {
         stoppedAtHour = h

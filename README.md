@@ -13,7 +13,7 @@
 ## 4 Connected Modules
 
 1. **Learn (`MovementLab`)** — Explore live deterministic gear-train kinematics (`21,600`, `25,200`, `28,800 vph`, `1 Hz` quartz, `5 bps` chrono, and `8 rps` EM-Glide), layer cutaways, Dark/Light workbench themes, Educational Color-Coded vs. Realistic PBR finishes, and interactive part callouts.
-2. **Build (`AssemblyBench`)** — Step-by-step guided, bench, and expert assembly with tool validation, viscosity-specific ruby oiling (`Oiler A (Light)` / `Oiler B (Heavy)`), screw fastening animations, live *"What Went Wrong?"* amplitude/rate diagnostics, and replay mode.
+2. **Build (`AssemblyBench` + `NodeBuilder`)** — Step-by-step guided, bench, and expert assembly with tool validation, viscosity-specific ruby oiling (`Oiler A (Light)` / `Oiler B (Heavy)`), screw fastening animations, *"What Went Wrong?"* diagnostics, replay mode, **plus** a Blender-style **Visual Node Builder** with typed SVG Bezier wiring, dynamic 3D gear generation, compiled blueprint export, and 1-click Test Lab handoff.
 3. **Design (`CustomStudio`)** — Custom round, diver, fluted, ultra-thin, and rectangular brancard configurator with deterministic millimeter fit validation, live 1024×1024 PNG signature upload & metallic foil tinting, curved dial text, Night Lume check, and exhibition caseback view.
 4. **Test (`TestSuite`)** — Acoustic simulated Timegrapher oscilloscope, 6-position testing & Balance Cock regulation, 48-hour / 7-day power-reserve wear simulator, ISO ID-1 credit-card calibrated 1:1 wrist fit studio, and downloadable `1600×1000` Atelier Certificate PNG + JSON Dossier.
 

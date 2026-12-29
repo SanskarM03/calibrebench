@@ -24,6 +24,7 @@ import {
   type LearnableCaliberId,
   type MasterCaliberId,
 } from '../data/calibers'
+import type { CustomWatchBlueprint } from '../types/nodeGraph'
 import {
   DESIGN_PRESETS,
   findCase,
@@ -65,6 +66,7 @@ import {
 } from '../engine/timegrapher'
 
 export type CalibreBenchMode = 'learn' | 'build' | 'design' | 'test'
+export type BuildSubMode = 'assembly' | 'node_builder'
 export type CaliberId = 'cb_216a' | 'high_beat_28800' | 'rect_quartz_compact'
 export type ThemeMode = 'dark' | 'light'
 export type MaterialMode = 'educational' | 'realistic'
@@ -265,13 +267,18 @@ export interface WatchStoreState {
   soundEnabled: boolean
   selectedPartId: string | null
 
-  // Active Build Mode (Phase 2) + Design Mode (Phase 3) + Reserved Phase 4 slice
+  // Active Build Mode (Phase 2 & 6) + Design Mode (Phase 3) + Test Lab slice (Phase 4)
+  buildSubMode: BuildSubMode
+  customBlueprint: CustomWatchBlueprint | null
   assembly: AssemblyStateSlice
   design: DesignStateSlice
   timegrapher: TimegrapherStateSlice
 
-  // Phase 1 Actions
+  // Phase 1 & 6 Actions
   setActiveTab: (tab: CalibreBenchMode) => void
+  setBuildSubMode: (subMode: BuildSubMode) => void
+  sendBlueprintToTestLab: (blueprint: CustomWatchBlueprint) => void
+  clearCustomBlueprint: () => void
   setActiveCaliber: (caliberId: LearnableCaliberId) => void
   toggleChrono: () => void
   resetChrono: () => void
@@ -657,6 +664,8 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   soundEnabled: false,
   selectedPartId: 'balance_wheel',
 
+  buildSubMode: 'assembly',
+  customBlueprint: null,
   assembly: createInitialAssemblySlice('guided', 'full_caliber', 'cb_216'),
 
   design: createInitialDesignSlice(),
@@ -687,6 +696,41 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   },
 
   setActiveTab: (activeTab) => set({ activeTab }),
+
+  setBuildSubMode: (buildSubMode) => set({ buildSubMode }),
+
+  sendBlueprintToTestLab: (blueprint) =>
+    set((s) => {
+      const nextVph: BeatRateVph =
+        blueprint.beatRateVph === 28800
+          ? 28800
+          : blueprint.beatRateVph === 25200
+            ? 25200
+            : blueprint.beatRateVph === 21600
+              ? 21600
+              : s.beatRateVph
+      return {
+        customBlueprint: blueprint,
+        activeTab: 'test',
+        handFinish: blueprint.handFinish,
+        hasCustomHandFinish: true,
+        beatRateVph: nextVph,
+        chronoRunning: false,
+        chronoElapsedSeconds: 0,
+        timegrapher: {
+          ...s.timegrapher,
+          testSubTab: 'timegrapher',
+          liftAngleDeg: blueprint.liftAngleDeg,
+          reserveHorizonHours:
+            blueprint.isMechanical && blueprint.powerReserveHours > 72 ? 168 : 48,
+          recordedPositions: {},
+          simHour: 0,
+          simPlaying: false,
+        },
+      }
+    }),
+
+  clearCustomBlueprint: () => set({ customBlueprint: null }),
 
   setActiveCaliber: (caliberId) =>
     set((s) => {
@@ -868,8 +912,14 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     if (!isBenchLive && !isLearnLive && !isDesignLive && !isTestLive) return
 
     const safeDelta = clamp(deltaSeconds, 0, 0.1)
+    const activeBp = isTestLive ? s.customBlueprint : null
     const activeMovId = isDesignLive || isTestLive ? s.design.movementId : s.activeCaliberId
     const calSpec = findCaliber(activeMovId)
+    const activeEngine = activeBp ? activeBp.engineType : calSpec.engineType
+    const activeReserveH = activeBp ? activeBp.powerReserveHours : calSpec.powerReserveHours
+    const activeTargetVph = activeBp ? activeBp.beatRateVph : calSpec.beatRateVph
+    const activeIsMech = activeBp ? activeBp.isMechanical : calSpec.isMechanical
+    const activeIsAuto = activeBp ? activeBp.windingType === 'automatic' : calSpec.isAutomatic
 
     let nextSimHour = s.timegrapher.simHour
     let nextSimPlaying = s.timegrapher.simPlaying
@@ -884,15 +934,15 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
 
     const rateMul = isLearnLive ? s.speedMultiplier : 1
     const chronoDelta =
-      s.chronoRunning && calSpec.engineType === 'meca_quartz'
+      s.chronoRunning && activeEngine === 'meca_quartz'
         ? safeDelta * (isLearnLive && s.speedMultiplier < 1 ? s.speedMultiplier : 1)
         : 0
     const nextChronoSec = s.chronoElapsedSeconds + chronoDelta
 
     if (
-      calSpec.engineType === 'quartz' ||
-      calSpec.engineType === 'meca_quartz' ||
-      s.design.movementId === 'cb_q02'
+      activeEngine === 'quartz' ||
+      activeEngine === 'meca_quartz' ||
+      (!activeBp && s.design.movementId === 'cb_q02')
     ) {
       const nextPhase = s.phase + safeDelta * rateMul
       const prevSec = Math.floor(s.phase)
@@ -924,11 +974,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     }
 
     const designBeatRate: BeatRateVph =
-      calSpec.beatRateVph === 28800
+      activeTargetVph === 28800
         ? 28800
-        : calSpec.beatRateVph === 25200
+        : activeTargetVph === 25200
           ? 25200
-          : calSpec.isMechanical
+          : activeIsMech
             ? 21600
             : s.beatRateVph
 
@@ -937,7 +987,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     const activePlaying = isBenchLive
       ? s.assembly.movementHealth.isOperational
       : isDesignLive || isTestLive
-        ? s.assembly.installedPartIds.length === 0 || s.assembly.movementHealth.isOperational
+        ? Boolean(activeBp) ||
+          s.assembly.installedPartIds.length === 0 ||
+          s.assembly.movementHealth.isOperational
         : s.isPlaying
 
     const result = advancePhase(
@@ -948,14 +1000,14 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         crownPosition: activeCrownPos,
         isPlaying: activePlaying,
         speedMultiplier: isBenchLive || isDesignLive || isTestLive ? 1 : s.speedMultiplier,
-        powerReserveHours: calSpec.powerReserveHours > 0 ? calSpec.powerReserveHours : 41,
+        powerReserveHours: activeReserveH > 0 ? activeReserveH : 41,
       },
       safeDelta,
     )
 
     // EM-Glide Drive (CB-EG72) operates at 0 dB completely silent (electromagnetic brake, zero pallet clicks)
     if (
-      calSpec.engineType === 'mechanical' &&
+      activeEngine === 'mechanical' &&
       result.isNewBeat &&
       tickAudioEngine.shouldPlayContinuousBeat({
         soundEnabled: s.soundEnabled,
@@ -970,6 +1022,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       const activeBeatErrorMs = isTestLive
         ? computePositionTelemetry({
             movementId: s.design.movementId,
+            customBlueprint: activeBp,
             beatRateVph: designBeatRate,
             oilingQualityPct: base.oilingQualityPct,
             hasUnresolvedFaults: base.hasUnresolvedFaults,
@@ -996,7 +1049,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       s.activeTab === 'learn' &&
       s.focusSubsystem === 'automatic' &&
       s.isPlaying &&
-      calSpec.isAutomatic
+      activeIsAuto
         ? safeDelta * 1.4
         : 0
 
@@ -2476,6 +2529,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : s.beatRateVph
       const telemetry = computePositionTelemetry({
         movementId: mov.id,
+        customBlueprint: s.customBlueprint,
         beatRateVph: activeVph,
         oilingQualityPct: base.oilingQualityPct,
         hasUnresolvedFaults: base.hasUnresolvedFaults,
@@ -2521,6 +2575,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       for (const pos of ALL_POSITIONS) {
         const t = computePositionTelemetry({
           movementId: mov.id,
+          customBlueprint: s.customBlueprint,
           beatRateVph: activeVph,
           oilingQualityPct: base.oilingQualityPct,
           hasUnresolvedFaults: base.hasUnresolvedFaults,
@@ -2563,6 +2618,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : s.beatRateVph
       const du = computePositionTelemetry({
         movementId: mov.id,
+        customBlueprint: s.customBlueprint,
         beatRateVph: activeVph,
         oilingQualityPct: base.oilingQualityPct,
         hasUnresolvedFaults: base.hasUnresolvedFaults,

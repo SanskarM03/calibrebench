@@ -4,7 +4,7 @@
 
 import { useEffect } from 'react'
 import { Activity, BookOpen, Moon, Palette, Sun, Wrench } from 'lucide-react'
-import { AssemblyBench } from './components/AssemblyBench'
+import { BuildWorkspace } from './components/BuildWorkspace'
 import { CustomStudio } from './components/CustomStudio'
 import { MovementLab } from './components/MovementLab'
 import { TestSuite } from './components/TestSuite'
@@ -153,7 +153,7 @@ export function App() {
       <main className="min-h-0 flex-1 overflow-hidden">
         <div key={activeTab} className="wl-view-enter h-full w-full">
           {activeTab === 'learn' && <MovementLab />}
-          {activeTab === 'build' && <AssemblyBench />}
+          {activeTab === 'build' && <BuildWorkspace />}
           {activeTab === 'design' && <CustomStudio />}
           {activeTab === 'test' && <TestSuite />}
         </div>
