@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "templateId": "cb_sample_silent_glide",
+  "nodes": [
+    {
+      "id": "rotor_1",
+      "kind": "winding_rotor",
+      "position": { "x": 40, "y": 40 },
+      "config": {
+        "style": "stamped",
+        "reversingType": "twin_pawl"
+      }
+    },
+    {
+      "id": "barrel_1",
+      "kind": "mainspring_barrel",
+      "position": { "x": 310, "y": 40 },
+      "config": {
+        "count": 1,
+        "reserveHours": 72,
+        "barrelDiameterMm": 11.2,
+        "finish": "rose_gold"
+      }
+    },
+    {
+      "id": "gear_1",
+      "kind": "gear_stage",
+      "position": { "x": 590, "y": 30 },
+      "config": {
+        "driverTeeth": 78,
+        "pinionTeeth": 10,
+        "material": "steel"
+      }
+    },
+    {
+      "id": "gear_2",
+      "kind": "gear_stage",
+      "position": { "x": 860, "y": 30 },
+      "config": {
+        "driverTeeth": 60,
+        "pinionTeeth": 8,
+        "material": "brass"
+      }
+    },
+    {
+      "id": "em_1",
+      "kind": "em_glide_regulator",
+      "position": { "x": 1150, "y": 30 },
+      "config": {
+        "brakeMode": "silent_0db",
+        "glideSpeedRps": 8
+      }
+    },
+    {
+      "id": "case_1",
+      "kind": "case_silhouette",
+      "position": { "x": 590, "y": 280 },
+      "config": {
+        "caseId": "case_field_40",
+        "finish": "silver_brushed"
+      }
+    },
+    {
+      "id": "dial_1",
+      "kind": "dial_and_hands",
+      "position": { "x": 890, "y": 280 },
+      "config": {
+        "dialId": "frosted_drift",
+        "indexStyle": "baton",
+        "handShape": "dauphine",
+        "handFinish": "blued_steel",
+        "showSecondsHand": true
+      }
+    },
+    {
+      "id": "out_1",
+      "kind": "watch_output",
+      "position": { "x": 1460, "y": 140 },
+      "config": {
+        "label": "Silent 72h EM-Glide"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_rotor_1_windOut__barrel_1_windIn",
+      "sourceNodeId": "rotor_1",
+      "sourcePortId": "windOut",
+      "targetNodeId": "barrel_1",
+      "targetPortId": "windIn"
+    },
+    {
+      "id": "e_barrel_1_torqueOut__gear_1_driveIn",
+      "sourceNodeId": "barrel_1",
+      "sourcePortId": "torqueOut",
+      "targetNodeId": "gear_1",
+      "targetPortId": "driveIn"
+    },
+    {
+      "id": "e_gear_1_driveOut__gear_2_driveIn",
+      "sourceNodeId": "gear_1",
+      "sourcePortId": "driveOut",
+      "targetNodeId": "gear_2",
+      "targetPortId": "driveIn"
+    },
+    {
+      "id": "e_gear_2_driveOut__em_1_trainIn",
+      "sourceNodeId": "gear_2",
+      "sourcePortId": "driveOut",
+      "targetNodeId": "em_1",
+      "targetPortId": "trainIn"
+    },
+    {
+      "id": "e_em_1_timebaseOut__out_1_timebaseIn",
+      "sourceNodeId": "em_1",
+      "sourcePortId": "timebaseOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "timebaseIn"
+    },
+    {
+      "id": "e_case_1_exteriorOut__out_1_caseIn",
+      "sourceNodeId": "case_1",
+      "sourcePortId": "exteriorOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "caseIn"
+    },
+    {
+      "id": "e_dial_1_exteriorOut__out_1_dialIn",
+      "sourceNodeId": "dial_1",
+      "sourcePortId": "exteriorOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "dialIn"
+    }
+  ]
+}

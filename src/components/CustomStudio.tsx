@@ -2349,10 +2349,11 @@ export function CustomStudio() {
         <div className="pointer-events-auto absolute bottom-3 left-3 right-3 rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/95 px-3 py-2 shadow-xl backdrop-blur">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[var(--wl-text)]">
-              <span className="font-semibold text-[var(--wl-accent)]">
+              <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--wl-accent)]">
                 {caseItem.shape === 'round'
                   ? `Ø ${caseItem.diameterMm} mm`
                   : `${caseItem.widthMm}×${caseItem.lengthMm} mm`}
+                <InfoTip termId="case_diameter" />
               </span>
               <span className="text-[var(--wl-text-muted)]">·</span>
               <span className="inline-flex items-center gap-0.5">
@@ -2362,10 +2363,13 @@ export function CustomStudio() {
               <span className="text-[var(--wl-text-muted)]">·</span>
               <span className="inline-flex items-center gap-0.5">
                 H {caseItem.thicknessMm} mm
-                <InfoTip termId="crown_stem" />
+                <InfoTip termId="case_thickness" />
               </span>
               <span className="text-[var(--wl-text-muted)]">·</span>
-              <span>Lug {caseItem.lugWidthMm} mm</span>
+              <span className="inline-flex items-center gap-0.5">
+                Lug {caseItem.lugWidthMm} mm
+                <InfoTip termId="lug" />
+              </span>
               <span className="hidden sm:inline text-[var(--wl-text-muted)]">·</span>
               <span className="hidden sm:inline text-[var(--wl-accent-tech)]">
                 {movement.name}
@@ -2587,7 +2591,19 @@ export function CustomStudio() {
           {activeStep === 'case' && (
             <>
               <div className="space-y-1.5">
-                <h3 className="font-semibold text-[var(--wl-text)]">Case Silhouette &amp; Envelope</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-[var(--wl-text)]">
+                    Case Silhouette &amp; Envelope
+                  </h3>
+                  <div className="flex items-center gap-2 text-[10px] text-[var(--wl-text-muted)]">
+                    <span className="inline-flex items-center gap-0.5">
+                      Inner H <InfoTip termId="inner_h" />
+                    </span>
+                    <span className="inline-flex items-center gap-0.5">
+                      Cavity <InfoTip termId="cavity" />
+                    </span>
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 gap-2">
                   {CASE_CATALOG.map((c) => {
                     const selected = design.caseId === c.id
@@ -2650,7 +2666,10 @@ export function CustomStudio() {
           {activeStep === 'movement' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-[var(--wl-text)]">Calibre Selection</h3>
+                <h3 className="inline-flex items-center gap-1.5 font-semibold text-[var(--wl-text)]">
+                  Calibre Selection
+                  <InfoTip termId="crown_stem" />
+                </h3>
                 {!design.compatibleOnly && (
                   <span className="text-[10px] text-amber-400">
                     All calibres unlocked for collision testing
@@ -2783,8 +2802,9 @@ export function CustomStudio() {
                 </div>
 
                 <div>
-                  <span className="mb-1 block text-[10px] font-medium text-[var(--wl-text-muted)]">
+                  <span className="mb-1 inline-flex items-center gap-1 text-[10px] font-medium text-[var(--wl-text-muted)]">
                     Dial Size Profile
+                    <InfoTip termId="dial_seat" />
                   </span>
                   <div className="space-y-1">
                     {DIAL_SIZE_PROFILES.map((p) => {
@@ -3240,8 +3260,9 @@ export function CustomStudio() {
 
           {activeStep === 'strap' && (
             <div className="space-y-2">
-              <h3 className="font-semibold text-[var(--wl-text)]">
+              <h3 className="inline-flex items-center gap-1.5 font-semibold text-[var(--wl-text)]">
                 Strap / Bracelet (Case Lugs: {caseItem.lugWidthMm} mm)
+                <InfoTip termId="lug" />
               </h3>
               {STRAP_CATALOG.map((s) => {
                 const diff = Math.abs(s.widthMm - caseItem.lugWidthMm)

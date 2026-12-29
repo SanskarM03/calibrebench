@@ -24,6 +24,7 @@ import {
 } from 'react'
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -85,6 +86,7 @@ import {
   type WatchNode,
 } from '../types/nodeGraph'
 import { HAND_FINISH_OPTIONS } from './gearGeometry'
+import { InfoTip } from './InfoTip'
 import { NodePreview3D } from './NodePreview3D'
 
 const STORAGE_KEY = 'calibrebench_node_graph_v1'
@@ -188,6 +190,8 @@ export function NodeBuilder() {
   const resetChrono = useWatchStore((s) => s.resetChrono)
   const sendBlueprintToTestLab = useWatchStore((s) => s.sendBlueprintToTestLab)
   const setActiveNodeGraphTitle = useWatchStore((s) => s.setActiveNodeGraphTitle)
+  const openGuideSection = useWatchStore((s) => s.openGuideSection)
+  const requestedNodeGraph = useWatchStore((s) => s.requestedNodeGraph)
 
   const [graph, setGraph] = useState<NodeGraphDocument>(() => loadInitialGraph())
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('split')
@@ -222,6 +226,7 @@ export function NodeBuilder() {
   const phaseRef = useRef(10 * 3600 + 10 * 60 + 32)
   const lastBeatCountRef = useRef(0)
   const lastQuartzSecRef = useRef(0)
+  const lastHandledGraphNonceRef = useRef(0)
 
   const dragStateRef = useRef<
     | { kind: 'pan'; startX: number; startY: number; origPanX: number; origPanY: number }
@@ -331,6 +336,44 @@ export function NodeBuilder() {
   useLayoutEffect(() => {
     measureSockets()
   }, [graph.nodes, graph.edges, zoom, layoutMode, measureSockets])
+
+  // Load any externally dispatched blueprint (e.g. from Guide -> Node Guide) and fit view
+  useEffect(() => {
+    if (!requestedNodeGraph) return
+    if (requestedNodeGraph.nonce === lastHandledGraphNonceRef.current) return
+    lastHandledGraphNonceRef.current = requestedNodeGraph.nonce
+    setGraph(requestedNodeGraph.doc)
+    setSelectedNodeId(null)
+    setImportError(null)
+    window.setTimeout(() => {
+      const board = canvasBoardRef.current
+      const doc = requestedNodeGraph.doc
+      if (!board || doc.nodes.length === 0) return
+      const rect = board.getBoundingClientRect()
+      if (rect.width < 40 || rect.height < 40) return
+      let minX = Infinity
+      let minY = Infinity
+      let maxX = -Infinity
+      let maxY = -Infinity
+      for (const n of doc.nodes) {
+        minX = Math.min(minX, n.position.x)
+        minY = Math.min(minY, n.position.y)
+        maxX = Math.max(maxX, n.position.x + NODE_WIDTH)
+        maxY = Math.max(maxY, n.position.y + (n.collapsed ? 52 : 210))
+      }
+      const contentW = Math.max(300, maxX - minX + 80)
+      const contentH = Math.max(240, maxY - minY + 80)
+      const nextZoom = Math.max(
+        0.45,
+        Math.min(1.15, Math.min(rect.width / contentW, rect.height / contentH)),
+      )
+      setZoom(Number(nextZoom.toFixed(2)))
+      setPan({
+        x: rect.width / 2 - ((minX + maxX) / 2) * nextZoom,
+        y: rect.height / 2 - ((minY + maxY) / 2) * nextZoom,
+      })
+    }, 40)
+  }, [requestedNodeGraph])
 
   // Fit View helper
   const handleFitView = useCallback(() => {
@@ -587,27 +630,159 @@ export function NodeBuilder() {
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as Partial<NodeGraphDocument>
-        if (!parsed || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
-          throw new Error('Invalid graph format')
-        }
-        const nodes = parsed.nodes as WatchNode[]
-        if (!nodes.some((n) => n.kind === 'watch_output')) {
-          nodes.push(createNodeInstance('watch_output', { x: 820, y: 180 }))
-        }
-        setGraph({
-          version: 1,
-          templateId: parsed.templateId || 'imported',
-          nodes,
-          edges: parsed.edges as WatchEdge[],
-        })
-        setImportError(null)
-        window.setTimeout(handleFitView, 30)
-      } catch {
-        setImportError('Invalid JSON recipe file.')
-        window.setTimeout(() => setImportError(null), 3000)
+      const rawText = String(reader.result ?? '')
+      if (!rawText.trim()) {
+        setImportError('Import failed: File is empty.')
+        return
       }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(rawText)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Syntax error'
+        const posMatch = /position (\d+)/i.exec(msg)
+        let lineHint = ''
+        if (posMatch) {
+          const offset = Number(posMatch[1])
+          const lineNum = rawText.slice(0, offset).split('\n').length
+          lineHint = ` (near line ${lineNum})`
+        }
+        setImportError(`Invalid JSON syntax${lineHint}: ${msg}. Kept your current graph untouched.`)
+        return
+      }
+
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setImportError('Import failed: Root JSON must be an object with "nodes" and "edges" arrays.')
+        return
+      }
+      const docObj = parsed as Record<string, unknown>
+      if (!Array.isArray(docObj.nodes) || !Array.isArray(docObj.edges)) {
+        setImportError('Import failed: Missing required top-level "nodes" or "edges" arrays.')
+        return
+      }
+
+      const validKinds = new Set(Object.keys(NODE_CATALOG))
+      const importedNodes: WatchNode[] = []
+      const nodeMap = new Map<string, WatchNode>()
+
+      for (let i = 0; i < docObj.nodes.length; i += 1) {
+        const rawNode = docObj.nodes[i] as Record<string, unknown> | null
+        if (!rawNode || typeof rawNode !== 'object') {
+          setImportError(`Import failed: nodes[${i}] is not a valid node object.`)
+          return
+        }
+        const id = rawNode.id
+        const kind = rawNode.kind
+        const pos = rawNode.position as { x?: unknown; y?: unknown } | undefined
+        if (typeof id !== 'string' || !id.trim()) {
+          setImportError(`Import failed: nodes[${i}] is missing a string "id".`)
+          return
+        }
+        if (nodeMap.has(id)) {
+          setImportError(`Import failed: Duplicate node id "${id}".`)
+          return
+        }
+        if (typeof kind !== 'string' || !validKinds.has(kind)) {
+          setImportError(
+            `Import failed: Node "${id}" uses unknown kind "${String(kind)}".`,
+          )
+          return
+        }
+        if (
+          !pos ||
+          typeof pos.x !== 'number' ||
+          !Number.isFinite(pos.x) ||
+          typeof pos.y !== 'number' ||
+          !Number.isFinite(pos.y)
+        ) {
+          setImportError(
+            `Import failed: Node "${id}" needs numeric position { "x": number, "y": number }.`,
+          )
+          return
+        }
+        const typedKind = kind as NodeKind
+        const baseNode = createNodeInstance(
+          typedKind,
+          { x: pos.x, y: pos.y },
+          rawNode.config && typeof rawNode.config === 'object'
+            ? (rawNode.config as Partial<NodeConfigMap[NodeKind]>)
+            : undefined,
+          id,
+        )
+        baseNode.collapsed = Boolean(rawNode.collapsed)
+        importedNodes.push(baseNode)
+        nodeMap.set(id, baseNode)
+      }
+
+      if (!importedNodes.some((n) => n.kind === 'watch_output')) {
+        setImportError(
+          'Import failed: Blueprint must contain a "watch_output" sink node.',
+        )
+        return
+      }
+
+      const importedEdges: WatchEdge[] = []
+      for (let i = 0; i < docObj.edges.length; i += 1) {
+        const rawEdge = docObj.edges[i] as Record<string, unknown> | null
+        if (!rawEdge || typeof rawEdge !== 'object') {
+          setImportError(`Import failed: edges[${i}] is not an object.`)
+          return
+        }
+        const srcId = rawEdge.sourceNodeId
+        const srcPortId = rawEdge.sourcePortId
+        const dstId = rawEdge.targetNodeId
+        const dstPortId = rawEdge.targetPortId
+        if (
+          typeof srcId !== 'string' ||
+          typeof srcPortId !== 'string' ||
+          typeof dstId !== 'string' ||
+          typeof dstPortId !== 'string'
+        ) {
+          setImportError(
+            `Import failed: edges[${i}] must specify sourceNodeId, sourcePortId, targetNodeId, targetPortId.`,
+          )
+          return
+        }
+        const srcNode = nodeMap.get(srcId)
+        const dstNode = nodeMap.get(dstId)
+        if (!srcNode || !dstNode) {
+          setImportError(
+            `Import failed: Edge "${String(rawEdge.id ?? i)}" references a missing node ("${srcId}" -> "${dstId}").`,
+          )
+          return
+        }
+        const srcPort = NODE_CATALOG[srcNode.kind].outputs.find((p) => p.id === srcPortId)
+        const dstPort = NODE_CATALOG[dstNode.kind].inputs.find((p) => p.id === dstPortId)
+        if (!srcPort || !dstPort) {
+          setImportError(
+            `Import failed: Invalid socket port on edge "${srcId}.${srcPortId} -> ${dstId}.${dstPortId}".`,
+          )
+          return
+        }
+        importedEdges.push({
+          id:
+            typeof rawEdge.id === 'string' && rawEdge.id.trim()
+              ? rawEdge.id
+              : `edge_${srcId}_${srcPortId}_${dstId}_${dstPortId}`,
+          sourceNodeId: srcId,
+          sourcePortId: srcPortId,
+          targetNodeId: dstId,
+          targetPortId: dstPortId,
+        })
+      }
+
+      setGraph({
+        version: 1,
+        templateId:
+          typeof docObj.templateId === 'string' && docObj.templateId.trim()
+            ? docObj.templateId
+            : 'imported',
+        nodes: importedNodes,
+        edges: importedEdges,
+      })
+      setSelectedNodeId(null)
+      setImportError(null)
+      window.setTimeout(handleFitView, 35)
     }
     reader.readAsText(file)
   }
@@ -823,6 +998,16 @@ export function NodeBuilder() {
               <ZoomIn className="h-3 w-3" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => openGuideSection('node_builder')}
+            title="Open Node Builder Guide & Sample .json Blueprints"
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-accent-tech)]/45 bg-[var(--wl-accent-tech)]/12 px-2 py-1 font-medium text-[var(--wl-accent-tech)] transition hover:brightness-110"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Node Guide</span>
+          </button>
 
           <button
             type="button"
@@ -1832,18 +2017,28 @@ export function NodeBuilder() {
             )}
 
             {/* Top-Left Socket Color Legend */}
-            <div className="pointer-events-none absolute top-2.5 left-2.5 hidden flex-wrap gap-1.5 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/85 px-2 py-1 text-[9.5px] backdrop-blur xl:flex">
+            <div className="pointer-events-auto absolute top-2.5 left-2.5 hidden flex-wrap gap-1.5 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/88 px-2 py-1 text-[9.5px] backdrop-blur xl:flex">
               {Object.values(SOCKET_META).map((s) => (
                 <span key={s.type} className="inline-flex items-center gap-1 text-[var(--wl-text-muted)]">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.colorHex }} />
-                  {s.label}
+                  <span>{s.label}</span>
+                  <InfoTip termId={`signal_${s.type}`} />
                 </span>
               ))}
             </div>
 
             {importError && (
-              <div className="absolute top-3 right-3 rounded-lg border border-[#E75B55] bg-[#E75B55]/15 px-3 py-1.5 text-xs font-medium text-[#E75B55]">
-                {importError}
+              <div className="wl-pop-in absolute top-3 right-3 z-40 flex max-w-sm items-start gap-2 rounded-lg border border-[#E75B55] bg-[var(--wl-surface)]/95 px-3 py-2 text-xs font-medium text-[#E75B55] shadow-xl">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="flex-1 leading-snug">{importError}</span>
+                <button
+                  type="button"
+                  onClick={() => setImportError(null)}
+                  aria-label="Dismiss import error"
+                  className="rounded p-0.5 opacity-80 hover:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
             )}
 

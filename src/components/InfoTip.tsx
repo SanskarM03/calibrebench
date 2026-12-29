@@ -120,6 +120,12 @@ export function InfoTip({
               {entry.shortDef}
             </p>
 
+            {entry.typicalRange && (
+              <p className="mt-1 font-mono text-[10px] text-[var(--wl-accent-tech)]">
+                Range: {entry.typicalRange}
+              </p>
+            )}
+
             {entry.analogy && (
               <p className="mt-1.5 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1.5 text-[10.5px] leading-snug text-[var(--wl-text-muted)]">
                 <strong className="text-[var(--wl-accent)]">Analogy:</strong>{' '}

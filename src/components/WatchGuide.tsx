@@ -12,6 +12,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -20,12 +21,19 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCopy,
+  Code2,
   Compass,
+  Copy,
+  Download,
   FileText,
+  GitBranch,
   HelpCircle,
   Info,
   Layers,
+  Lightbulb,
+  Play,
   Search,
+  ShieldCheck,
   Sparkles,
   Wrench,
 } from 'lucide-react'
@@ -41,6 +49,15 @@ import {
   GLOSSARY_ENTRIES,
   type GlossaryCategory,
 } from '../data/glossary'
+import { CATEGORY_LABELS } from '../data/nodeTemplates'
+import {
+  JSON_BLUEPRINT_SCHEMA_EXAMPLE,
+  JSON_TROUBLESHOOTING_TABLE,
+  NODE_GUIDE_ENTRIES,
+  NODE_SCRATCH_STEPS,
+} from '../data/nodeGuideContent'
+import { SAMPLE_BLUEPRINTS } from '../data/sampleBlueprints'
+import { SOCKET_META, type NodeCategory } from '../types/nodeGraph'
 import { useWatchStore, type GuideSubTab } from '../store/watchStore'
 import { CaseCrossSectionSVG } from './CaseCrossSectionSVG'
 
@@ -730,6 +747,51 @@ function LessonInteractiveDiagram({
           ))}
         </div>
       )
+    case 'six_position_spread':
+      return (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 text-xs">
+          {[
+            { code: 'DU · Dial Up', rate: '+2 s/d', amp: '~276°', note: 'Flat baseline bench orientation' },
+            { code: 'DD · Dial Down', rate: '+1 s/d', amp: '~272°', note: 'Checks upper cap jewel cleanliness' },
+            { code: 'CU · Crown Up', rate: '-1 s/d', amp: '~241°', note: 'Natural ~30° gravity pivot drop' },
+            { code: 'CD · Crown Down', rate: '+0 s/d', amp: '~239°', note: 'Matches arms hanging relaxed standing' },
+            { code: 'CL · Crown Left', rate: '-2 s/d', amp: '~240°', note: '6h vertical resting orientation' },
+            { code: 'CR · Crown Right', rate: '+1 s/d', amp: '~243°', note: 'Healthy spread = Max − Min ≤ 5 s/d' },
+          ].map((pos) => (
+            <div key={pos.code} className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2.5 space-y-1">
+              <div className="font-semibold text-[var(--wl-accent-tech)]">{pos.code}</div>
+              <div className="flex items-center justify-between font-mono text-[11px] text-[var(--wl-text)]">
+                <span>{pos.rate}</span>
+                <span className="text-[var(--wl-accent)]">{pos.amp}</span>
+              </div>
+              <p className="text-[10px] text-[var(--wl-text-muted)]">{pos.note}</p>
+            </div>
+          ))}
+        </div>
+      )
+    case 'water_resistance_seals':
+      return (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
+          <div className="rounded-lg border border-[#7CC4FA]/40 bg-[#7CC4FA]/10 p-3 space-y-1">
+            <div className="font-semibold text-[#7CC4FA]">1. Crystal Gasket</div>
+            <p className="text-[11px] text-[var(--wl-text-muted)]">
+              Compressed optical nylon ring wedging the ~9 Mohs sapphire lens securely inside the upper bezel rim.
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#C8A96A]/40 bg-[#C8A96A]/10 p-3 space-y-1">
+            <div className="font-semibold text-[#C8A96A]">2. Crown Tube &amp; O-Rings</div>
+            <p className="text-[11px] text-[var(--wl-text-muted)]">
+              Dual greased rubber O-rings sealing the moving 3h winding stem (plus extra pusher rings on chronographs).
+            </p>
+          </div>
+          <div className="rounded-lg border border-[#10B981]/40 bg-[#10B981]/10 p-3 space-y-1">
+            <div className="font-semibold text-[#10B981]">3. Caseback Seal Ring</div>
+            <p className="text-[11px] text-[var(--wl-text-muted)]">
+              Clean silicone-greased gasket compressed flush under the screwed steel or exhibition back.
+            </p>
+          </div>
+        </div>
+      )
     default:
       return null
   }
@@ -746,12 +808,17 @@ export function WatchGuide() {
   const setGuideSubTab = useWatchStore((s) => s.setGuideSubTab)
   const setActiveGuideLesson = useWatchStore((s) => s.setActiveGuideLesson)
   const jumpToGuideLink = useWatchStore((s) => s.jumpToGuideLink)
+  const loadNodeGraphInBuilder = useWatchStore((s) => s.loadNodeGraphInBuilder)
 
   const [progress, setProgress] = useState<PersistedGuideProgress>(() => readGuideProgress())
   const [glossarySearch, setGlossarySearch] = useState('')
   const [glossaryCat, setGlossaryCat] = useState<'all' | GlossaryCategory>('all')
   const [mobileLessonsOpen, setMobileLessonsOpen] = useState(false)
   const [copiedChecklist, setCopiedChecklist] = useState(false)
+  const [nodeCatFilter, setNodeCatFilter] = useState<'all' | NodeCategory>('all')
+  const [openBlueprintJsonId, setOpenBlueprintJsonId] = useState<string | null>(null)
+  const [copiedBlueprintId, setCopiedBlueprintId] = useState<string | null>(null)
+  const [copiedSchemaExample, setCopiedSchemaExample] = useState(false)
   const contentScrollRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -809,15 +876,33 @@ export function WatchGuide() {
     })
   }
 
-  const handleSelectQuizAnswer = (lessonId: string, optionIdx: number) => {
+  const handleSelectQuizAnswer = (questionKey: string, optionIdx: number) => {
     setProgress((prev) => ({
       ...prev,
       quizAnswers: {
         ...prev.quizAnswers,
-        [lessonId]: optionIdx,
+        [questionKey]: optionIdx,
       },
     }))
   }
+
+  const handleCopyBlueprintJson = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedBlueprintId(id)
+      window.setTimeout(() => setCopiedBlueprintId(null), 2000)
+    } catch {
+      // Ignore sandboxed clipboard denials
+    }
+  }
+
+  const filteredNodesGuide = useMemo(
+    () =>
+      nodeCatFilter === 'all'
+        ? NODE_GUIDE_ENTRIES
+        : NODE_GUIDE_ENTRIES.filter((n) => n.category === nodeCatFilter),
+    [nodeCatFilter],
+  )
 
   const filteredGlossary = useMemo(() => {
     const q = glossarySearch.trim().toLowerCase()
@@ -861,6 +946,7 @@ export function WatchGuide() {
   const SUB_PILLS: Array<{ id: GuideSubTab; label: string; icon: typeof BookOpen }> = [
     { id: 'watchmaking', label: `Watchmaking (${watchmakingLessons.length})`, icon: Compass },
     { id: 'design', label: `Custom Design (${designLessons.length})`, icon: Layers },
+    { id: 'node_builder', label: 'Node Guide', icon: GitBranch },
     { id: 'glossary', label: `Glossary (${GLOSSARY_ENTRIES.length})`, icon: HelpCircle },
     { id: 'cheat_sheets', label: 'Cheat Sheets', icon: FileText },
     { id: 'model_scope', label: 'Model Scope', icon: Info },
@@ -1043,6 +1129,14 @@ export function WatchGuide() {
                 </button>
               </div>
 
+              {/* Plain-English Overview */}
+              <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 text-xs leading-relaxed text-[var(--wl-text)] sm:text-[13px]">
+                <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--wl-accent-tech)]">
+                  In Plain English
+                </div>
+                {currentLesson.overview}
+              </div>
+
               {/* Everyday Analogy Box */}
               <div className="rounded-xl border border-[var(--wl-accent)]/40 bg-[var(--wl-accent)]/10 p-3.5 text-xs leading-relaxed text-[var(--wl-text)]">
                 <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--wl-accent)]">
@@ -1050,6 +1144,23 @@ export function WatchGuide() {
                   Everyday Analogy
                 </div>
                 {currentLesson.analogy}
+              </div>
+
+              {/* How It Works Step-by-Step */}
+              <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-text-muted)]">
+                  How It Works Step-by-Step
+                </h2>
+                <ol className="space-y-2 text-xs leading-relaxed text-[var(--wl-text)] sm:text-[13px]">
+                  {currentLesson.howItWorks.map((stepLine, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--wl-accent)]/15 font-mono text-[10px] font-bold text-[var(--wl-accent)]">
+                        {idx + 1}
+                      </span>
+                      <span>{stepLine}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
 
               {/* Key Scannable Takeaways */}
@@ -1067,11 +1178,54 @@ export function WatchGuide() {
                 </ul>
               </div>
 
+              {/* Typical Numbers Reference Grid */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {currentLesson.typicalNumbers.map((num) => (
+                  <div
+                    key={num.label}
+                    className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-2 text-xs"
+                  >
+                    <div className="text-[10px] text-[var(--wl-text-muted)]">{num.label}</div>
+                    <div className="mt-0.5 font-mono text-[11px] font-semibold text-[var(--wl-accent-tech)]">
+                      {num.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               {/* Interactive SVG / Simulator Widget */}
               <LessonInteractiveDiagram
                 lesson={currentLesson}
                 onNavigate={jumpToGuideLink}
               />
+
+              {/* Watchmaker Tip + Common Misconception */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+                <div className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/8 p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#10B981]">
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    Watchmaker Bench Tip
+                  </div>
+                  <p className="leading-relaxed text-[var(--wl-text)]">
+                    {currentLesson.watchmakerTip}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/8 p-3.5 space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    Common Misconception
+                  </div>
+                  <p className="text-[var(--wl-text-muted)]">
+                    <strong className="text-[var(--wl-text)]">Myth:</strong>{' '}
+                    {currentLesson.commonMisconception.myth}
+                  </p>
+                  <p className="text-[var(--wl-text)]">
+                    <strong className="text-[#10B981]">Reality:</strong>{' '}
+                    {currentLesson.commonMisconception.reality}
+                  </p>
+                </div>
+              </div>
 
               {/* Hands-On Deep-Link CTA */}
               {currentLesson.deepLink && (
@@ -1090,47 +1244,56 @@ export function WatchGuide() {
                 </div>
               )}
 
-              {/* Quick Self-Check Quiz */}
-              {currentLesson.quiz && (
-                <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
-                    Quick Check
+              {/* Quick Self-Check Quizzes */}
+              {currentLesson.quizzes.length > 0 && (
+                <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
+                      Self-Check Questions ({currentLesson.quizzes.length})
+                    </div>
                   </div>
-                  <p className="text-xs font-semibold text-[var(--wl-text)] sm:text-sm">
-                    {currentLesson.quiz.question}
-                  </p>
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {currentLesson.quiz.options.map((opt, idx) => {
-                      const pickedIdx = progress.quizAnswers[currentLesson.id]
-                      const answered = pickedIdx !== undefined
-                      const isPicked = pickedIdx === idx
-                      const isCorrect = idx === currentLesson.quiz!.correctIndex
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => handleSelectQuizAnswer(currentLesson.id, idx)}
-                          className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
-                            !answered
-                              ? 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]'
-                              : isCorrect
-                                ? 'border-[#10B981] bg-[#10B981]/15 font-semibold text-[#10B981]'
-                                : isPicked
-                                  ? 'border-[#E75B55] bg-[#E75B55]/15 text-[#E75B55]'
-                                  : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] opacity-65'
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {progress.quizAnswers[currentLesson.id] !== undefined && (
-                    <p className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-xs text-[var(--wl-text-muted)]">
-                      <strong className="text-[var(--wl-text)]">Why:</strong>{' '}
-                      {currentLesson.quiz.explanation}
-                    </p>
-                  )}
+                  {currentLesson.quizzes.map((qItem, qIdx) => {
+                    const qKey = `${currentLesson.id}::${qIdx}`
+                    const pickedIdx = progress.quizAnswers[qKey]
+                    const answered = pickedIdx !== undefined
+                    return (
+                      <div key={qKey} className="space-y-2 border-t border-[var(--wl-border)] pt-3 first:border-t-0 first:pt-0">
+                        <p className="text-xs font-semibold text-[var(--wl-text)] sm:text-sm">
+                          {qIdx + 1}. {qItem.question}
+                        </p>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {qItem.options.map((opt, idx) => {
+                            const isPicked = pickedIdx === idx
+                            const isCorrect = idx === qItem.correctIndex
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() => handleSelectQuizAnswer(qKey, idx)}
+                                className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
+                                  !answered
+                                    ? 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]'
+                                    : isCorrect
+                                      ? 'border-[#10B981] bg-[#10B981]/15 font-semibold text-[#10B981]'
+                                      : isPicked
+                                        ? 'border-[#E75B55] bg-[#E75B55]/15 text-[#E75B55]'
+                                        : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] opacity-65'
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        {answered && (
+                          <p className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-xs text-[var(--wl-text-muted)]">
+                            <strong className="text-[var(--wl-text)]">Why:</strong>{' '}
+                            {qItem.explanation}
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               )}
 
@@ -1173,6 +1336,343 @@ export function WatchGuide() {
                 ) : null}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dedicated Node Builder Guide & Sample Blueprints Sub-View */}
+      {activeGuideSubTab === 'node_builder' && (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="wl-view-enter mx-auto max-w-5xl space-y-6">
+            {/* Hero Intro */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--wl-accent-tech)]/40 bg-[var(--wl-surface)] p-4 sm:p-5">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-[11px] font-mono font-semibold text-[var(--wl-accent-tech)]">
+                  <GitBranch className="h-3.5 w-3.5" />
+                  <span>VISUAL CALIBRE GRAPH HANDBOOK</span>
+                </div>
+                <h1 className="text-lg font-bold text-[var(--wl-text)] sm:text-xl">
+                  Node Builder Guide &amp; Editable `.json` Blueprints
+                </h1>
+                <p className="max-w-2xl text-xs leading-relaxed text-[var(--wl-text-muted)]">
+                  Learn what each of the 6 color-coded wires carries, look up every one of the 13 horology nodes, troubleshoot `.json` recipes, or load editable blueprints directly into <strong className="text-[var(--wl-text)]">Build → Node Builder</strong>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  useWatchStore.getState().setBuildSubMode('node_builder')
+                  useWatchStore.getState().setActiveTab('build')
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3.5 py-2 text-xs font-bold text-[#121417] hover:brightness-105"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Open Node Builder
+              </button>
+            </div>
+
+            {/* 1. Signal Wire Legend */}
+            <section className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
+                1. Socket &amp; Wire Signal Colors (Only Matching Colors Connect)
+              </h2>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                {Object.values(SOCKET_META).map((sig) => (
+                  <div
+                    key={sig.type}
+                    className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-bold text-[var(--wl-text)]">
+                        <span
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: sig.colorHex }}
+                        />
+                        {sig.label} Signal
+                      </span>
+                      <span
+                        className="rounded px-1.5 py-0.2 font-mono text-[9.5px] font-semibold uppercase"
+                        style={{ backgroundColor: `${sig.colorHex}20`, color: sig.colorHex }}
+                      >
+                        {sig.type}
+                      </span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
+                      {sig.type === 'torque'
+                        ? 'Mechanical rotational force straight from Mainspring Barrel -> Gear Stage driveIn.'
+                        : sig.type === 'electric'
+                          ? '1.55 V cell supply from Coin Battery -> Quartz IC & Stepper or Hybrid Chrono Deck powerIn.'
+                          : sig.type === 'rotation'
+                            ? 'Geared angular speed & winding flow between Winding Rotor, Gear Stages, or Regulator trainIn.'
+                            : sig.type === 'timebase'
+                              ? 'Regulated cadence leaving Balance, EM-Glide, Quartz IC, or Tourbillon -> Watch Output timebaseIn.'
+                              : sig.type === 'chrono'
+                                ? 'Optional stopwatch control bus from Hybrid Chrono Deck -> Watch Output chronoIn.'
+                                : 'Physical case geometry & dial/hand styling from Case Silhouette & Dial & Hands -> caseIn / dialIn.'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* 2. Ready-to-Use Editable Sample .json Blueprints */}
+            <section className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent-tech)]">
+                  2. Editable `.json` Sample Blueprints (Static Under `/blueprints/*.json`)
+                </h2>
+                <span className="text-[11px] text-[var(--wl-text-muted)]">
+                  Download, tweak teeth or dial colors in any text editor, and re-import via Upload JSON!
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                {SAMPLE_BLUEPRINTS.map((bp) => {
+                  const jsonString = JSON.stringify(bp.document, null, 2)
+                  const previewOpen = openBlueprintJsonId === bp.id
+                  return (
+                    <div
+                      key={bp.id}
+                      className="flex flex-col justify-between rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 text-xs space-y-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded bg-[var(--wl-accent-tech)]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--wl-accent-tech)]">
+                            {bp.architectureTag}
+                          </span>
+                          <span className="font-mono text-[10px] text-[var(--wl-text-muted)]">
+                            {bp.document.nodes.length} nodes
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-bold text-[var(--wl-text)]">{bp.title}</h3>
+                        <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
+                          {bp.subtitle}
+                        </p>
+                        <ul className="space-y-1 pt-0.5 text-[11px] text-[var(--wl-text)]">
+                          {bp.highlights.map((h) => (
+                            <li key={h} className="flex items-center gap-1.5">
+                              <ShieldCheck className="h-3 w-3 shrink-0 text-[#10B981]" />
+                              <span>{h}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="space-y-2 border-t border-[var(--wl-border)] pt-3">
+                        <button
+                          type="button"
+                          onClick={() => loadNodeGraphInBuilder(bp.document)}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3 py-1.5 text-xs font-bold text-[#121417] hover:brightness-105"
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                          Load in Node Builder
+                        </button>
+
+                        <div className="grid grid-cols-3 gap-1.5 text-[10.5px]">
+                          <a
+                            href={bp.publicUrl}
+                            download={bp.fileName}
+                            className="inline-flex items-center justify-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent)]"
+                          >
+                            <Download className="h-3 w-3" />
+                            .json
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyBlueprintJson(bp.id, jsonString)}
+                            className="inline-flex items-center justify-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent)]"
+                          >
+                            {copiedBlueprintId === bp.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-[#10B981]" />
+                                <span className="text-[#10B981]">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenBlueprintJsonId(previewOpen ? null : bp.id)
+                            }
+                            className={`inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 font-medium ${
+                              previewOpen
+                                ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                                : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text)]'
+                            }`}
+                          >
+                            <Code2 className="h-3 w-3" />
+                            <span>JSON</span>
+                          </button>
+                        </div>
+
+                        {previewOpen && (
+                          <pre className="max-h-56 overflow-auto rounded-lg border border-[var(--wl-border)] bg-[var(--wl-bg)] p-2.5 font-mono text-[10px] leading-relaxed text-[var(--wl-text)]">
+                            {jsonString}
+                          </pre>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+
+            {/* 3. How to Build a Watch From Scratch in 7 Steps */}
+            <section className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#10B981]">
+                3. Build a Calibre From Scratch in 7 Steps
+              </h2>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {NODE_SCRATCH_STEPS.map((st) => (
+                  <div
+                    key={st.step}
+                    className="flex items-start gap-2.5 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 text-xs"
+                  >
+                    <span className="shrink-0 rounded bg-[var(--wl-accent)]/18 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--wl-accent)]">
+                      {st.step}
+                    </span>
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-[var(--wl-text)]">{st.title}</div>
+                      <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
+                        {st.detail}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* 4. All 13 Nodes Directory */}
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-text)]">
+                  4. All {NODE_GUIDE_ENTRIES.length} Node Blocks Reference
+                </h2>
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setNodeCatFilter('all')}
+                    className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                      nodeCatFilter === 'all'
+                        ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] font-semibold'
+                        : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+                    }`}
+                  >
+                    All ({NODE_GUIDE_ENTRIES.length})
+                  </button>
+                  {(Object.keys(CATEGORY_LABELS) as NodeCategory[]).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setNodeCatFilter(cat)}
+                      className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                        nodeCatFilter === cat
+                          ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] font-semibold'
+                          : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+                      }`}
+                    >
+                      {CATEGORY_LABELS[cat]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
+                {filteredNodesGuide.map((node) => (
+                  <div
+                    key={node.kind}
+                    className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-[var(--wl-text)]">{node.title}</span>
+                      <code className="rounded bg-[var(--wl-surface-alt)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wl-accent-tech)]">
+                        {node.kind}
+                      </code>
+                    </div>
+                    <p className="text-[11.5px] leading-relaxed text-[var(--wl-text)]">
+                      {node.purpose}
+                    </p>
+                    <div className="space-y-1 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2 text-[10.5px]">
+                      <div>
+                        <strong className="text-[var(--wl-text)]">Inputs:</strong>{' '}
+                        <span className="font-mono text-[var(--wl-text-muted)]">{node.inputsLabel}</span>
+                      </div>
+                      <div>
+                        <strong className="text-[var(--wl-text)]">Outputs:</strong>{' '}
+                        <span className="font-mono text-[var(--wl-accent)]">{node.outputsLabel}</span>
+                      </div>
+                      <div>
+                        <strong className="text-[var(--wl-text)]">Controls:</strong>{' '}
+                        <span className="text-[var(--wl-text-muted)]">{node.controlsSummary}</span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#10B981]">
+                      <strong>Tip:</strong> {node.pairingTip}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* 5. .json Schema Format & Troubleshooting Matrix */}
+            <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-2.5 lg:col-span-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
+                    5. Editable `.json` Recipe Schema
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(JSON_BLUEPRINT_SCHEMA_EXAMPLE)
+                        setCopiedSchemaExample(true)
+                        window.setTimeout(() => setCopiedSchemaExample(false), 2000)
+                      } catch {
+                        // Ignore clipboard errors
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-[var(--wl-border)] px-2 py-0.5 text-[10px] font-medium text-[var(--wl-text)]"
+                  >
+                    {copiedSchemaExample ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
+                    {copiedSchemaExample ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <pre className="overflow-x-auto rounded-lg border border-[var(--wl-border)] bg-[var(--wl-bg)] p-3 font-mono text-[10px] leading-relaxed text-[var(--wl-text)]">
+                  {JSON_BLUEPRINT_SCHEMA_EXAMPLE}
+                </pre>
+              </div>
+
+              <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-2.5 lg:col-span-7">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#E75B55]">
+                  6. Common Validation &amp; JSON Import Errors
+                </h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="border-b border-[var(--wl-border)] text-[10px] uppercase text-[var(--wl-text-muted)]">
+                      <tr>
+                        <th className="py-1.5 pr-3">Symptom</th>
+                        <th className="py-1.5 pr-3">Why It Happened</th>
+                        <th className="py-1.5">Quick Fix</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--wl-border)]">
+                      {JSON_TROUBLESHOOTING_TABLE.map((row) => (
+                        <tr key={row.symptom}>
+                          <td className="py-2 pr-3 font-semibold text-[var(--wl-text)]">{row.symptom}</td>
+                          <td className="py-2 pr-3 text-[var(--wl-text-muted)]">{row.cause}</td>
+                          <td className="py-2 text-[#10B981]">{row.fix}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       )}
@@ -1241,6 +1741,11 @@ export function WatchGuide() {
                       <p className="text-[11.5px] leading-relaxed text-[var(--wl-text)]">
                         {entry.shortDef}
                       </p>
+                      {entry.typicalRange && (
+                        <div className="font-mono text-[10px] text-[var(--wl-accent-tech)]">
+                          Range: {entry.typicalRange}
+                        </div>
+                      )}
                       {entry.analogy && (
                         <p className="rounded-md bg-[var(--wl-surface-alt)] px-2 py-1.5 text-[10.5px] text-[var(--wl-text-muted)]">
                           <strong className="text-[var(--wl-accent)]">Analogy:</strong>{' '}

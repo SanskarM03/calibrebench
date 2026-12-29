@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "templateId": "cb_sample_hybrid_chrono",
+  "nodes": [
+    {
+      "id": "bat_1",
+      "kind": "coin_battery",
+      "position": { "x": 40, "y": 40 },
+      "config": {
+        "chemistry": "silver_oxide",
+        "lifeYears": 3
+      }
+    },
+    {
+      "id": "qtz_1",
+      "kind": "quartz_ic_stepper",
+      "position": { "x": 340, "y": 20 },
+      "config": {
+        "crystalHz": 32768,
+        "stepMode": "5bps_chrono"
+      }
+    },
+    {
+      "id": "gear_1",
+      "kind": "gear_stage",
+      "position": { "x": 340, "y": 210 },
+      "config": {
+        "driverTeeth": 72,
+        "pinionTeeth": 12,
+        "material": "brass"
+      }
+    },
+    {
+      "id": "chr_1",
+      "kind": "hybrid_chrono_deck",
+      "position": { "x": 650, "y": 180 },
+      "config": {
+        "pushers": "start_stop_reset",
+        "subCounters": 3
+      }
+    },
+    {
+      "id": "case_1",
+      "kind": "case_silhouette",
+      "position": { "x": 340, "y": 410 },
+      "config": {
+        "caseId": "case_field_40",
+        "finish": "silver_brushed"
+      }
+    },
+    {
+      "id": "dial_1",
+      "kind": "dial_and_hands",
+      "position": { "x": 650, "y": 410 },
+      "config": {
+        "dialId": "panda_chrono_white",
+        "indexStyle": "baton",
+        "handShape": "baton",
+        "handFinish": "coral_tip",
+        "showSecondsHand": true
+      }
+    },
+    {
+      "id": "out_1",
+      "kind": "watch_output",
+      "position": { "x": 980, "y": 170 },
+      "config": {
+        "label": "Hybrid Racing Chrono 1/5s"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_bat_1_electricOut__qtz_1_electricIn",
+      "sourceNodeId": "bat_1",
+      "sourcePortId": "electricOut",
+      "targetNodeId": "qtz_1",
+      "targetPortId": "electricIn"
+    },
+    {
+      "id": "e_bat_1_electricOut__chr_1_powerIn",
+      "sourceNodeId": "bat_1",
+      "sourcePortId": "electricOut",
+      "targetNodeId": "chr_1",
+      "targetPortId": "powerIn"
+    },
+    {
+      "id": "e_qtz_1_timebaseOut__out_1_timebaseIn",
+      "sourceNodeId": "qtz_1",
+      "sourcePortId": "timebaseOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "timebaseIn"
+    },
+    {
+      "id": "e_gear_1_driveOut__chr_1_trainIn",
+      "sourceNodeId": "gear_1",
+      "sourcePortId": "driveOut",
+      "targetNodeId": "chr_1",
+      "targetPortId": "trainIn"
+    },
+    {
+      "id": "e_chr_1_chronoOut__out_1_chronoIn",
+      "sourceNodeId": "chr_1",
+      "sourcePortId": "chronoOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "chronoIn"
+    },
+    {
+      "id": "e_case_1_exteriorOut__out_1_caseIn",
+      "sourceNodeId": "case_1",
+      "sourcePortId": "exteriorOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "caseIn"
+    },
+    {
+      "id": "e_dial_1_exteriorOut__out_1_dialIn",
+      "sourceNodeId": "dial_1",
+      "sourcePortId": "exteriorOut",
+      "targetNodeId": "out_1",
+      "targetPortId": "dialIn"
+    }
+  ]
+}

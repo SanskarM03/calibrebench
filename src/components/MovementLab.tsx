@@ -1555,6 +1555,50 @@ function MovementSchematic2D({ reason }: { reason: string }) {
   )
 }
 
+/**
+ * Maps any bottom subsystem focus button to its representative part in the active calibre
+ * so clicking a focus button always updates the floating inspector card cleanly.
+ */
+function getSubsystemPartId(
+  caliberId: LearnableCaliberId,
+  subsystem: FocusSubsystem,
+): string | null {
+  switch (subsystem) {
+    case 'overview':
+    case 'dial':
+      return null
+    case 'power':
+      return 'mainspring_barrel'
+    case 'gears':
+      return 'center_wheel'
+    case 'escapement':
+      return 'escape_wheel'
+    case 'balance':
+      return 'balance_wheel'
+    case 'keyless':
+      return 'crown_stem'
+    case 'automatic':
+      return caliberId === 'cb_33u' ? 'peripheral_rotor' : 'automatic_rotor'
+    case 'power_cell':
+      return 'coin_battery'
+    case 'ic_crystal':
+    case 'quartz_base':
+      return 'pcb_ic'
+    case 'coil_stator':
+      return 'copper_coil'
+    case 'pulse_train':
+      return 'stepper_rotor'
+    case 'chrono_deck':
+      return 'start_stop_lever'
+    case 'heart_cams':
+      return 'heart_cams'
+    case 'em_glide':
+      return 'glide_wheel'
+    default:
+      return null
+  }
+}
+
 function getValidPartIdsForCaliber(caliberId: LearnableCaliberId): Set<string> {
   switch (caliberId) {
     case 'cb_q10':
@@ -2214,8 +2258,9 @@ export function MovementLab() {
 
         {/* 3-Position Crown Switch */}
         <div>
-          <span className="mb-1 block text-[10px] text-[var(--wl-text-muted)]">
-            Crown Position (Keyless Clutch)
+          <span className="mb-1 inline-flex items-center gap-1 text-[10px] text-[var(--wl-text-muted)]">
+            Crown Position (Keyless Clutch · Pos 2 Hack)
+            <InfoTip termId="hack" />
           </span>
           <div className="grid grid-cols-3 gap-1">
             {(
@@ -2436,105 +2481,31 @@ export function MovementLab() {
     </div>
   )
 
+  const handleSubsystemFocusClick = (subId: FocusSubsystem) => {
+    setFocusSubsystem(subId)
+    if (subId === 'overview') return
+    if (subId === 'dial') {
+      setSelectedPartId(null)
+      return
+    }
+    const mappedPart = getSubsystemPartId(activeCaliberId, subId)
+    if (mappedPart && validPartIds.has(mappedPart)) {
+      setSelectedPartId(mappedPart)
+    } else {
+      setSelectedPartId(null)
+    }
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
-      {/* Main Interactive Movement Canvas Area */}
-      <div className="relative flex-1 min-h-[380px] overflow-hidden bg-[var(--wl-bg)]">
-        <WebGLViewportGuard
-          cameraPosition={[0, 27, 21]}
-          fov={38}
-          onPointerMissed={() => setSelectedPartId(null)}
-          renderFallback={(reason) => <MovementSchematic2D reason={reason} />}
-        >
-          <MovementCutawayScene />
-        </WebGLViewportGuard>
-
-        {/* Top-Left Caliber Switcher & Live Spec Pill */}
-        <div className="pointer-events-auto absolute top-3 left-3 right-3 z-10 flex flex-col gap-1.5">
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-md backdrop-blur self-start">
-            {SHOWCASE_CALIBERS.map((cal) => {
-              const active = cal.id === activeCaliberId
-              return (
-                <button
-                  key={cal.id}
-                  type="button"
-                  onClick={() => setActiveCaliber(cal.id)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
-                      : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
-                  }`}
-                >
-                  <span>{cal.shortName}</span>
-                  <span
-                    className={`rounded px-1 py-0.2 font-mono text-[8.5px] uppercase tracking-wider ${
-                      active
-                        ? 'bg-[#121417]/20 text-[#121417]'
-                        : cal.categoryTag === 'QUARTZ'
-                          ? 'bg-emerald-500/15 text-emerald-400'
-                          : cal.categoryTag === 'HYBRID'
-                            ? 'bg-sky-500/15 text-sky-400'
-                            : 'bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)]'
-                    }`}
-                  >
-                    {cal.categoryTag}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-
-          <div
-            title={`${activeCal.name} (Ø ${activeCal.diameterMm ?? 27.4} × H ${activeCal.heightMm} mm, ${activeCal.jewels} jewels); gear ratios & positional curves are representative horological models (~).`}
-            className="flex flex-wrap items-center gap-2 self-start rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] backdrop-blur"
-          >
-            <span className="font-semibold text-[var(--wl-accent)]">
-              {activeCal.shortName}
+      {/* Left Viewport Column */}
+      <div className="flex flex-1 min-w-0 min-h-0 flex-col">
+        {!guideDismissedWelcome && (
+          <div className="wl-pop-in flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--wl-accent-tech)]/35 bg-[var(--wl-surface)] px-3 py-1.5 text-[11px]">
+            <span className="text-[var(--wl-text)]">
+              New to watchmaking or custom builds? Start the guided handbook →
             </span>
-            <span className="text-[var(--wl-text-muted)]">·</span>
-            <span className="font-mono text-[var(--wl-text)]">
-              Ø {activeCal.diameterMm?.toFixed(1) ?? '27.4'} mm × H {activeCal.heightMm.toFixed(2)} mm
-            </span>
-            <span className="hidden sm:inline text-[var(--wl-text-muted)]">·</span>
-            <span className="hidden sm:inline text-[var(--wl-text)]">
-              {formatJewels(activeCal.jewels)}
-            </span>
-            <span className="text-[var(--wl-text-muted)]">·</span>
-            <span className="font-mono text-[var(--wl-accent-tech)]">
-              {activeCal.engineType === 'quartz'
-                ? '32,768 Hz -> 1 Hz'
-                : activeCal.engineType === 'meca_quartz'
-                  ? '1 Hz Time + 5 bps Chrono'
-                  : activeCal.engineType === 'spring_drive'
-                    ? '8 rps Glide (0 dB Silent)'
-                    : `${livePose.frequencyHz} Hz / ${livePose.beatsPerSecond} bps`}
-            </span>
-            <span className="hidden md:inline text-[var(--wl-text-muted)]">·</span>
-            <span className="hidden md:inline font-mono text-[var(--wl-text-muted)]">
-              {activeCal.reserveLabel}
-            </span>
-            {(assemblyInstalledCount > 0 || regulationSaved) && activeCal.isMechanical && (
-              <>
-                <span className="text-[var(--wl-text-muted)]">·</span>
-                <span className="font-mono text-[var(--wl-accent)]">
-                  {regulationSaved ? 'Reg' : 'Bench'} {movementHealth.simulatedAmplitudeDeg}° /{' '}
-                  {movementHealth.simulatedRateSecPerDay >= 0 ? '+' : ''}
-                  {movementHealth.simulatedRateSecPerDay} s/d ·{' '}
-                  {movementHealth.simulatedBeatErrorMs.toFixed(1)} ms
-                </span>
-              </>
-            )}
-            <span className="inline-flex items-center gap-1 rounded bg-[var(--wl-surface-alt)] px-1.5 py-0.5 text-[10px] text-[var(--wl-text-muted)]">
-              <Info className="h-2.5 w-2.5" />
-              Rep. model (~)
-            </span>
-          </div>
-
-          {!guideDismissedWelcome && (
-            <div className="wl-pop-in flex flex-wrap items-center gap-2 self-start rounded-full border border-[var(--wl-accent-tech)]/45 bg-[var(--wl-surface)]/92 px-3 py-1 text-[11px] shadow backdrop-blur">
-              <span className="text-[var(--wl-text)]">
-                New to watchmaking or custom builds? Start the guided handbook →
-              </span>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => openGuideLesson('wm_four_systems')}
@@ -2551,26 +2522,124 @@ export function MovementLab() {
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Bottom-Center Calibre-Aware Subsystem Focus Bar */}
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[95%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-lg backdrop-blur">
-          {activeSubsystemTabs.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => setFocusSubsystem(preset.id)}
-              className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                focusSubsystem === preset.id
-                  ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
-                  : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
-              }`}
+        {/* Main Interactive Movement Canvas Area */}
+        <div className="relative flex-1 min-h-[340px] overflow-hidden bg-[var(--wl-bg)]">
+          <WebGLViewportGuard
+            cameraPosition={[0, 27, 21]}
+            fov={38}
+            onPointerMissed={() => setSelectedPartId(null)}
+            renderFallback={(reason) => <MovementSchematic2D reason={reason} />}
+          >
+            <MovementCutawayScene />
+          </WebGLViewportGuard>
+
+          {/* Top-Left Caliber Switcher & Live Spec Pill */}
+          <div className="pointer-events-auto absolute top-3 left-3 right-3 z-10 flex flex-col gap-1.5">
+            <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-md backdrop-blur self-start">
+              {SHOWCASE_CALIBERS.map((cal) => {
+                const active = cal.id === activeCaliberId
+                return (
+                  <button
+                    key={cal.id}
+                    type="button"
+                    onClick={() => setActiveCaliber(cal.id)}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
+                        : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
+                    }`}
+                  >
+                    <span>{cal.shortName}</span>
+                    <span
+                      className={`rounded px-1 py-0.2 font-mono text-[8.5px] uppercase tracking-wider ${
+                        active
+                          ? 'bg-[#121417]/20 text-[#121417]'
+                          : cal.categoryTag === 'QUARTZ'
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : cal.categoryTag === 'HYBRID'
+                              ? 'bg-sky-500/15 text-sky-400'
+                              : 'bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)]'
+                      }`}
+                    >
+                      {cal.categoryTag}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div
+              title={`${activeCal.name} (Ø ${activeCal.diameterMm ?? 27.4} × H ${activeCal.heightMm} mm, ${activeCal.jewels} jewels); gear ratios & positional curves are representative horological models (~).`}
+              className="flex flex-wrap items-center gap-2 self-start rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] backdrop-blur"
             >
-              {preset.label}
-            </button>
-          ))}
-        </div>
+              <span className="font-semibold text-[var(--wl-accent)]">
+                {activeCal.shortName}
+              </span>
+              <span className="text-[var(--wl-text-muted)]">·</span>
+              <span className="font-mono text-[var(--wl-text)]">
+                Ø {activeCal.diameterMm?.toFixed(1) ?? '27.4'} mm × H {activeCal.heightMm.toFixed(2)} mm
+              </span>
+              <span className="hidden sm:inline text-[var(--wl-text-muted)]">·</span>
+              <span className="hidden sm:inline text-[var(--wl-text)]">
+                {formatJewels(activeCal.jewels)}
+              </span>
+              <span className="text-[var(--wl-text-muted)]">·</span>
+              <span className="inline-flex items-center gap-1 font-mono text-[var(--wl-accent-tech)]">
+                <span>
+                  {activeCal.engineType === 'quartz'
+                    ? '32,768 Hz -> 1 Hz'
+                    : activeCal.engineType === 'meca_quartz'
+                      ? '1 Hz Time + 5 bps Chrono'
+                      : activeCal.engineType === 'spring_drive'
+                        ? '8 rps Glide (0 dB Silent)'
+                        : `${livePose.frequencyHz} Hz / ${livePose.beatsPerSecond} bps`}
+                </span>
+                {(activeCal.isMechanical || activeCal.engineType === 'meca_quartz') && (
+                  <InfoTip termId="bps" />
+                )}
+              </span>
+              <span className="hidden md:inline text-[var(--wl-text-muted)]">·</span>
+              <span className="hidden md:inline font-mono text-[var(--wl-text-muted)]">
+                {activeCal.reserveLabel}
+              </span>
+              {(assemblyInstalledCount > 0 || regulationSaved) && activeCal.isMechanical && (
+                <>
+                  <span className="text-[var(--wl-text-muted)]">·</span>
+                  <span className="font-mono text-[var(--wl-accent)]">
+                    {regulationSaved ? 'Reg' : 'Bench'} {movementHealth.simulatedAmplitudeDeg}° /{' '}
+                    {movementHealth.simulatedRateSecPerDay >= 0 ? '+' : ''}
+                    {movementHealth.simulatedRateSecPerDay} s/d ·{' '}
+                    {movementHealth.simulatedBeatErrorMs.toFixed(1)} ms
+                  </span>
+                </>
+              )}
+              <span className="inline-flex items-center gap-1 rounded bg-[var(--wl-surface-alt)] px-1.5 py-0.5 text-[10px] text-[var(--wl-text-muted)]">
+                <Info className="h-2.5 w-2.5" />
+                Rep. model (~)
+              </span>
+            </div>
+          </div>
+
+          {/* Bottom-Center Calibre-Aware Subsystem Focus Bar */}
+          <div className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[95%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-lg backdrop-blur">
+            {activeSubsystemTabs.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => handleSubsystemFocusClick(preset.id)}
+                className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                  focusSubsystem === preset.id
+                    ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
+                    : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
 
         {/* Selected Part Inspector Callout Card */}
         {selectedMeta && (
@@ -2611,6 +2680,7 @@ export function MovementLab() {
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Desktop Workbench Sidebar */}

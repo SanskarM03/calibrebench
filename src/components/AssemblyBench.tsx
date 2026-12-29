@@ -1778,6 +1778,7 @@ export function AssemblyBench() {
   const attemptOilPoint = useWatchStore((s) => s.attemptOilPoint)
   const attemptTightenScrew = useWatchStore((s) => s.attemptTightenScrew)
   const stripAndFixDiagnostic = useWatchStore((s) => s.stripAndFixDiagnostic)
+  const clearDiagnosticsLog = useWatchStore((s) => s.clearDiagnosticsLog)
   const toggleBenchRunning = useWatchStore((s) => s.toggleBenchRunning)
   const setBenchCameraSide = useWatchStore((s) => s.setBenchCameraSide)
   const setInspectedStepId = useWatchStore((s) => s.setInspectedStepId)
@@ -2377,7 +2378,7 @@ export function AssemblyBench() {
               What Went Wrong?
               {unresolvedDiagnostics.length > 0 && (
                 <span className="rounded-full bg-[#E75B55] px-1.5 py-0.2 font-mono text-[9px] text-white">
-                  {unresolvedDiagnostics.length}
+                  ({unresolvedDiagnostics.length})
                 </span>
               )}
             </button>
@@ -2569,58 +2570,101 @@ export function AssemblyBench() {
           ) : (
             /* "What Went Wrong?" Diagnostics */
             <div className="space-y-2.5">
+              {assembly.diagnostics.some(
+                (d) => d.kind === 'blocked_action' || d.resolved,
+              ) && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2.5 py-1.5 text-[11px]">
+                  <span className="text-[var(--wl-text-muted)]">
+                    {unresolvedDiagnostics.length > 0
+                      ? `${unresolvedDiagnostics.length} active log entry`
+                      : 'All logged entries resolved'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearDiagnosticsLog}
+                    className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]"
+                  >
+                    Clear Mistake Log
+                  </button>
+                </div>
+              )}
+
               {assembly.diagnostics.length === 0 ? (
                 <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-4 text-center text-xs text-[var(--wl-text-muted)]">
                   {getEmptyDiagnosticsGuidance(activeCaliberId)}
                 </div>
               ) : (
-                assembly.diagnostics.map((diag) => (
-                  <div
-                    key={diag.id}
-                    className={`rounded-lg border p-3 text-xs space-y-2 ${
-                      diag.resolved
-                        ? 'border-[#10B981]/40 bg-[#10B981]/10 opacity-75'
-                        : 'border-[#E75B55]/60 bg-[#E75B55]/10'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        {diag.resolved ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
-                        ) : (
-                          <AlertTriangle className="h-4 w-4 shrink-0 text-[#E75B55]" />
-                        )}
-                        <span className="font-semibold text-[var(--wl-text)]">
-                          {diag.faultTitle}
+                assembly.diagnostics.map((diag) => {
+                  const isBlocked = diag.kind === 'blocked_action'
+                  return (
+                    <div
+                      key={diag.id}
+                      className={`rounded-lg border p-3 text-xs space-y-2 ${
+                        diag.resolved
+                          ? 'border-[#10B981]/40 bg-[#10B981]/10 opacity-75'
+                          : isBlocked
+                            ? 'border-amber-500/50 bg-amber-500/10'
+                            : 'border-[#E75B55]/60 bg-[#E75B55]/10'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {diag.resolved ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+                          ) : (
+                            <AlertTriangle
+                              className={`h-4 w-4 shrink-0 ${
+                                isBlocked ? 'text-amber-400' : 'text-[#E75B55]'
+                              }`}
+                            />
+                          )}
+                          <span className="font-semibold text-[var(--wl-text)]">
+                            {diag.faultTitle}
+                          </span>
+                          {diag.mode && (
+                            <span className="rounded bg-[var(--wl-surface)] px-1.5 py-0.2 font-mono text-[9px] text-[var(--wl-text-muted)]">
+                              {diag.mode}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono text-[10px] font-semibold ${
+                            diag.resolved
+                              ? 'text-[#10B981]'
+                              : isBlocked
+                                ? 'text-amber-400'
+                                : 'text-[#E75B55]'
+                          }`}
+                        >
+                          {diag.resolved
+                            ? 'RESOLVED'
+                            : isBlocked
+                              ? 'PREVENTED ACTION'
+                              : `-${diag.amplitudeImpactDeg}° · +${diag.rateImpactSecPerDay}s/d`}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[10px] font-semibold text-[#E75B55]">
-                        {diag.resolved
-                          ? 'RESOLVED'
-                          : `-${diag.amplitudeImpactDeg}° · +${diag.rateImpactSecPerDay}s/d`}
-                      </span>
+
+                      <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
+                        {diag.mechanicalConsequence}
+                      </p>
+
+                      {!diag.resolved && !isBlocked && (
+                        <button
+                          type="button"
+                          onClick={() => stripAndFixDiagnostic(diag.id)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-accent)] hover:bg-[var(--wl-accent)]/25"
+                        >
+                          <Undo2 className="h-3 w-3" />
+                          {diag.kind === 'collision'
+                            ? 'Strip Balance & Seat Pallet'
+                            : diag.kind === 'loose_screw'
+                              ? 'Strip & Fasten Screw'
+                              : 'Strip Bridge & Re-Oil'}
+                        </button>
+                      )}
                     </div>
-
-                    <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
-                      {diag.mechanicalConsequence}
-                    </p>
-
-                    {!diag.resolved && (
-                      <button
-                        type="button"
-                        onClick={() => stripAndFixDiagnostic(diag.id)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-accent)] hover:bg-[var(--wl-accent)]/25"
-                      >
-                        <Undo2 className="h-3 w-3" />
-                        {diag.kind === 'collision'
-                          ? 'Strip Balance & Seat Pallet'
-                          : diag.kind === 'loose_screw'
-                            ? 'Strip & Fasten Screw'
-                            : 'Strip Bridge & Re-Oil'}
-                      </button>
-                    )}
-                  </div>
-                ))
+                  )
+                })
               )}
             </div>
           )}

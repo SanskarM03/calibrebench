@@ -26,7 +26,7 @@ import {
   type LearnableCaliberId,
   type MasterCaliberId,
 } from '../data/calibers'
-import type { CustomWatchBlueprint } from '../types/nodeGraph'
+import type { CustomWatchBlueprint, NodeGraphDocument } from '../types/nodeGraph'
 import {
   DESIGN_PRESETS,
   findCase,
@@ -73,6 +73,7 @@ export type CalibreBenchMode = 'guide' | 'learn' | 'build' | 'design' | 'test'
 export type GuideSubTab =
   | 'watchmaking'
   | 'design'
+  | 'node_builder'
   | 'glossary'
   | 'cheat_sheets'
   | 'model_scope'
@@ -100,7 +101,8 @@ export interface AssemblyDiagnostic {
   id: string
   stepId: string
   checkpointId?: string
-  kind: 'dry_oil' | 'wrong_oil' | 'loose_screw' | 'collision'
+  kind: 'dry_oil' | 'wrong_oil' | 'loose_screw' | 'collision' | 'blocked_action'
+  mode?: 'Guided' | 'Bench' | 'Expert'
   stepName: string
   faultTitle: string
   mechanicalConsequence: string
@@ -279,6 +281,7 @@ export interface WatchStoreState {
   activeGuideLessonId: string
   guideDismissedWelcome: boolean
   requestedDesignStep: { step: DesignStepId; nonce: number } | null
+  requestedNodeGraph: { doc: NodeGraphDocument; nonce: number } | null
   assembly: AssemblyStateSlice
   design: DesignStateSlice
   timegrapher: TimegrapherStateSlice
@@ -290,6 +293,7 @@ export interface WatchStoreState {
   openGuideLesson: (lessonId: string) => void
   openGuideSection: (subTab: GuideSubTab) => void
   dismissGuideWelcome: () => void
+  loadNodeGraphInBuilder: (doc: NodeGraphDocument) => void
   jumpToGuideLink: (opts: {
     tab: 'learn' | 'build' | 'design' | 'test'
     caliberId?: LearnableCaliberId
@@ -340,6 +344,7 @@ export interface WatchStoreState {
   attemptOilPoint: (checkpointId: string) => void
   attemptTightenScrew: (screwId: string) => void
   stripAndFixDiagnostic: (diagnosticId: string) => void
+  clearDiagnosticsLog: () => void
   toggleBenchRunning: () => void
   setBenchRunning: (running: boolean) => void
   setBenchCameraSide: (side: 'movement' | 'dial') => void
@@ -436,7 +441,9 @@ export function deriveFaultAdjustedBaseline(s: WatchStoreState): {
   oilingQualityPct: number
   isOperational: boolean
 } {
-  const activeFaults = s.assembly.diagnostics.filter((d) => !d.resolved)
+  const activeFaults = s.assembly.diagnostics.filter(
+    (d) => !d.resolved && d.kind !== 'blocked_action',
+  )
   const faultRateShift = activeFaults.reduce((sum, d) => sum + d.rateImpactSecPerDay, 0)
   const escapementFaults = activeFaults.filter(
     (d) =>
@@ -506,7 +513,9 @@ export function computeMovementHealth(
       ? 100
       : Math.round((oilPointsEarned / oilCheckpoints.length) * 100)
 
-  const activeFaults = diagnostics.filter((d) => !d.resolved)
+  const activeFaults = diagnostics.filter(
+    (d) => !d.resolved && d.kind !== 'blocked_action',
+  )
   const totalAmpLoss = activeFaults.reduce((sum, d) => sum + d.amplitudeImpactDeg, 0)
   const totalRateShift = activeFaults.reduce((sum, d) => sum + d.rateImpactSecPerDay, 0)
   const hasCollision = activeFaults.some((d) => d.kind === 'collision')
@@ -604,6 +613,12 @@ function createInitialAssemblySlice(
     lastToolAction: null,
     lastSeatEvent: null,
   }
+}
+
+function formatBuildModeLabel(mode: AssemblyBuildMode): 'Guided' | 'Bench' | 'Expert' {
+  if (mode === 'expert') return 'Expert'
+  if (mode === 'bench') return 'Bench'
+  return 'Guided'
 }
 
 function upsertDiagnostic(
@@ -719,6 +734,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   activeGuideLessonId: 'wm_four_systems',
   guideDismissedWelcome: readInitialGuideWelcomeDismissed(),
   requestedDesignStep: null,
+  requestedNodeGraph: null,
   assembly: createInitialAssemblySlice('guided', 'full_caliber', 'cb_216'),
 
   design: createInitialDesignSlice(),
@@ -759,6 +775,13 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     })),
 
   openGuideLesson: (lessonId) => {
+    if (lessonId === 'node_builder') {
+      set({
+        activeTab: 'guide',
+        activeGuideSubTab: 'node_builder',
+      })
+      return
+    }
     const lesson = findDocLesson(lessonId)
     set({
       activeTab: 'guide',
@@ -771,6 +794,13 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     set({
       activeTab: 'guide',
       activeGuideSubTab: subTab,
+    }),
+
+  loadNodeGraphInBuilder: (doc) =>
+    set({
+      activeTab: 'build',
+      buildSubMode: 'node_builder',
+      requestedNodeGraph: { doc, nonce: Date.now() },
     }),
 
   dismissGuideWelcome: () => {
@@ -1345,20 +1375,21 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     // Special critical rule: balance_assembly installed before pallet_fork!
     if (partId === 'balance_assembly' && !installedSet.has('pallet_fork')) {
       tickAudioEngine.triggerErrorThud(s.soundEnabled)
-      const collisionDiag: AssemblyDiagnostic = {
-        id: 'collision_balance_before_pallet',
-        stepId: 'balance_assembly',
-        kind: 'collision',
-        stepName: step.shortName,
-        faultTitle: 'Critical Collision: Balance Before Pallet Fork',
-        mechanicalConsequence:
-          'Installing the balance assembly before the pallet fork & pallet cock jams the impulse roller pin and risks snapping the balance staff.',
-        amplitudeImpactDeg: 180,
-        rateImpactSecPerDay: 99,
-        resolved: false,
-      }
-      const nextDiagnostics = upsertDiagnostic(a.diagnostics, collisionDiag)
       if (a.buildMode === 'expert' && installedSet.has('train_bridge')) {
+        const collisionDiag: AssemblyDiagnostic = {
+          id: 'collision_balance_before_pallet',
+          stepId: 'balance_assembly',
+          kind: 'collision',
+          mode: 'Expert',
+          stepName: step.shortName,
+          faultTitle: 'Critical Collision: Balance Before Pallet Fork',
+          mechanicalConsequence:
+            'Installing the balance assembly before the pallet fork & pallet cock jams the impulse roller pin and risks snapping the balance staff.',
+          amplitudeImpactDeg: 180,
+          rateImpactSecPerDay: 99,
+          resolved: false,
+        }
+        const nextDiagnostics = upsertDiagnostic(a.diagnostics, collisionDiag)
         // Non-blocking in Expert mode: allow seating so user experiences diagnostic + 1-click Strip recovery
         const nextInstalled = [...a.installedPartIds, partId]
         set({
@@ -1385,6 +1416,19 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         return
       }
 
+      const blockedCollisionDiag: AssemblyDiagnostic = {
+        id: 'blocked_collision_balance_before_pallet',
+        stepId: 'balance_assembly',
+        kind: 'blocked_action',
+        mode: formatBuildModeLabel(a.buildMode),
+        stepName: step.shortName,
+        faultTitle: 'Prevented Collision: Balance Before Pallet Fork',
+        mechanicalConsequence: step.consequenceIfSkippedOrWrong,
+        amplitudeImpactDeg: 0,
+        rateImpactSecPerDay: 0,
+        resolved: false,
+      }
+      const nextDiagnostics = upsertDiagnostic(a.diagnostics, blockedCollisionDiag)
       set({
         assembly: {
           ...a,
@@ -1412,11 +1456,24 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
     if (missingDeps.length > 0) {
       tickAudioEngine.triggerErrorThud(s.soundEnabled)
       const firstMissing = getStepById(missingDeps[0], calId)?.shortName ?? missingDeps[0]
+      const seqDiag: AssemblyDiagnostic = {
+        id: `blocked_seq_${step.id}`,
+        stepId: step.id,
+        kind: 'blocked_action',
+        mode: formatBuildModeLabel(a.buildMode),
+        stepName: step.shortName,
+        faultTitle: `Sequence Violation: ${step.shortName}`,
+        mechanicalConsequence: `Blocked seating ${step.shortName} out of order — ${firstMissing} must be seated first. ${step.consequenceIfSkippedOrWrong}`,
+        amplitudeImpactDeg: 0,
+        rateImpactSecPerDay: 0,
+        resolved: false,
+      }
       set({
         assembly: {
           ...a,
           mistakesCount: a.mistakesCount + 1,
           timerRunning: true,
+          diagnostics: upsertDiagnostic(a.diagnostics, seqDiag),
           feedback: {
             type: 'error',
             message: `Out of order: seat ${firstMissing} before installing ${step.shortName}.`,
@@ -1446,11 +1503,32 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           : step.requiredTool === 'case_opener'
             ? ' to seal the gasket evenly'
             : ''
+      const toolReason =
+        step.requiredTool === 'hand_press'
+          ? 'using tweezers or drivers risks bending the hand post or marring the dial'
+          : step.requiredTool === 'case_opener'
+            ? 'caseback seals require an indexed wrench to compress gaskets evenly'
+            : step.requiredTool === 'screwdriver'
+              ? 'tiny fasteners require controlled driver blade torque'
+              : 'delicate horology parts require fine tweezers rather than drivers or hand presses'
+      const toolDiag: AssemblyDiagnostic = {
+        id: `blocked_tool_${step.id}`,
+        stepId: step.id,
+        kind: 'blocked_action',
+        mode: formatBuildModeLabel(a.buildMode),
+        stepName: step.shortName,
+        faultTitle: `Wrong Tool Used: ${step.shortName}`,
+        mechanicalConsequence: `Blocked seating ${step.shortName} with ${usedLabel}. Select ${expectedLabel} — ${toolReason}.`,
+        amplitudeImpactDeg: 0,
+        rateImpactSecPerDay: 0,
+        resolved: false,
+      }
       set({
         assembly: {
           ...a,
           mistakesCount: a.mistakesCount + 1,
           timerRunning: true,
+          diagnostics: upsertDiagnostic(a.diagnostics, toolDiag),
           feedback: {
             type: 'error',
             message: `Use the ${expectedLabel} instead of ${usedLabel} to seat ${step.shortName}${extraHint}.`,
@@ -1494,6 +1572,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             stepId: prior.id,
             checkpointId: cp.id,
             kind: 'dry_oil',
+            mode: 'Expert',
             stepName: prior.shortName,
             faultTitle: `Dry ${cp.label}`,
             mechanicalConsequence: cp.dryConsequence,
@@ -1514,6 +1593,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             stepId: prior.id,
             checkpointId: sc.id,
             kind: 'loose_screw',
+            mode: 'Expert',
             stepName: prior.shortName,
             faultTitle: `Unfastened ${sc.label}`,
             mechanicalConsequence: sc.looseConsequence,
@@ -1526,12 +1606,20 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       }
     }
 
-    // Resolve balance collision if pallet_fork was properly seated now
-    if (partId === 'pallet_fork') {
-      nextDiagnostics = nextDiagnostics.map((d) =>
-        d.id === 'collision_balance_before_pallet' ? { ...d, resolved: true } : d,
-      )
-    }
+    // Resolve prior blocked attempts for this step (and balance collision if pallet_fork was seated)
+    nextDiagnostics = nextDiagnostics.map((d) => {
+      if (d.stepId === partId && d.kind === 'blocked_action') {
+        return { ...d, resolved: true }
+      }
+      if (
+        partId === 'pallet_fork' &&
+        (d.id === 'collision_balance_before_pallet' ||
+          d.id === 'blocked_collision_balance_before_pallet')
+      ) {
+        return { ...d, resolved: true }
+      }
+      return d
+    })
 
     const nextValid = getNextValidSteps(nextInstalled, calId)
     const nextStep = nextValid[0]
@@ -1606,10 +1694,24 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
 
     if (a.selectedTool !== 'oiler_light' && a.selectedTool !== 'oiler_heavy') {
       tickAudioEngine.triggerErrorThud(s.soundEnabled)
+      const oilToolDiag: AssemblyDiagnostic = {
+        id: `blocked_oil_tool_${cp.id}`,
+        stepId: step.id,
+        checkpointId: cp.id,
+        kind: 'blocked_action',
+        mode: formatBuildModeLabel(a.buildMode),
+        stepName: step.shortName,
+        faultTitle: `Wrong Tool for Lubrication: ${cp.label}`,
+        mechanicalConsequence: `Selected ${getToolLabel(a.selectedTool)} instead of ${getToolLabel(cp.recommendedOil)}. Oiling ${cp.label} requires an oiler applicator tip to meter clean micro-drops.`,
+        amplitudeImpactDeg: 0,
+        rateImpactSecPerDay: 0,
+        resolved: false,
+      }
       set({
         assembly: {
           ...a,
           mistakesCount: a.mistakesCount + 1,
+          diagnostics: upsertDiagnostic(a.diagnostics, oilToolDiag),
           feedback: {
             type: 'error',
             message: `Select ${getToolLabel(cp.recommendedOil)} to lubricate ${cp.label}.`,
@@ -1627,9 +1729,12 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       : [...a.oiledCheckpointIds, cp.id]
     const nextOilApps = { ...a.oilApplications, [cp.id]: a.selectedTool }
 
-    // Resolve any prior dry or wrong-oil diagnostic on this point; log wrong-oil if mismatched!
+    // Resolve any prior dry, wrong-oil, or blocked diagnostic on this point; log wrong-oil if mismatched!
     let nextDiagnostics = a.diagnostics.map((d) =>
-      d.checkpointId === cp.id && (d.kind === 'dry_oil' || d.kind === 'wrong_oil')
+      d.checkpointId === cp.id &&
+      (d.kind === 'dry_oil' ||
+        d.kind === 'wrong_oil' ||
+        d.kind === 'blocked_action')
         ? { ...d, resolved: true }
         : d,
     )
@@ -1640,6 +1745,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         stepId: step.id,
         checkpointId: cp.id,
         kind: 'wrong_oil',
+        mode: formatBuildModeLabel(a.buildMode),
         stepName: step.shortName,
         faultTitle: `Wrong Oil Viscosity on ${cp.label}`,
         mechanicalConsequence: cp.wrongOilConsequence,
@@ -1692,10 +1798,24 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
 
     if (a.selectedTool !== 'screwdriver') {
       tickAudioEngine.triggerErrorThud(s.soundEnabled)
+      const screwToolDiag: AssemblyDiagnostic = {
+        id: `blocked_screw_tool_${sc.id}`,
+        stepId: step.id,
+        checkpointId: sc.id,
+        kind: 'blocked_action',
+        mode: formatBuildModeLabel(a.buildMode),
+        stepName: step.shortName,
+        faultTitle: `Wrong Tool for Fastener: ${sc.label}`,
+        mechanicalConsequence: `Selected ${getToolLabel(a.selectedTool)} instead of the Screwdriver. Turning bridge screws without a fitted screwdriver blade risks slipping and marring bridges.`,
+        amplitudeImpactDeg: 0,
+        rateImpactSecPerDay: 0,
+        resolved: false,
+      }
       set({
         assembly: {
           ...a,
           mistakesCount: a.mistakesCount + 1,
+          diagnostics: upsertDiagnostic(a.diagnostics, screwToolDiag),
           feedback: {
             type: 'error',
             message: `Select the Screwdriver to tighten ${sc.label}.`,
@@ -1711,7 +1831,8 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       ? a.tightenedScrewIds
       : [...a.tightenedScrewIds, sc.id]
     const nextDiagnostics = a.diagnostics.map((d) =>
-      d.checkpointId === sc.id && d.kind === 'loose_screw'
+      d.checkpointId === sc.id &&
+      (d.kind === 'loose_screw' || d.kind === 'blocked_action')
         ? { ...d, resolved: true }
         : d,
     )
@@ -1815,6 +1936,16 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       },
     })
   },
+
+  clearDiagnosticsLog: () =>
+    set((s) => ({
+      assembly: {
+        ...s.assembly,
+        diagnostics: s.assembly.diagnostics.filter(
+          (d) => !d.resolved && d.kind !== 'blocked_action',
+        ),
+      },
+    })),
 
   toggleBenchRunning: () =>
     set((s) => {

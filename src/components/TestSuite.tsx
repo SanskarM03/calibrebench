@@ -1528,9 +1528,16 @@ export function TestSuite() {
 
                 {hasMechanicalEscapement && sixPosSpread !== null && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-xs">
-                    <div>
-                      <span className="text-[var(--wl-text-muted)]">Delta (Max - Min): </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[var(--wl-text-muted)]">
+                        Delta (Max - Min)
+                        <InfoTip termId="positional_delta" />
+                        :
+                      </span>
                       <strong className="font-mono text-[var(--wl-text)]">{sixPosSpread} s/d</strong>
+                      <span className="text-[10px] text-[var(--wl-text-muted)]">
+                        (~≤5 s chronometer · ≤10 s daily)
+                      </span>
                     </div>
                     <span
                       className={`font-semibold ${
@@ -1635,8 +1642,9 @@ export function TestSuite() {
                   <div className="space-y-3">
                     <div>
                       <div className="mb-1 flex items-center justify-between text-xs">
-                        <span className="font-medium text-[var(--wl-text)]">
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--wl-text)]">
                           Rate Regulator Arm (+/- s/d)
+                          <InfoTip termId="index_arm" />
                         </span>
                         <span className="font-mono font-semibold text-[var(--wl-accent-tech)]">
                           {timegrapher.regulatorOffsetSecPerDay >= 0 ? '+' : ''}
@@ -1661,8 +1669,9 @@ export function TestSuite() {
 
                     <div>
                       <div className="mb-1 flex items-center justify-between text-xs">
-                        <span className="font-medium text-[var(--wl-text)]">
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--wl-text)]">
                           Beat Error Stud Carrier (+/- ms)
+                          <InfoTip termId="stud_carrier" />
                         </span>
                         <span className="font-mono font-semibold text-[var(--wl-accent)]">
                           {timegrapher.studOffsetMs >= 0 ? '+' : ''}
