@@ -24,6 +24,7 @@ import type {
   NodeConfigMap,
   NodeDiagnostic,
   NodeGraphDocument,
+  NodeKind,
   NodeSocketType,
   WatchEdge,
   WatchNode,
@@ -707,66 +708,157 @@ export function evaluateNodeGraph(doc: NodeGraphDocument): GraphEvaluationResult
         ? 'strap_observatory_22'
         : 'strap_black_leather'
 
+  // Gather nodes participating in any valid graph edge so partial/in-progress graphs preview connected hardware
+  const validConnectedNodeIds = new Set<string>(chain.map((n) => n.id))
+  for (const edge of doc.edges) {
+    if (!brokenEdgeIds.has(edge.id) && byId.has(edge.sourceNodeId) && byId.has(edge.targetNodeId)) {
+      validConnectedNodeIds.add(edge.sourceNodeId)
+      validConnectedNodeIds.add(edge.targetNodeId)
+    }
+  }
+  const connectedNodesList = Array.from(validConnectedNodeIds)
+    .map((id) => byId.get(id))
+    .filter((n): n is WatchNode => Boolean(n))
+  const pickConnected = <K extends NodeKind>(kind: K): WatchNode<K> | undefined =>
+    (chain.find((n) => n.kind === kind) ??
+      connectedNodesList.find((n) => n.kind === kind)) as WatchNode<K> | undefined
+
+  const effRotor = rotorNode ?? pickConnected('winding_rotor')
+  const effBarrel = barrelNode ?? pickConnected('mainspring_barrel')
+  const effBattery =
+    batteryNode ??
+    (chronoNode && chronoHasElectric
+      ? (byId.get(
+          findIncomingEdge(chronoNode.id, 'powerIn')?.sourceNodeId ?? '',
+        ) as WatchNode<'coin_battery'> | undefined)
+      : undefined) ??
+    pickConnected('coin_battery')
+  const effEscapement = escapementNode ?? pickConnected('mechanical_escapement')
+  const effBalance = balanceNode ?? pickConnected('balance_hairspring')
+  const effEmGlide = emGlideNode ?? pickConnected('em_glide_regulator')
+  const effQuartz = quartzNode ?? pickConnected('quartz_ic_stepper')
+  const effTourb = tourbNode ?? pickConnected('orbital_tourbillon_cage')
+  const effChrono = chronoNode ?? pickConnected('hybrid_chrono_deck')
+  const effCase = caseNode ?? pickConnected('case_silhouette')
+  const effDial = dialNode ?? pickConnected('dial_and_hands')
+
+  const connectedNodeKinds = Array.from(
+    new Set(connectedNodesList.map((n) => n.kind)),
+  ).sort() as NodeKind[]
+
+  const effectiveStageNodes =
+    allGearStageNodes.length > 0
+      ? allGearStageNodes
+      : connectedNodesList.filter((n): n is WatchNode<'gear_stage'> => n.kind === 'gear_stage')
+
+  const effectiveStages: ComputedGearStage[] =
+    computedStages.length > 0
+      ? computedStages
+      : effectiveStageNodes.map((gNode, idx) => {
+          const driver = Math.max(12, gNode.config.driverTeeth)
+          const pinion = Math.max(4, gNode.config.pinionTeeth)
+          const stageRatio = Number((driver / pinion).toFixed(3))
+          return {
+            nodeId: gNode.id,
+            index: idx,
+            driverTeeth: driver,
+            pinionTeeth: pinion,
+            stageRatio,
+            cumulativeRatio: Number(stageRatio.toFixed(2)),
+            rpmAt1x: Number((0.166 * stageRatio).toFixed(4)),
+            material: gNode.config.material,
+          }
+        })
+
+  const previewEngineType = effEmGlide
+    ? 'spring_drive'
+    : effQuartz && (effChrono || effQuartz.config.stepMode === '5bps_chrono')
+      ? 'meca_quartz'
+      : effQuartz || (effBattery && !effBarrel)
+        ? 'quartz'
+        : 'mechanical'
+
+  const effCaseCfg: NodeConfigMap['case_silhouette'] = effCase?.config ?? caseCfg
+  const effDialCfg: NodeConfigMap['dial_and_hands'] = effDial?.config ?? dialCfg
+  const effBarrelCount: 0 | 1 | 2 = effBarrel ? effBarrel.config.count : 0
+  const effHasRotor = Boolean(effRotor)
+  const effHasChrono = Boolean(effChrono)
+
   const previewSpec: CustomWatchBlueprint = {
     id: `cb_node_${doc.templateId || 'custom'}`,
     name: outputNode?.config.label || 'Custom Node Calibre',
     sourceTemplateId: doc.templateId,
-    engineType,
-    isMechanical: engineType === 'mechanical' || engineType === 'spring_drive',
-    isQuartz: engineType === 'quartz',
-    isMecaQuartz: engineType === 'meca_quartz',
-    isSpringDrive: engineType === 'spring_drive',
-    hasRotor,
-    windingType: engineType === 'quartz' || engineType === 'meca_quartz'
-      ? 'quartz'
-      : hasRotor
-        ? 'automatic'
-        : 'manual',
-    rotorStyle: rotorNode?.config.style ?? null,
-    reversingType: rotorNode?.config.reversingType ?? null,
-    barrelCount,
-    barrelDiameterMm: barrelNode?.config.barrelDiameterMm ?? 10.6,
-    barrelFinish: barrelNode?.config.finish ?? 'steel',
+    engineType: previewEngineType,
+    isMechanical: previewEngineType === 'mechanical' || previewEngineType === 'spring_drive',
+    isQuartz: previewEngineType === 'quartz',
+    isMecaQuartz: previewEngineType === 'meca_quartz',
+    isHybridChrono: previewEngineType === 'meca_quartz' || effHasChrono,
+    isSpringDrive: previewEngineType === 'spring_drive',
+    isEMGlide: previewEngineType === 'spring_drive',
+    hasBattery: Boolean(effBattery),
+    hasQuartzIC: Boolean(effQuartz),
+    hasCoilStator: Boolean(effQuartz || effEmGlide || effChrono),
+    batteryLifeYr: effBattery ? effBattery.config.lifeYears : null,
+    stepMode: effQuartz?.config.stepMode ?? null,
+    hasBarrel: effBarrelCount > 0,
+    hasRotor: effHasRotor,
+    hasEscapement: Boolean(effEscapement),
+    hasBalance: Boolean(effBalance),
+    connectedNodeKinds,
+    windingType:
+      previewEngineType === 'quartz' || previewEngineType === 'meca_quartz'
+        ? 'quartz'
+        : effHasRotor
+          ? 'automatic'
+          : 'manual',
+    rotorStyle: effRotor?.config.style ?? null,
+    reversingType: effRotor?.config.reversingType ?? null,
+    barrelCount: effBarrelCount,
+    barrelDiameterMm: effBarrel?.config.barrelDiameterMm ?? 10.6,
+    barrelFinish: effBarrel?.config.finish ?? 'steel',
     powerReserveHours:
-      engineType === 'quartz' || engineType === 'meca_quartz'
-        ? (batteryNode?.config.lifeYears ?? 3) * 8760
-        : reserveHours || 41,
-    batteryLifeYears: batteryNode ? batteryNode.config.lifeYears : null,
-    escapementType: escapementNode?.config.escapementType ?? null,
-    bridgeColor: escapementNode?.config.bridgeColor ?? 'rhodium',
-    hairspringType: balanceNode?.config.hairspring ?? null,
-    balanceBridgeType: balanceNode?.config.bridge ?? null,
-    hasTourbillon: hasTourb,
-    tourbillonPeriodSec: tourbNode?.config.cagePeriodSec ?? null,
-    tourbillonSatellites: Boolean(tourbNode?.config.carrySatellites),
-    hasChrono,
-    chronoSubCounters: chronoNode?.config.subCounters ?? 3,
-    quartzStepMode: quartzNode?.config.stepMode ?? null,
-    isSilentGlide: engineType === 'spring_drive',
-    glideRps: emGlideNode?.config.glideSpeedRps ?? 8,
+      previewEngineType === 'quartz' || previewEngineType === 'meca_quartz'
+        ? (effBattery?.config.lifeYears ?? 3) * 8760
+        : (effBarrel?.config.reserveHours ?? reserveHours) || 41,
+    batteryLifeYears: effBattery ? effBattery.config.lifeYears : null,
+    escapementType: effEscapement?.config.escapementType ?? null,
+    bridgeColor: effEscapement?.config.bridgeColor ?? 'rhodium',
+    hairspringType: effBalance?.config.hairspring ?? null,
+    balanceBridgeType: effBalance?.config.bridge ?? null,
+    hasTourbillon: Boolean(effTourb),
+    tourbillonPeriodSec: effTourb?.config.cagePeriodSec ?? null,
+    tourbillonSatellites: Boolean(effTourb?.config.carrySatellites),
+    hasChrono: effHasChrono,
+    chronoSubCounters: effChrono?.config.subCounters ?? 3,
+    quartzStepMode: effQuartz?.config.stepMode ?? null,
+    isSilentGlide: previewEngineType === 'spring_drive',
+    glideRps: effEmGlide?.config.glideSpeedRps ?? 8,
     beatRateVph,
     frequencyHz,
     beatsPerSecond,
     liftAngleDeg: 52,
     toleranceSecPerDay:
-      engineType === 'spring_drive'
+      previewEngineType === 'spring_drive'
         ? { min: -1, max: 1 }
-        : balanceNode?.config.hairspring === 'black_silicon' || balanceNode?.config.hairspring === 'blue_overcoil'
+        : effBalance?.config.hairspring === 'black_silicon' || effBalance?.config.hairspring === 'blue_overcoil'
           ? { min: -2, max: 4 }
           : { min: -15, max: 25 },
     totalReductionRatio: Number(cumulativeRatio.toFixed(2)),
-    stages: computedStages,
-    estimatedDiameterMm,
+    stages: effectiveStages,
+    estimatedDiameterMm:
+      previewEngineType === 'quartz' && !effHasChrono
+        ? 24.0
+        : estimatedDiameterMm,
     estimatedHeightMm,
     estimatedTotalParts,
-    caseId: caseCfg.caseId,
-    caseFinish: caseCfg.finish,
-    dialId: dialCfg.dialId,
-    indexStyle: dialCfg.indexStyle,
-    handShape: dialCfg.handShape,
-    handFinish: dialCfg.handFinish,
-    handPostFamily: isPureQuartz ? 'quartz' : 'cb_std',
-    showSecondsHand: dialCfg.showSecondsHand,
+    caseId: effCaseCfg.caseId,
+    caseFinish: effCaseCfg.finish,
+    dialId: effDialCfg.dialId,
+    indexStyle: effDialCfg.indexStyle,
+    handShape: effDialCfg.handShape,
+    handFinish: effDialCfg.handFinish,
+    handPostFamily: previewEngineType === 'quartz' ? 'quartz' : 'cb_std',
+    showSecondsHand: effDialCfg.showSecondsHand,
     strapId,
     generatedCode,
   }

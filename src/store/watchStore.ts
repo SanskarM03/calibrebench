@@ -21,6 +21,8 @@ import {
 } from '../data/assemblySteps'
 import {
   findCaliber,
+  getSubsystemIdsForCaliber,
+  type FocusSubsystemId,
   type LearnableCaliberId,
   type MasterCaliberId,
 } from '../data/calibers'
@@ -77,14 +79,7 @@ export type HandFinishId =
   | 'coral_tip'
   | 'rose_gold'
   | 'obsidian_lume'
-export type FocusSubsystem =
-  | 'overview'
-  | 'power'
-  | 'gears'
-  | 'escapement'
-  | 'balance'
-  | 'keyless'
-  | 'automatic'
+export type FocusSubsystem = FocusSubsystemId
 
 export interface LayerVisibility {
   rotor: boolean
@@ -773,12 +768,17 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
                   },
             }
           : s.design
+      const validFocusIds = getSubsystemIdsForCaliber(caliberId)
+      const nextFocusSubsystem: FocusSubsystem = validFocusIds.includes(s.focusSubsystem)
+        ? s.focusSubsystem
+        : 'overview'
       return {
         activeCaliberId: caliberId,
         beatRateVph: nextVph,
         selectedCaliber: nextVph === 28800 ? 'high_beat_28800' : 'cb_216a',
         beatCount: Math.floor(s.phase * getBeatsPerSecond(nextVph)),
         selectedPartId: null,
+        focusSubsystem: nextFocusSubsystem,
         chronoRunning: caliberId === 'cb_hc5' ? s.chronoRunning : false,
         chronoElapsedSeconds:
           caliberId === 'cb_hc5' ? s.chronoElapsedSeconds : 0,
@@ -1951,6 +1951,34 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       let nextLiftAngle = s.timegrapher.liftAngleDeg
       let nextHorizon = s.timegrapher.reserveHorizonHours
 
+      if (partial.compatibleOnly === true) {
+        const curCase = findCase(next.caseId)
+        const curMov = findMovement(next.movementId)
+        next.handPostFamily = curMov.handPostFamily
+        if (curMov.handPostsMm.seconds === null) next.showSecondsHand = false
+        if (!curCase.supportsBezel && !curCase.supportsTachymeter) {
+          next.bezelId = 'bezel_smooth'
+        }
+        if (!curCase.supportsChapterRing) {
+          next.chapterRingId = 'ring_none'
+        }
+        if (findStrap(next.strapId).widthMm !== curCase.lugWidthMm) {
+          next.strapId =
+            curCase.lugWidthMm === 19
+              ? 'strap_espresso_19'
+              : curCase.lugWidthMm === 22
+                ? 'strap_observatory_22'
+                : 'strap_black_leather'
+        }
+        if (curCase.shape === 'rectangular' && curMov.shape === 'round') {
+          next.movementId = 'cb_q02'
+          next.dialSizeProfile = curCase.id === 'case_rect_25' ? 'rect_19_6' : 'rect_21_6'
+          next.handPostFamily = 'quartz'
+          next.showSecondsHand = false
+          nextCaliber = 'rect_quartz_compact'
+        }
+      }
+
       if (partial.showDateWindow === false) {
         next.showDateMagnifier = false
       }
@@ -2302,6 +2330,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       }
 
       const caliberChanged = nextActiveCaliberId !== s.activeCaliberId
+      const validFocusIds = getSubsystemIdsForCaliber(nextActiveCaliberId)
+      const nextFocusSubsystem: FocusSubsystem =
+        caliberChanged && !validFocusIds.includes(s.focusSubsystem)
+          ? 'overview'
+          : s.focusSubsystem
       const movementChanged = next.movementId !== s.design.movementId
       if ((caliberChanged || movementChanged) && !s.hasCustomDialText) {
         next.dialText = {
@@ -2315,6 +2348,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
         selectedCaliber: nextCaliber,
         activeCaliberId: nextActiveCaliberId,
         selectedPartId: caliberChanged ? null : s.selectedPartId,
+        focusSubsystem: nextFocusSubsystem,
         chronoRunning: caliberChanged ? false : s.chronoRunning,
         chronoElapsedSeconds: caliberChanged ? 0 : s.chronoElapsedSeconds,
         assembly: caliberChanged
@@ -2390,6 +2424,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               : 'cb_216a',
         activeCaliberId: nextActiveCaliberId,
         selectedPartId: caliberChanged ? null : s.selectedPartId,
+        focusSubsystem:
+          caliberChanged &&
+          !getSubsystemIdsForCaliber(nextActiveCaliberId).includes(s.focusSubsystem)
+            ? 'overview'
+            : s.focusSubsystem,
         handFinish: preset.handFinish,
         hasCustomHandFinish: true,
         hasCustomDialText: false,
@@ -2489,6 +2528,11 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       selectedCaliber: 'cb_216a',
       activeCaliberId: 'cb_216',
       selectedPartId: s.activeCaliberId !== 'cb_216' ? null : s.selectedPartId,
+      focusSubsystem:
+        s.activeCaliberId !== 'cb_216' &&
+        !getSubsystemIdsForCaliber('cb_216').includes(s.focusSubsystem)
+          ? 'overview'
+          : s.focusSubsystem,
       handFinish: 'rhodium_lume',
       hasCustomDialText: false,
       assembly:

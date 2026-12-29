@@ -2357,9 +2357,10 @@ export function CustomStudio() {
 
             <div className="flex items-center gap-2">
               <button
+                key={compatibility.overallStatus}
                 type="button"
                 onClick={() => setShowCompatDrawer((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold transition ${
+                className={`wl-status-pill inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
                   compatibility.overallStatus === 'error'
                     ? 'border-[#E75B55] bg-[#E75B55]/15 text-[#E75B55]'
                     : compatibility.overallStatus === 'warning'
@@ -2463,12 +2464,18 @@ export function CustomStudio() {
                 <span>{tab.label}</span>
                 {locked && <Lock className="h-3 w-3 opacity-65" />}
                 {!locked && sev === 'error' && (
-                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#E75B55] text-[9px] font-bold text-white">
+                  <span
+                    key={`${tab.id}-err`}
+                    className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#E75B55] text-[9px] font-bold text-white"
+                  >
                     !
                   </span>
                 )}
                 {!locked && sev === 'warning' && (
-                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-[#121417]">
+                  <span
+                    key={`${tab.id}-warn`}
+                    className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-[#121417]"
+                  >
                     !
                   </span>
                 )}

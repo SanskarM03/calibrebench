@@ -208,8 +208,19 @@ export interface CustomWatchBlueprint {
   isMechanical: boolean
   isQuartz: boolean
   isMecaQuartz: boolean
+  isHybridChrono: boolean
   isSpringDrive: boolean
+  isEMGlide: boolean
+  hasBattery: boolean
+  hasQuartzIC: boolean
+  hasCoilStator: boolean
+  batteryLifeYr: number | null
+  stepMode: '1hz_deadbeat' | '5bps_chrono' | null
+  hasBarrel: boolean
   hasRotor: boolean
+  hasEscapement: boolean
+  hasBalance: boolean
+  connectedNodeKinds: NodeKind[]
   windingType: 'automatic' | 'manual' | 'quartz'
   rotorStyle: 'stamped' | 'skeleton_22k' | 'offcenter_guilloche' | null
   reversingType: 'twin_pawl' | 'red_reversers' | null

@@ -1024,26 +1024,98 @@ function NodePreviewCanvas2D({
   reason: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const offscreenDialRef = useRef<HTMLCanvasElement | null>(null)
   const theme = useWatchStore((s) => s.theme)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    let rafId = 0
-    const render = () => {
+    if (!offscreenDialRef.current) {
+      offscreenDialRef.current = document.createElement('canvas')
+      offscreenDialRef.current.width = 512
+      offscreenDialRef.current.height = 512
+    }
+
+    const syncCanvasDpr = () => {
       const rect = canvas.getBoundingClientRect()
       const dpr = window.devicePixelRatio || 1
-      if (
-        canvas.width !== Math.round(rect.width * dpr) ||
-        canvas.height !== Math.round(rect.height * dpr)
-      ) {
-        canvas.width = Math.max(1, Math.round(rect.width * dpr))
-        canvas.height = Math.max(1, Math.round(rect.height * dpr))
+      const targetW = Math.max(1, Math.round(rect.width * dpr))
+      const targetH = Math.max(1, Math.round(rect.height * dpr))
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW
+        canvas.height = targetH
       }
+      return { w: rect.width, h: rect.height, dpr }
+    }
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            syncCanvasDpr()
+          })
+        : null
+    resizeObserver?.observe(canvas)
+
+    const drawToothedGear = (
+      ctx: CanvasRenderingContext2D,
+      cx: number,
+      cy: number,
+      r: number,
+      teeth: number,
+      rotRad: number,
+      fillHex: string,
+      spokes = 5,
+    ) => {
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(-rotRad)
+      ctx.beginPath()
+      const innerR = r * 0.86
+      const step = (Math.PI * 2) / teeth
+      for (let i = 0; i < teeth; i += 1) {
+        const a0 = i * step
+        const a1 = a0 + step * 0.25
+        const a2 = a0 + step * 0.38
+        const a3 = a0 + step * 0.62
+        const a4 = a0 + step * 0.75
+        if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR)
+        else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR)
+        ctx.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR)
+        ctx.lineTo(Math.cos(a2) * r, Math.sin(a2) * r)
+        ctx.lineTo(Math.cos(a3) * r, Math.sin(a3) * r)
+        ctx.lineTo(Math.cos(a4) * innerR, Math.sin(a4) * innerR)
+      }
+      ctx.closePath()
+      ctx.fillStyle = fillHex
+      ctx.fill()
+      ctx.lineWidth = 0.14
+      ctx.strokeStyle = '#111827'
+      ctx.stroke()
+
+      if (spokes > 0 && r > 1.55) {
+        ctx.fillStyle = 'rgba(15, 20, 26, 0.4)'
+        for (let s = 0; s < spokes; s += 1) {
+          const sa = (s * Math.PI * 2) / spokes + 0.18
+          const ea = ((s + 1) * Math.PI * 2) / spokes - 0.18
+          ctx.beginPath()
+          ctx.arc(0, 0, r * 0.68, sa, ea)
+          ctx.arc(0, 0, r * 0.28, ea, sa, true)
+          ctx.closePath()
+          ctx.fill()
+        }
+      }
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.max(0.22, r * 0.13), 0, Math.PI * 2)
+      ctx.fillStyle = '#DA8C9C'
+      ctx.fill()
+      ctx.restore()
+    }
+
+    let rafId = 0
+    const render = () => {
+      const { w, h, dpr } = syncCanvasDpr()
       const ctx = canvas.getContext('2d')
-      if (ctx) {
-        const w = rect.width
-        const h = rect.height
+      if (ctx && w > 0 && h > 0) {
         ctx.save()
         ctx.scale(dpr, dpr)
         ctx.fillStyle = theme === 'dark' ? '#121417' : '#F8F8F8'
@@ -1052,66 +1124,487 @@ function NodePreviewCanvas2D({
         const scale = Math.min(w, h) / 42
         ctx.scale(scale, scale)
 
+        const tPhase = playing && !hasErrors ? phaseRef.current : 10 * 3600 + 10 * 60 + 32
         const caseItem = findCase(spec.caseId)
         const caseFinish = findCaseFinish(spec.caseFinish)
         const dialMeta = findDial(spec.dialId)
+        const handColors = getHandStyleColors(spec.handFinish)
+
+        const quartzSec = Math.floor(tPhase)
+        const chronoSec = Math.floor(tPhase * 5) / 5
+        const secAngle =
+          spec.isQuartz && !spec.isHybridChrono
+            ? -((quartzSec % 60) / 60) * Math.PI * 2
+            : spec.isHybridChrono
+              ? -((chronoSec % 60) / 60) * Math.PI * 2
+              : -((tPhase % 60) / 60) * Math.PI * 2
+        const minAngle = -(((tPhase / 60) % 60) / 60) * Math.PI * 2
+        const hrAngle = -(((tPhase / 3600) % 12) / 12) * Math.PI * 2
 
         if (viewMode === 'watch') {
+          const isRound = caseItem.shape === 'round'
+          const lugHalfW = caseItem.lugWidthMm / 2
+          const halfL2L = caseItem.lugToLugMm / 2
+
+          // Lugs
+          ctx.fillStyle = caseFinish.hex
+          const outerHalfH = isRound ? (caseItem.diameterMm ?? 40) / 2 : (caseItem.lengthMm ?? 33.7) / 2
+          for (const zDir of [-1, 1]) {
+            for (const xDir of [-1, 1]) {
+              const lx = xDir > 0 ? lugHalfW : -lugHalfW - 2.3
+              const ly = zDir < 0 ? -halfL2L : outerHalfH - 2.4
+              const lh = halfL2L - outerHalfH + 2.4
+              ctx.beginPath()
+              ctx.roundRect(lx, ly, 2.3, lh, 0.55)
+              ctx.fill()
+            }
+          }
+
+          // Case body & crown
+          const crownX = isRound ? (caseItem.diameterMm ?? 40) / 2 + 0.8 : (caseItem.widthMm ?? 25.5) / 2 + 0.7
           ctx.beginPath()
-          if (caseItem.shape === 'round') {
+          ctx.roundRect(crownX - 1.0, -1.5, 2.0, 3.0, 0.4)
+          ctx.fill()
+
+          ctx.beginPath()
+          if (isRound) {
             ctx.arc(0, 0, (caseItem.diameterMm ?? 40) / 2, 0, Math.PI * 2)
           } else {
             const rw = caseItem.widthMm ?? 25.5
             const rl = caseItem.lengthMm ?? 33.7
-            ctx.rect(-rw / 2, -rl / 2, rw, rl)
+            ctx.roundRect(-rw / 2, -rl / 2, rw, rl, 2.1)
           }
           ctx.fillStyle = caseFinish.hex
           ctx.fill()
-          ctx.beginPath()
-          ctx.arc(0, 0, (caseItem.dialWindowMm ?? 24) / 2, 0, Math.PI * 2)
-          ctx.fillStyle = dialMeta.baseHex
-          ctx.fill()
-        } else {
-          ctx.beginPath()
-          ctx.arc(0, 0, Math.max(11.5, spec.estimatedDiameterMm / 2), 0, Math.PI * 2)
-          ctx.fillStyle = theme === 'dark' ? '#1E2430' : '#DCE2EC'
-          ctx.fill()
-          ctx.strokeStyle = hasErrors ? '#E75B55' : '#64748B'
-          ctx.lineWidth = 0.35
+          ctx.strokeStyle = hasErrors ? '#E75B55' : 'rgba(0,0,0,0.35)'
+          ctx.lineWidth = hasErrors ? 0.55 : 0.3
           ctx.stroke()
 
-          if (spec.barrelCount >= 1) {
+          // Dial artwork via compositor
+          const dCanvas = offscreenDialRef.current
+          if (dCanvas) {
+            const dCtx = dCanvas.getContext('2d')
+            if (dCtx) {
+              drawDialToCanvas(dCtx, dCanvas.width, {
+                dialId: spec.dialId,
+                shape: isRound ? 'round' : 'rectangular',
+                aspectRatio: isRound ? 1 : (caseItem.dialWindowWidthMm ?? 19.6) / (caseItem.dialWindowHeightMm ?? 24.4),
+                indexStyle: spec.indexStyle,
+                showDateWindow: false,
+                lumeMode: false,
+                showSafeZones: false,
+                isObservatory: spec.hasTourbillon,
+                isAtelier160Caliber: spec.powerReserveHours >= 120,
+                logoImage: null,
+                logoTransform: {
+                  x: 0,
+                  y: -38,
+                  scale: 60,
+                  rotation: 0,
+                  opacity: 100,
+                  tint: 'gold_foil',
+                },
+                dialText: {
+                  line1: 'CALIBREBENCH',
+                  line2: spec.isQuartz ? 'QUARTZ · 32,768 Hz' : spec.isEMGlide ? 'EM-GLIDE · SILENT' : spec.name.toUpperCase().slice(0, 18),
+                  font: 'sans',
+                  size: 26,
+                  color: dialMeta.id === 'porcelain_white' || dialMeta.id === 'frosted_drift' || dialMeta.id === 'champagne_gilt' ? '#181A1F' : '#E8EEF5',
+                  yOffset: 42,
+                  arc: 0,
+                },
+              })
+            }
+            ctx.save()
             ctx.beginPath()
-            ctx.arc(-4.9, -4.4, spec.barrelDiameterMm / 2, 0, Math.PI * 2)
-            ctx.fillStyle = '#E75B55'
-            ctx.fill()
+            if (isRound) {
+              const dr = (caseItem.dialWindowMm ?? 28.5) / 2
+              ctx.arc(0, 0, dr, 0, Math.PI * 2)
+              ctx.clip()
+              ctx.drawImage(dCanvas, -dr, -dr, dr * 2, dr * 2)
+            } else {
+              const dw = caseItem.dialWindowWidthMm ?? 19.6
+              const dh = caseItem.dialWindowHeightMm ?? 24.4
+              ctx.roundRect(-dw / 2, -dh / 2, dw, dh, 1.1)
+              ctx.clip()
+              ctx.drawImage(dCanvas, -dw / 2, -dh / 2, dw, dh)
+            }
+            ctx.restore()
           }
+
+          // Hands
+          const drawWatchHand = (ang: number, len: number, width: number, color: string) => {
+            ctx.save()
+            ctx.rotate(-ang)
+            ctx.beginPath()
+            ctx.moveTo(0, 1.3)
+            ctx.lineTo(0, -len)
+            ctx.lineWidth = width
+            ctx.lineCap = 'round'
+            ctx.strokeStyle = color
+            ctx.stroke()
+            ctx.restore()
+          }
+          const scaleFactor = isRound ? (caseItem.dialWindowMm ?? 28.5) / 28.5 : 0.72
+          drawWatchHand(hrAngle, 7.2 * scaleFactor, 0.75, handColors.hourMinuteBody)
+          drawWatchHand(minAngle, 11.0 * scaleFactor, 0.5, handColors.hourMinuteBody)
+          if (spec.showSecondsHand) {
+            drawWatchHand(secAngle, 12.2 * scaleFactor, 0.24, handColors.secondsTip)
+          }
+        } else {
+          // Movement Schematic Mode (supports Mechanical, Quartz, Hybrid Chrono, EM-Glide, Orbital, & Partial Graphs)
+          const plateR = Math.max(12.2, spec.estimatedDiameterMm / 2)
+          ctx.beginPath()
+          ctx.arc(0, 0, plateR + 1.2, 0, Math.PI * 2)
+          ctx.strokeStyle = hasErrors
+            ? '#E75B55'
+            : theme === 'dark'
+              ? '#2A303B'
+              : '#CBD5E1'
+          ctx.lineWidth = 0.45
+          ctx.stroke()
+
+          ctx.beginPath()
+          ctx.arc(0, 0, plateR, 0, Math.PI * 2)
+          ctx.fillStyle = spec.hasTourbillon
+            ? '#172554'
+            : spec.isQuartz
+              ? theme === 'dark'
+                ? '#1E293B'
+                : '#CBD5E1'
+              : spec.barrelFinish === 'rose_gold'
+                ? '#B57B6B'
+                : theme === 'dark'
+                  ? '#1E2430'
+                  : '#DCE2EC'
+          ctx.fill()
+          ctx.strokeStyle = hasErrors ? '#E75B55' : '#64748B'
+          ctx.lineWidth = 0.3
+          ctx.stroke()
+
+          // Electronic / Quartz & Hybrid Sub-Assemblies
+          if (spec.hasBattery) {
+            ctx.save()
+            ctx.beginPath()
+            ctx.arc(-4.8, -4.6, 3.7, 0, Math.PI * 2)
+            ctx.fillStyle = '#E2E8F0'
+            ctx.fill()
+            ctx.lineWidth = 0.28
+            ctx.strokeStyle = '#94A3B8'
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(-4.8, -4.6, 2.8, 0, Math.PI * 2)
+            ctx.strokeStyle = 'rgba(100,116,139,0.45)'
+            ctx.lineWidth = 0.14
+            ctx.stroke()
+            // Metallic spring retention clip
+            ctx.fillStyle = '#94A3B8'
+            ctx.fillRect(-6.4, -7.8, 3.2, 1.0)
+            ctx.fillStyle = '#475569'
+            ctx.font = 'bold 1.5px ui-monospace, monospace'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText('+', -4.8, -4.5)
+            ctx.restore()
+          }
+
+          if (spec.hasQuartzIC) {
+            // Emerald FR4 PCB + gold traces + black CMOS divider IC + 32,768 Hz canister
+            ctx.fillStyle = '#15803D'
+            ctx.beginPath()
+            ctx.roundRect(-7.8, -0.2, 9.0, 7.6, 0.9)
+            ctx.fill()
+            ctx.strokeStyle = '#D4AF63'
+            ctx.lineWidth = 0.22
+            ctx.beginPath()
+            ctx.moveTo(-6.2, 1.2)
+            ctx.lineTo(-2.4, 1.2)
+            ctx.lineTo(0.2, 2.4)
+            ctx.lineTo(4.8, -2.0)
+            ctx.moveTo(-5.8, 5.4)
+            ctx.lineTo(-1.4, 5.4)
+            ctx.stroke()
+            // Black CMOS IC chip
+            ctx.fillStyle = '#111827'
+            ctx.fillRect(-5.6, 1.5, 3.4, 2.8)
+            // Cylindrical 32,768 Hz quartz crystal canister
+            ctx.fillStyle = '#CBD5E1'
+            ctx.beginPath()
+            ctx.roundRect(-2.0, 4.4, 3.4, 1.45, 0.5)
+            ctx.fill()
+            ctx.strokeStyle = '#475569'
+            ctx.lineWidth = 0.14
+            ctx.stroke()
+          }
+
+          if (spec.hasCoilStator && !spec.isEMGlide) {
+            // Ribbed copper coil bobbin + U-shaped notched soft-iron stator + flipping 2-pole stepper rotor
+            ctx.fillStyle = '#B87333'
+            ctx.beginPath()
+            ctx.roundRect(2.6, -7.2, 4.4, 4.8, 0.5)
+            ctx.fill()
+            ctx.strokeStyle = '#F59E0B'
+            ctx.lineWidth = 0.15
+            for (let wi = -6.6; wi <= -2.8; wi += 0.55) {
+              ctx.beginPath()
+              ctx.moveTo(2.7, wi)
+              ctx.lineTo(6.9, wi)
+              ctx.stroke()
+            }
+
+            // U-shaped notched soft-iron stator
+            ctx.strokeStyle = '#94A3B8'
+            ctx.lineWidth = 0.6
+            ctx.beginPath()
+            ctx.moveTo(2.4, -2.1)
+            ctx.lineTo(2.4, 4.2)
+            ctx.lineTo(7.2, 4.2)
+            ctx.lineTo(7.2, -2.1)
+            ctx.stroke()
+
+            // Flipping 2-pole N/S stepper rotor (180 deg per step!)
+            const stepCount =
+              spec.stepMode === '5bps_chrono' || spec.isHybridChrono
+                ? Math.floor(tPhase * 5)
+                : Math.floor(tPhase)
+            const stepperAng = stepCount * Math.PI
+            ctx.save()
+            ctx.translate(4.8, 1.5)
+            ctx.rotate(stepperAng)
+            ctx.beginPath()
+            ctx.arc(0, 0, 1.5, 0, Math.PI)
+            ctx.fillStyle = '#EF4444'
+            ctx.fill()
+            ctx.beginPath()
+            ctx.arc(0, 0, 1.5, Math.PI, Math.PI * 2)
+            ctx.fillStyle = '#38BDF8'
+            ctx.fill()
+            ctx.restore()
+
+            // Golden signal flow pulse dot along trace (Crystal -> IC -> Coil -> Stator)
+            if (playing && !hasErrors && spec.hasQuartzIC) {
+              const pulseT = tPhase % 1
+              let sx = -0.3
+              let sy = 5.1
+              if (pulseT < 0.35) {
+                const k = pulseT / 0.35
+                sx = -0.3 + (-3.9 - -0.3) * k
+                sy = 5.1 + (2.9 - 5.1) * k
+              } else if (pulseT < 0.72) {
+                const k = (pulseT - 0.35) / 0.37
+                sx = -3.9 + (4.8 - -3.9) * k
+                sy = 2.9 + (-4.6 - 2.9) * k
+              } else {
+                const k = (pulseT - 0.72) / 0.28
+                sx = 4.8
+                sy = -4.6 + (1.5 - -4.6) * k
+              }
+              ctx.beginPath()
+              ctx.arc(sx, sy, 0.45, 0, Math.PI * 2)
+              ctx.fillStyle = '#FACC15'
+              ctx.fill()
+            }
+          }
+
+          // Quartz lightweight stepping train (even when Gear Stage nodes aren't used)
+          if (spec.isQuartz && spec.stages.length === 0) {
+            drawToothedGear(ctx, 2.3, 0.8, 1.9, 24, tPhase * 1.4, '#D3A832', 4)
+            drawToothedGear(ctx, 0, 0, 2.9, 44, -minAngle * 6, '#E48850', 5)
+            drawToothedGear(ctx, -1.8, -1.6, 1.6, 20, -hrAngle * 4, '#6D9C37', 3)
+          }
+
+          // Mechanical Barrels
+          if (spec.barrelCount >= 1) {
+            drawToothedGear(
+              ctx,
+              -4.9,
+              -4.4,
+              spec.barrelDiameterMm / 2,
+              72,
+              tPhase * 0.04,
+              spec.barrelFinish === 'rose_gold' ? '#DDA08E' : '#E75B55',
+              0,
+            )
+            if (spec.barrelCount === 2) {
+              drawToothedGear(ctx, 3.6, -5.8, spec.barrelDiameterMm * 0.42, 64, -tPhase * 0.05, '#D4AF63', 0)
+            }
+          }
+
+          // Explicit Gear Stage Nodes
           const placements = computeStagePlacements(spec)
           spec.stages.forEach((st, idx) => {
             const p = placements[idx]
             if (!p) return
-            ctx.save()
-            ctx.translate(p.x, p.z)
-            ctx.rotate((playing && !hasErrors ? phaseRef.current : 0) * (idx % 2 === 0 ? 1 : -1) * st.rpmAt1x * 0.4)
-            ctx.beginPath()
-            ctx.arc(0, 0, p.outerR, 0, Math.PI * 2)
-            ctx.fillStyle = '#E48850'
-            ctx.fill()
-            ctx.restore()
+            const wheelCol =
+              st.material === 'steel'
+                ? '#94A3B8'
+                : st.material === 'rose_gold'
+                  ? '#DDA08E'
+                  : '#E48850'
+            drawToothedGear(
+              ctx,
+              p.x,
+              p.z,
+              p.outerR,
+              st.driverTeeth,
+              (playing && !hasErrors ? tPhase : 0) * (idx % 2 === 0 ? 1 : -1) * st.rpmAt1x * 0.4,
+              wheelCol,
+              5,
+            )
           })
-          if (spec.isSpringDrive) {
-            ctx.beginPath()
-            ctx.arc(2.8, 6.4, 2.75, 0, Math.PI * 2)
-            ctx.strokeStyle = '#38BDF8'
-            ctx.lineWidth = 0.45
-            ctx.stroke()
+
+          // Hybrid Chrono Mechanical Deck (3 Heart Cams + Start/Stop Lever + Reset Hammer)
+          if (spec.hasChrono) {
+            const drawHeartCam = (cx: number, cy: number, ang: number) => {
+              ctx.save()
+              ctx.translate(cx, cy)
+              ctx.rotate(-ang)
+              ctx.beginPath()
+              ctx.moveTo(0, -1.45)
+              ctx.bezierCurveTo(1.3, -0.45, 1.25, 1.25, 0, 1.35)
+              ctx.bezierCurveTo(-1.25, 1.25, -1.3, -0.45, 0, -1.45)
+              ctx.fillStyle = '#E2E8F0'
+              ctx.fill()
+              ctx.strokeStyle = '#334155'
+              ctx.lineWidth = 0.14
+              ctx.stroke()
+              ctx.restore()
+            }
+            drawHeartCam(0, 0, -secAngle)
+            drawHeartCam(-6.0, 0, -minAngle)
+            drawHeartCam(6.0, 0, -hrAngle)
+
+            ctx.fillStyle = '#F06449'
+            ctx.fillRect(-5.6, 2.0, 9.2, 0.9)
+            ctx.fillStyle = '#7CC4FA'
+            ctx.fillRect(1.8, -3.4, 5.8, 0.8)
           }
-          if (spec.hairspringType) {
+
+          // EM-Glide Regulator (3-Arm Glide Wheel + Crescent Copper Yoke)
+          if (spec.isEMGlide) {
             ctx.beginPath()
-            ctx.arc(-4.5, 7.1, 3.8, 0, Math.PI * 2)
-            ctx.strokeStyle = spec.hairspringType === 'blue_overcoil' ? '#2563EB' : '#AB70B6'
+            ctx.arc(2.8, 6.4, 3.2, -0.3, Math.PI + 0.3)
+            ctx.strokeStyle = '#B87333'
+            ctx.lineWidth = 1.15
+            ctx.stroke()
+            ctx.save()
+            ctx.translate(2.8, 6.4)
+            ctx.rotate(tPhase * spec.glideRps * Math.PI * 2)
+            ctx.strokeStyle = '#38BDF8'
+            ctx.lineWidth = 0.42
+            ctx.beginPath()
+            ctx.arc(0, 0, 2.0, 0, Math.PI * 2)
+            ctx.stroke()
+            for (let k = 0; k < 3; k += 1) {
+              const a = (k * Math.PI * 2) / 3
+              ctx.beginPath()
+              ctx.moveTo(0, 0)
+              ctx.lineTo(Math.cos(a) * 2.0, Math.sin(a) * 2.0)
+              ctx.stroke()
+            }
+            ctx.restore()
+          }
+
+          // Mechanical Escapement
+          if (spec.hasEscapement) {
+            drawToothedGear(ctx, 1.4, 6.4, 1.9, 15, tPhase * 4.2, '#4BAFA7', 3)
+            ctx.save()
+            ctx.translate(-1.3, 6.7)
+            ctx.rotate(Math.sin(tPhase * 12) * 0.1)
+            ctx.strokeStyle = '#4590CE'
+            ctx.lineWidth = 0.36
+            ctx.beginPath()
+            ctx.moveTo(-2.1, 0)
+            ctx.lineTo(0.8, 0.7)
+            ctx.moveTo(0, 0)
+            ctx.lineTo(0.8, -0.7)
+            ctx.stroke()
+            ctx.restore()
+          }
+
+          // Balance Wheel & Hairspring
+          if (spec.hasBalance || spec.hairspringType) {
+            ctx.save()
+            ctx.translate(-4.5, 7.1)
+            ctx.rotate(Math.sin(tPhase * 18.8) * 1.4)
+            ctx.beginPath()
+            ctx.arc(0, 0, 3.6, 0, Math.PI * 2)
+            ctx.strokeStyle = '#AB70B6'
             ctx.lineWidth = 0.5
             ctx.stroke()
+            for (let s = 0; s < 3; s += 1) {
+              const a = (s * Math.PI * 2) / 3
+              ctx.beginPath()
+              ctx.moveTo(0, 0)
+              ctx.lineTo(Math.cos(a) * 3.6, Math.sin(a) * 3.6)
+              ctx.lineWidth = 0.24
+              ctx.stroke()
+            }
+            ctx.restore()
+            ctx.beginPath()
+            ctx.arc(-4.5, 7.1, 1.85, 0, Math.PI * 2)
+            ctx.strokeStyle = spec.hairspringType === 'blue_overcoil' ? '#2563EB' : spec.hairspringType === 'black_silicon' ? '#1E293B' : '#AB70B6'
+            ctx.lineWidth = 0.38
+            ctx.stroke()
+          }
+
+          // Orbital Tourbillon Carrier
+          if (spec.hasTourbillon) {
+            ctx.save()
+            ctx.rotate(tPhase * 0.12)
+            ctx.strokeStyle = '#DDA08E'
+            ctx.lineWidth = 0.68
+            ctx.beginPath()
+            ctx.moveTo(-7.0, 0)
+            ctx.lineTo(7.0, 0)
+            ctx.moveTo(0, -7.0)
+            ctx.lineTo(0, 7.0)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(7.0, 0, 2.0, 0, Math.PI * 2)
+            ctx.strokeStyle = '#E3C068'
+            ctx.stroke()
+            ctx.restore()
+          }
+
+          // Translucent Winding Rotor Overlay
+          if (spec.hasRotor) {
+            ctx.save()
+            ctx.rotate(tPhase * 0.45)
+            ctx.beginPath()
+            const rOut = plateR * 0.94
+            if (spec.rotorStyle === 'skeleton_22k') {
+              ctx.arc(0, 0, rOut, -Math.PI * 0.45, Math.PI * 0.45)
+              ctx.arc(0, 0, rOut * 0.72, Math.PI * 0.45, -Math.PI * 0.45, true)
+            } else {
+              ctx.arc(0, 0, rOut, -Math.PI * 0.45, Math.PI * 0.45)
+              ctx.arc(0, 0, 1.6, Math.PI * 0.45, -Math.PI * 0.45, true)
+            }
+            ctx.closePath()
+            ctx.fillStyle = spec.rotorStyle === 'stamped' ? '#94A3B8' : '#DDA08E'
+            ctx.globalAlpha = 0.25
+            ctx.fill()
+            ctx.restore()
+          }
+
+          // Subtle Ghost Hands Showing Live Cadence (1 Hz tick / 5 bps chrono / sweep)
+          const drawGhostHand = (ang: number, len: number, width: number, color: string) => {
+            ctx.save()
+            ctx.rotate(-ang)
+            ctx.beginPath()
+            ctx.moveTo(0, 1.2)
+            ctx.lineTo(0, -len)
+            ctx.lineWidth = width
+            ctx.lineCap = 'round'
+            ctx.strokeStyle = color
+            ctx.globalAlpha = 0.65
+            ctx.stroke()
+            ctx.restore()
+          }
+          drawGhostHand(hrAngle, 6.2, 0.52, handColors.hourMinuteBody)
+          drawGhostHand(minAngle, 9.6, 0.34, handColors.hourMinuteBody)
+          if (spec.showSecondsHand) {
+            drawGhostHand(secAngle, 10.8, 0.18, handColors.secondsTip)
           }
         }
         ctx.restore()
@@ -1119,7 +1612,10 @@ function NodePreviewCanvas2D({
       rafId = window.requestAnimationFrame(render)
     }
     rafId = window.requestAnimationFrame(render)
-    return () => window.cancelAnimationFrame(rafId)
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      resizeObserver?.disconnect()
+    }
   }, [spec, playing, hasErrors, viewMode, theme, phaseRef])
 
   return (

@@ -46,6 +46,7 @@ import { tickAudioEngine } from '../engine/timegrapher'
 import {
   findCaliber,
   formatJewels,
+  getSubsystemTabsForCaliber,
   SHOWCASE_CALIBERS,
   type LearnableCaliberId,
 } from '../data/calibers'
@@ -76,10 +77,11 @@ interface SubsystemPreset {
   target: [number, number, number]
   zoom2D: number
   center2D: [number, number]
+  highlight2D?: { x: number; z: number; r: number; layerIdx: number }
 }
 
-const SUBSYSTEM_PRESETS: SubsystemPreset[] = [
-  {
+const SUBSYSTEM_PRESET_MAP: Record<FocusSubsystem, SubsystemPreset> = {
+  overview: {
     id: 'overview',
     label: 'Overview',
     position: [0, 27, 21],
@@ -87,55 +89,142 @@ const SUBSYSTEM_PRESETS: SubsystemPreset[] = [
     zoom2D: 1,
     center2D: [0, 0],
   },
-  {
+  power: {
     id: 'power',
     label: 'Power',
     position: [-8.5, 14.5, 6.5],
     target: [-5.05, 1.6, -5.05],
     zoom2D: 1.9,
     center2D: [-4.6, -4.6],
+    highlight2D: { x: -5.0, z: -5.0, r: 5.5, layerIdx: 1 },
   },
-  {
+  gears: {
     id: 'gears',
     label: 'Gears',
     position: [6.5, 15.5, 11.5],
     target: [3.2, 1.6, 0.4],
     zoom2D: 1.85,
     center2D: [3.0, 0.5],
+    highlight2D: { x: 2.2, z: 0.4, r: 5.6, layerIdx: 2 },
   },
-  {
+  escapement: {
     id: 'escapement',
     label: 'Escapement',
     position: [2.8, 11.2, 14.8],
     target: [1.5, 2.5, 6.6],
     zoom2D: 2.5,
     center2D: [1.3, 6.5],
+    highlight2D: { x: 1.2, z: 6.4, r: 3.1, layerIdx: 3 },
   },
-  {
+  balance: {
     id: 'balance',
     label: 'Balance',
     position: [-5.8, 12.2, 15.8],
     target: [-4.45, 3.1, 7.25],
     zoom2D: 2.2,
     center2D: [-4.1, 7.0],
+    highlight2D: { x: -4.45, z: 7.25, r: 4.5, layerIdx: 5 },
   },
-  {
+  keyless: {
     id: 'keyless',
     label: 'Keyless',
     position: [-19.5, 10.5, 9],
     target: [-11.5, 0.8, -0.5],
     zoom2D: 2.1,
     center2D: [-10.0, -0.8],
+    highlight2D: { x: -12.6, z: 0, r: 3.2, layerIdx: 1 },
   },
-  {
+  automatic: {
     id: 'automatic',
     label: 'Automatic',
     position: [5.5, 22, 14],
     target: [0, 3.8, 0],
     zoom2D: 1.15,
     center2D: [0, 0],
+    highlight2D: { x: 0, z: 0, r: 12.5, layerIdx: 5 },
   },
-]
+  power_cell: {
+    id: 'power_cell',
+    label: 'Power Cell',
+    position: [-9.2, 13.8, 5.4],
+    target: [-4.8, 0.85, -4.6],
+    zoom2D: 2.05,
+    center2D: [-4.8, -4.5],
+    highlight2D: { x: -5.0, z: -4.6, r: 4.2, layerIdx: 1 },
+  },
+  ic_crystal: {
+    id: 'ic_crystal',
+    label: 'IC & Crystal',
+    position: [-7.5, 13.6, 14.8],
+    target: [-3.5, 0.85, 4.2],
+    zoom2D: 2.05,
+    center2D: [-3.2, 3.6],
+    highlight2D: { x: -3.2, z: 3.3, r: 4.8, layerIdx: 3 },
+  },
+  coil_stator: {
+    id: 'coil_stator',
+    label: 'Coil & Stator',
+    position: [12.8, 13.2, 7.4],
+    target: [4.8, 0.9, -1.6],
+    zoom2D: 2.15,
+    center2D: [4.8, -1.4],
+    highlight2D: { x: 4.8, z: -1.6, r: 5.2, layerIdx: 3 },
+  },
+  pulse_train: {
+    id: 'pulse_train',
+    label: 'Pulse Train',
+    position: [5.8, 14.2, 10.8],
+    target: [1.2, 0.8, 0.4],
+    zoom2D: 2.25,
+    center2D: [0.6, 0.2],
+    highlight2D: { x: 0.4, z: 0.2, r: 3.9, layerIdx: 2 },
+  },
+  quartz_base: {
+    id: 'quartz_base',
+    label: 'Quartz Base',
+    position: [-7.2, 13.8, 15.2],
+    target: [-3.4, 0.8, 4.2],
+    zoom2D: 1.95,
+    center2D: [-3.2, 4.2],
+    highlight2D: { x: -3.2, z: 4.8, r: 5.2, layerIdx: 2 },
+  },
+  chrono_deck: {
+    id: 'chrono_deck',
+    label: 'Chrono Deck',
+    position: [8.8, 14.6, 10.8],
+    target: [2.2, 2.0, -0.5],
+    zoom2D: 1.65,
+    center2D: [1.8, -0.4],
+    highlight2D: { x: 1.6, z: -0.4, r: 6.4, layerIdx: 3 },
+  },
+  heart_cams: {
+    id: 'heart_cams',
+    label: 'Heart Cams',
+    position: [1.8, 12.2, 14.2],
+    target: [0, 1.85, 0],
+    zoom2D: 1.85,
+    center2D: [0, 0],
+    highlight2D: { x: 0, z: 0, r: 7.4, layerIdx: 3 },
+  },
+  em_glide: {
+    id: 'em_glide',
+    label: 'EM-Glide',
+    position: [2.2, 12.4, 16.4],
+    target: [1.2, 2.2, 6.6],
+    zoom2D: 2.15,
+    center2D: [2.4, 6.8],
+    highlight2D: { x: 2.6, z: 6.8, r: 4.0, layerIdx: 3 },
+  },
+  dial: {
+    id: 'dial',
+    label: 'Dial',
+    position: [0, 26.5, 5.5],
+    target: [0, 3.2, 0],
+    zoom2D: 1.05,
+    center2D: [0, 0],
+    highlight2D: { x: 0, z: 0, r: 11.4, layerIdx: 6 },
+  },
+}
 
 /**
  * Smooth camera transition controller that releases immediately when user grabs OrbitControls.
@@ -152,8 +241,7 @@ function CameraRig({
   const desiredTargetRef = useRef(new THREE.Vector3(0, 1.4, 0))
 
   useEffect(() => {
-    const preset =
-      SUBSYSTEM_PRESETS.find((p) => p.id === focusSubsystem) ?? SUBSYSTEM_PRESETS[0]
+    const preset = SUBSYSTEM_PRESET_MAP[focusSubsystem] ?? SUBSYSTEM_PRESET_MAP.overview
     const yLift = useWatchStore.getState().explodeAmount * 3.8
     desiredPosRef.current.set(
       preset.position[0],
@@ -396,6 +484,88 @@ function MovementCutawayScene() {
   )
 }
 
+function getVisibleLayerRange(
+  calId: LearnableCaliberId,
+  visibility: LayerVisibility,
+): { minLayerIdx: number; maxLayerIdx: number; baseRadius: number } {
+  const layers: number[] = []
+  if (visibility.mainplate) layers.push(0)
+  layers.push(1)
+  if (calId !== 'cb_ot4') {
+    layers.push(2)
+    layers.push(3)
+    if (visibility.bridges) layers.push(4)
+  }
+  const cal = findCaliber(calId)
+  if (calId === 'cb_ot4' || cal.isMechanical || (cal.windingType === 'automatic' && visibility.rotor)) {
+    layers.push(5)
+  }
+  if (visibility.hands && calId !== 'cb_ot4') {
+    layers.push(6)
+  }
+  if (layers.length === 0) layers.push(1)
+  return {
+    minLayerIdx: Math.min(...layers),
+    maxLayerIdx: Math.max(...layers),
+    baseRadius: calId === 'cb_q10' ? 12.8 : 13.8,
+  }
+}
+
+function computeSchematicViewportTransform(
+  width: number,
+  height: number,
+  explodeAmount: number,
+  cam: { zoom: number; cx: number; cy: number },
+  calId: LearnableCaliberId,
+  visibility: LayerVisibility,
+) {
+  const ex = Math.max(0, Math.min(1, explodeAmount))
+  const tiltScaleY = 1 - 0.52 * ex
+  const layerSpacing = 2.3
+  const { minLayerIdx, maxLayerIdx, baseRadius } = getVisibleLayerRange(calId, visibility)
+
+  const layerOffsetY = (layerIdx: number) => 2.6 - layerIdx * layerSpacing
+  const bottomEdgeY = layerOffsetY(minLayerIdx) * ex + baseRadius * tiltScaleY
+  const topEdgeY = layerOffsetY(maxLayerIdx) * ex - baseRadius * tiltScaleY
+  const stackHeight = Math.max(baseRadius * 0.8, bottomEdgeY - topEdgeY)
+  const modelCenterY = (topEdgeY + bottomEdgeY) / 2
+
+  const topPad = Math.min(88, Math.max(52, height * 0.16))
+  const bottomPad = Math.min(58, Math.max(44, height * 0.13))
+  const sidePad = Math.min(26, Math.max(12, width * 0.05))
+  const usableWidth = Math.max(100, width - sidePad * 2)
+  const usableHeight = Math.max(100, height - topPad - bottomPad)
+  const safeMidY = topPad + usableHeight / 2
+
+  const pxPerUnitAt1x = Math.min(
+    usableWidth / (2 * baseRadius * 1.08),
+    usableHeight / (2 * baseRadius * 1.08),
+  )
+  const fitScale = Math.min(
+    1,
+    usableHeight / (stackHeight * 1.06 * pxPerUnitAt1x),
+    usableWidth / (2 * baseRadius * 1.08 * pxPerUnitAt1x),
+  )
+  const effectiveZoom = 1 + (cam.zoom - 1) * (1 - 0.65 * ex)
+  const effectiveScale = pxPerUnitAt1x * fitScale * effectiveZoom
+
+  const centerOffsetY =
+    Math.abs(cam.cy) < 0.05
+      ? modelCenterY
+      : cam.cy * tiltScaleY + modelCenterY * 0.45
+
+  return {
+    ex,
+    tiltScaleY,
+    peelY: (layerIdx: number) => layerOffsetY(layerIdx) * ex,
+    effectiveScale,
+    screenOriginX: width / 2 - cam.cx * effectiveScale,
+    screenOriginY: safeMidY - centerOffsetY * effectiveScale,
+    minLayerIdx,
+    maxLayerIdx,
+  }
+}
+
 /**
  * Interactive 2D HTML5 <canvas> schematic fallback driven by the exact same `computeGearPose()`.
  * Automatically displayed if WebGL / WebGL2 is unavailable or context is lost.
@@ -521,11 +691,28 @@ function MovementSchematic2D({ reason }: { reason: string }) {
       }
 
       const ctx = canvas.getContext('2d')
-      if (!ctx) return
+      if (!ctx || rect.width <= 0 || rect.height <= 0) {
+        rafId = window.requestAnimationFrame(renderFrame)
+        return
+      }
 
-      const ex = updated.explodeAmount
-      const peelScaleY = 1 - 0.5 * ex
-      const peelY = (layerIdx: number) => ex * (2.6 - layerIdx * 2.1)
+      const preset = SUBSYSTEM_PRESET_MAP[updated.focusSubsystem] ?? SUBSYSTEM_PRESET_MAP.overview
+      const cam = cameraStateRef.current
+      cam.zoom += (preset.zoom2D - cam.zoom) * 0.12
+      cam.cx += (preset.center2D[0] - cam.cx) * 0.12
+      cam.cy += (preset.center2D[1] - cam.cy) * 0.12
+
+      const vp = computeSchematicViewportTransform(
+        rect.width,
+        rect.height,
+        updated.explodeAmount,
+        cam,
+        updated.activeCaliberId,
+        updated.layerVisibility,
+      )
+      const ex = vp.ex
+      const peelScaleY = vp.tiltScaleY
+      const peelY = vp.peelY
       const beginPeelLayer = (layerIdx: number) => {
         ctx.save()
         ctx.translate(0, peelY(layerIdx))
@@ -541,32 +728,40 @@ function MovementSchematic2D({ reason }: { reason: string }) {
             : 'rgba(37, 99, 235, 0.4)'
         ctx.lineWidth = 0.2
         ctx.beginPath()
-        ctx.moveTo(0, peelY(0))
-        ctx.lineTo(0, peelY(6))
+        ctx.moveTo(0, peelY(vp.minLayerIdx))
+        ctx.lineTo(0, peelY(vp.maxLayerIdx))
         ctx.stroke()
         ctx.setLineDash([])
         ctx.restore()
       }
-
-      const preset =
-        SUBSYSTEM_PRESETS.find((p) => p.id === updated.focusSubsystem) ??
-        SUBSYSTEM_PRESETS[0]
-      const cam = cameraStateRef.current
-      cam.zoom += (preset.zoom2D - cam.zoom) * 0.12
-      cam.cx += (preset.center2D[0] - cam.cx) * 0.12
-      cam.cy += (preset.center2D[1] - cam.cy) * 0.12
+      const drawSubsystemFocusHalo = () => {
+        if (updated.focusSubsystem === 'overview' || !preset.highlight2D) return
+        const hl = preset.highlight2D
+        const pulse = 0.35 + 0.25 * Math.sin(now * 0.006)
+        beginPeelLayer(hl.layerIdx)
+        ctx.save()
+        ctx.setLineDash([0.65, 0.45])
+        ctx.beginPath()
+        ctx.arc(hl.x, hl.z, hl.r, 0, Math.PI * 2)
+        ctx.strokeStyle = '#7CC4FA'
+        ctx.globalAlpha = pulse
+        ctx.lineWidth = 0.32
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.restore()
+        ctx.restore()
+      }
 
       ctx.save()
       ctx.scale(dpr, dpr)
       ctx.fillStyle = updated.theme === 'dark' ? '#121417' : '#F8F8F8'
       ctx.fillRect(0, 0, rect.width, rect.height)
 
-      const baseScale = (Math.min(rect.width, rect.height) / 34) * cam.zoom
-      ctx.translate(rect.width / 2, rect.height / 2)
-      ctx.scale(baseScale, baseScale)
-      ctx.translate(-cam.cx, -cam.cy)
+      ctx.translate(vp.screenOriginX, vp.screenOriginY)
+      ctx.scale(vp.effectiveScale, vp.effectiveScale)
 
       drawPeelAxis()
+      drawSubsystemFocusHalo()
 
       if (updated.activeCaliberId === 'cb_q10') {
         // CB-Q10 Stepper Quartz 2D Schematic (Layered + Explode-Ready)
@@ -1261,15 +1456,20 @@ function MovementSchematic2D({ reason }: { reason: string }) {
     const canvas = canvasRef.current
     if (!canvas) return
     const rect = canvas.getBoundingClientRect()
-    const cam = cameraStateRef.current
-    const baseScale = (Math.min(rect.width, rect.height) / 34) * cam.zoom
-    const mx = (ev.clientX - rect.left - rect.width / 2) / baseScale + cam.cx
-    const my = (ev.clientY - rect.top - rect.height / 2) / baseScale + cam.cy
-
     const s = useWatchStore.getState()
-    const ex = s.explodeAmount
-    const peelScaleY = 1 - 0.5 * ex
-    const peelY = (layerIdx: number) => ex * (2.6 - layerIdx * 2.1)
+    const cam = cameraStateRef.current
+    const vp = computeSchematicViewportTransform(
+      rect.width,
+      rect.height,
+      s.explodeAmount,
+      cam,
+      s.activeCaliberId,
+      s.layerVisibility,
+    )
+    const mx = (ev.clientX - rect.left - vp.screenOriginX) / vp.effectiveScale
+    const my = (ev.clientY - rect.top - vp.screenOriginY) / vp.effectiveScale
+    const peelScaleY = vp.tiltScaleY
+    const peelY = vp.peelY
 
     type HitTarget = { id: string; pos: readonly [number, number]; r: number; layerIdx: number }
     const targets: HitTarget[] =
@@ -1671,6 +1871,17 @@ export function MovementLab() {
       setSelectedPartId(null)
     }
   }, [selectedPartId, validPartIds, setSelectedPartId])
+
+  const activeSubsystemTabs = useMemo(
+    () => getSubsystemTabsForCaliber(activeCaliberId),
+    [activeCaliberId],
+  )
+
+  useEffect(() => {
+    if (!activeSubsystemTabs.some((t) => t.id === focusSubsystem)) {
+      setFocusSubsystem('overview')
+    }
+  }, [activeSubsystemTabs, focusSubsystem, setFocusSubsystem])
 
   const selectedMeta =
     selectedPartId && validPartIds.has(selectedPartId)
@@ -2311,9 +2522,9 @@ export function MovementLab() {
           </div>
         </div>
 
-        {/* Bottom-Center Subsystem Focus Bar */}
+        {/* Bottom-Center Calibre-Aware Subsystem Focus Bar */}
         <div className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[95%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-lg backdrop-blur">
-          {SUBSYSTEM_PRESETS.map((preset) => (
+          {activeSubsystemTabs.map((preset) => (
             <button
               key={preset.id}
               type="button"

@@ -514,3 +514,78 @@ export function findCaliber(id: string | undefined | null): CaliberSpec {
   const normalized = normalizeLegacyId(id)
   return CALIBER_REGISTRY.find((c) => c.id === normalized) ?? CALIBER_REGISTRY[0]
 }
+
+export type FocusSubsystemId =
+  | 'overview'
+  | 'power'
+  | 'gears'
+  | 'escapement'
+  | 'balance'
+  | 'keyless'
+  | 'automatic'
+  | 'power_cell'
+  | 'ic_crystal'
+  | 'coil_stator'
+  | 'pulse_train'
+  | 'quartz_base'
+  | 'chrono_deck'
+  | 'heart_cams'
+  | 'em_glide'
+  | 'dial'
+
+export interface SubsystemTabDef {
+  id: FocusSubsystemId
+  label: string
+}
+
+const MECHANICAL_TABS: SubsystemTabDef[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'power', label: 'Power' },
+  { id: 'gears', label: 'Gears' },
+  { id: 'escapement', label: 'Escapement' },
+  { id: 'balance', label: 'Balance' },
+  { id: 'keyless', label: 'Keyless' },
+  { id: 'automatic', label: 'Automatic' },
+]
+
+const QUARTZ_TABS: SubsystemTabDef[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'power_cell', label: 'Power Cell' },
+  { id: 'ic_crystal', label: 'IC & Crystal' },
+  { id: 'coil_stator', label: 'Coil & Stator' },
+  { id: 'pulse_train', label: 'Pulse Train' },
+  { id: 'keyless', label: 'Keyless' },
+  { id: 'dial', label: 'Dial' },
+]
+
+const HYBRID_CHRONO_TABS: SubsystemTabDef[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'power_cell', label: 'Power Cell' },
+  { id: 'quartz_base', label: 'Quartz Base' },
+  { id: 'chrono_deck', label: 'Chrono Deck' },
+  { id: 'heart_cams', label: 'Heart Cams' },
+  { id: 'keyless', label: 'Keyless' },
+  { id: 'dial', label: 'Dial' },
+]
+
+const EM_GLIDE_TABS: SubsystemTabDef[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'power', label: 'Power' },
+  { id: 'gears', label: 'Gears' },
+  { id: 'em_glide', label: 'EM-Glide' },
+  { id: 'automatic', label: 'Automatic' },
+  { id: 'keyless', label: 'Keyless' },
+  { id: 'dial', label: 'Dial' },
+]
+
+export function getSubsystemTabsForCaliber(caliberId: string): SubsystemTabDef[] {
+  const cal = findCaliber(caliberId)
+  if (cal.engineType === 'quartz') return QUARTZ_TABS
+  if (cal.engineType === 'meca_quartz') return HYBRID_CHRONO_TABS
+  if (cal.engineType === 'spring_drive') return EM_GLIDE_TABS
+  return MECHANICAL_TABS
+}
+
+export function getSubsystemIdsForCaliber(caliberId: string): FocusSubsystemId[] {
+  return getSubsystemTabsForCaliber(caliberId).map((t) => t.id)
+}
