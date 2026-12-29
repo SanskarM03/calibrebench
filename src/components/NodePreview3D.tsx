@@ -1125,7 +1125,7 @@ function NodePreviewCanvas2D({
   return (
     <div className="relative h-full w-full">
       <canvas ref={canvasRef} className="block h-full w-full" />
-      <div className="pointer-events-none absolute top-2.5 right-2.5 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-2.5 py-0.5 text-[10px] text-[var(--wl-text-muted)]">
+      <div className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-2.5 py-0.5 text-[10px] text-[var(--wl-text-muted)]">
         2D Schematic ({reason})
       </div>
     </div>

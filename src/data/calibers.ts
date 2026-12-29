@@ -1,9 +1,9 @@
 /**
- * Unified Master Caliber Registry for CalibreBench (Learn, Build, Design, Test).
+ * Unified Master Calibre Registry for CalibreBench (Learn, Build, Design, Test).
  *
  * Includes 10 original white-labeled CB-Series horological architectures:
- * - 6 Mechanical calibers (CB-216, CB-252, CB-288, CB-33U, CB-160R, CB-OT4)
- * - 3 Hybrid & Electronic calibers (CB-Q10 Stepper Quartz, CB-HC5 Hybrid Chrono, CB-EG72 EM-Glide)
+ * - 6 Mechanical calibres (CB-216, CB-252, CB-288, CB-33U, CB-160R, CB-OT4)
+ * - 3 Hybrid & Electronic calibres (CB-Q10 Stepper Quartz, CB-HC5 Hybrid Chrono, CB-EG72 EM-Glide)
  * - CB-Q02 Slim Rectangular Quartz (for classic slim Brancard dress case fit testing)
  *
  * Note: Simplified gear train ratios, cavity allowances, and positional deltas
@@ -212,7 +212,7 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     subtitle: 'Ultra-Thin 3.30 mm Architecture · 22k Peripheral Rotor (~Rep.)',
     architectureLabel: '3.3 mm Ultra-Thin · Peripheral Rotor',
     signatureTech:
-      'Compressed 3.30 mm stack (~45% thinner than standard calibers) with deeply skeletonized 22k rose-gold outer mass rotor & white ceramic ball-bearing center race.',
+      'Compressed 3.30 mm stack (~45% thinner than standard calibres) with deeply skeletonized 22k rose-gold outer mass rotor & white ceramic ball-bearing center race.',
     categoryTag: 'AUTO',
     engineType: 'mechanical',
     shape: 'round',
@@ -253,7 +253,7 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     subtitle: '18k Rose Gold Architecture · Off-Center 22k Rotor · 160h (~Rep.)',
     architectureLabel: '18k Rose Gold · 160h 5-Day',
     signatureTech:
-      'Solid 18k rose-gold mainplate & circular-grained bridges, huge ~160h single barrel dominating half the caliber, off-center 22k guilloché rotor & straight-arm inertia-weight balance bridge.',
+      'Solid 18k rose-gold mainplate & circular-grained bridges, huge ~160h single barrel dominating half the calibre, off-center 22k guilloché rotor & straight-arm inertia-weight balance bridge.',
     categoryTag: 'AUTO',
     engineType: 'mechanical',
     shape: 'round',
@@ -505,6 +505,10 @@ export interface MechanicalCaliberSpec extends CaliberSpec {
 export const MECHANICAL_CALIBERS: MechanicalCaliberSpec[] = CALIBER_REGISTRY.filter(
   (c): c is MechanicalCaliberSpec => c.isMechanical && c.id !== 'cb_q02',
 )
+
+export function formatJewels(count: number): string {
+  return `${count} ${count === 1 ? 'Jewel' : 'Jewels'}`
+}
 
 export function findCaliber(id: string | undefined | null): CaliberSpec {
   const normalized = normalizeLegacyId(id)

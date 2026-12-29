@@ -42,7 +42,7 @@ import {
   X,
 } from 'lucide-react'
 import { getAssemblyStepsForCaliber } from '../data/assemblySteps'
-import { findCaliber } from '../data/calibers'
+import { findCaliber, formatJewels } from '../data/calibers'
 import {
   CASE_CATALOG,
   findBezel,
@@ -902,12 +902,20 @@ export function TestSuite() {
         SKIN_TONE_PALETTES.find((p) => p.id === s.timegrapher.wristSkinTone) ??
         SKIN_TONE_PALETTES[2]
 
+      const rulerBarH = 34
+      const viewH = Math.max(80, h - rulerBarH)
+
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, w, viewH)
+      ctx.clip()
+
       if (!isCamera) {
         // Horizontal Anatomical Wrist & Forearm Silhouette (sized cleanly in pxPerMm!)
         const halfSpanPx = (spanMm * pxPerMm) / 2
         const forearmLeftPx = w * 0.04
         const forearmRightPx = w * 0.96
-        const cy = h * 0.5
+        const cy = viewH * 0.5
 
         // Gentle forearm taper + wrist bone contour
         const wristGrad = ctx.createLinearGradient(0, cy - halfSpanPx * 1.15, 0, cy + halfSpanPx * 1.15)
@@ -930,25 +938,6 @@ export function TestSuite() {
         ctx.lineWidth = 1.5
         ctx.stroke()
 
-        // Horizontal Millimeter Ruler along lower edge
-        const rulerY = h - 18
-        ctx.strokeStyle = s.theme === 'dark' ? 'rgba(148,155,168,0.45)' : 'rgba(68,68,68,0.45)'
-        ctx.fillStyle = s.theme === 'dark' ? '#949BA8' : '#444444'
-        ctx.font = '500 10px ui-monospace, monospace'
-        ctx.textAlign = 'center'
-        for (let mm = -50; mm <= 50; mm += 5) {
-          const rx = w / 2 + mm * pxPerMm
-          if (rx < 16 || rx > w - 16) continue
-          const major = mm % 10 === 0
-          ctx.beginPath()
-          ctx.moveTo(rx, rulerY)
-          ctx.lineTo(rx, rulerY - (major ? 8 : 4))
-          ctx.stroke()
-          if (major && mm !== 0 && Math.abs(mm) <= 40) {
-            ctx.fillText(`${mm > 0 ? `+${mm}` : mm}`, rx, rulerY - 11)
-          }
-        }
-
         // Wrist top span bracket markers
         ctx.strokeStyle = '#7CC4FA'
         ctx.setLineDash([4, 4])
@@ -961,13 +950,13 @@ export function TestSuite() {
         ctx.setLineDash([])
       }
 
-      // Draw Watch Centered at 1:1 (or Fit Scale) — rotate 90deg? Standard top-down worn wrist: strap wraps vertically (Y on horizontal wrist)
+      // Draw Watch Centered at 1:1 (or Fit Scale) above the dedicated bottom ruler lane
       ctx.save()
       if (isCamera) {
-        ctx.translate(w / 2 + overlayPos.x, h / 2 + overlayPos.y)
+        ctx.translate(w / 2 + overlayPos.x, viewH / 2 + overlayPos.y)
         ctx.scale(pxPerMm * overlayPos.scale, pxPerMm * overlayPos.scale)
       } else {
-        ctx.translate(w / 2, h / 2)
+        ctx.translate(w / 2, viewH / 2)
         ctx.scale(pxPerMm, pxPerMm)
       }
 
@@ -981,6 +970,35 @@ export function TestSuite() {
         })
       }
       ctx.restore()
+      ctx.restore()
+
+      // Dedicated opaque bottom millimeter ruler strip cleanly outside strap clipping zone
+      ctx.fillStyle = s.theme === 'dark' ? '#121417' : '#F8F8F8'
+      ctx.fillRect(0, h - rulerBarH, w, rulerBarH)
+      ctx.strokeStyle = s.theme === 'dark' ? '#2A2F38' : '#E2E5E9'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(0, h - rulerBarH)
+      ctx.lineTo(w, h - rulerBarH)
+      ctx.stroke()
+
+      const tickTop = h - rulerBarH
+      ctx.strokeStyle = s.theme === 'dark' ? 'rgba(148,155,168,0.6)' : 'rgba(68,68,68,0.55)'
+      ctx.fillStyle = s.theme === 'dark' ? '#949BA8' : '#444444'
+      ctx.font = '600 10px ui-monospace, monospace'
+      ctx.textAlign = 'center'
+      for (let mm = -50; mm <= 50; mm += 5) {
+        const rx = w / 2 + mm * pxPerMm
+        if (rx < 18 || rx > w - 18) continue
+        const major = mm % 10 === 0
+        ctx.beginPath()
+        ctx.moveTo(rx, tickTop)
+        ctx.lineTo(rx, tickTop + (major ? 8 : 4))
+        ctx.stroke()
+        if (major && Math.abs(mm) <= 40) {
+          ctx.fillText(`${mm > 0 ? `+${mm}` : mm}`, rx, h - 9)
+        }
+      }
 
       ctx.restore()
       rafId = window.requestAnimationFrame(drawFrame)
@@ -1113,7 +1131,7 @@ export function TestSuite() {
     const summary = [
       `CalibreBench Atelier Build Summary`,
       `Watch: ${caseItem.name} (${caseFinish.name}) · ${dialMeta.name} (${design.indexStyle}) · ${strap.name}`,
-      `Caliber: ${calSpec.name} (${calSpec.specName}) · Build Oiling: ${assembly.movementHealth.oilingQualityPct}%`,
+      `Calibre: ${calSpec.name} (${calSpec.specName}) · Build Oiling: ${assembly.movementHealth.oilingQualityPct}%`,
       `Timegrapher: ${rateLine}`,
       `${simHorizon}h Wear Reserve: ${powerSim.isQuartz ? '~3 yr cell' : powerSim.survived48h ? `Survived (${powerSim.endReservePct}% remaining)` : `Stopped at ${powerSim.stoppedAtHour}h`}`,
       `1:1 Wrist Fit: ${wristFitRatioPct}% (${fitVerdict.title}) on ${timegrapher.wristCircumferenceMm} mm wrist (~${wristSpanMm} mm top span)`,
@@ -1232,7 +1250,7 @@ export function TestSuite() {
                         : telemetry.isMecaQuartz
                           ? 'CH1 monitors 1 Hz stepping base · CH2 tests 5-bps chrono sweep & <0.02 s heart-cam reset hammer.'
                           : telemetry.isQuartz
-                            ? `Quartz Caliber — 1 Hz stepping impulse (${calSpec.reserveLabel}). No balance wheel or regulator.`
+                            ? `Quartz Calibre — 1 Hz stepping impulse (${calSpec.reserveLabel}). No balance wheel or regulator.`
                             : 'Horizontal trace = 0 s/d · Sloping up = fast · Parallel separation = beat error (ms)'}
                     </p>
                   </div>
@@ -1605,7 +1623,7 @@ export function TestSuite() {
                   </div>
                 ) : telemetry.isQuartz ? (
                   <div className="rounded-lg border border-[var(--wl-accent-tech)]/40 bg-[var(--wl-accent-tech)]/10 p-3 text-xs text-[var(--wl-text)]">
-                    <strong>{calSpec.shortName} Quartz Active ({calSpec.reserveLabel}):</strong> Quartz frequency is crystal-locked at 32,768 Hz divided down to 1 Hz — mechanical regulator arm, beat-error stud, and lift angle are inactive.
+                    <strong>{calSpec.shortName.replace(/\s+Quartz$/i, '')} Quartz Active ({calSpec.reserveLabel}):</strong> Quartz frequency is crystal-locked at 32,768 Hz divided down to 1 Hz — mechanical regulator arm, beat-error stud, and lift angle are inactive.
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1711,7 +1729,7 @@ export function TestSuite() {
                 )}
 
                 <div className="border-t border-[var(--wl-border)] pt-2.5 text-[11px] text-[var(--wl-text-muted)] flex items-center justify-between">
-                  <span>Synced Caliber Health:</span>
+                  <span>Synced Calibre Health:</span>
                   <span className="font-mono font-semibold text-[var(--wl-text)]">
                     {telemetry.isSpringDrive
                       ? `0 dB EM-Regulator · +${telemetry.rateSecPerDay} s/d`
@@ -1882,12 +1900,46 @@ export function TestSuite() {
                       strokeDasharray="6 4"
                       strokeWidth="2.2"
                     />
-                    <text x="64" y="64" fill="#10B981" fontSize="12" fontWeight="600">
-                      Silver-Oxide Cell Voltage Curve ({calSpec.reserveLabel} Est.)
-                    </text>
-                    <text x="64" y="168" fill="#7CC4FA" fontSize="11">
-                      Cumulative ~+0.3 s/day (~+9 s/mo) Linear Drift Envelope
-                    </text>
+                    <g>
+                      <rect
+                        x="62"
+                        y="10"
+                        width="386"
+                        height="22"
+                        rx="5"
+                        fill={theme === 'dark' ? '#121417' : '#F8F8F8'}
+                        stroke="var(--wl-border)"
+                        strokeWidth="1"
+                      />
+                      <line x1="72" y1="21" x2="86" y2="21" stroke="#10B981" strokeWidth="2.8" />
+                      <text x="93" y="25" fill="#10B981" fontSize="11.5" fontWeight="600">
+                        Silver-Oxide Cell Voltage Curve ({calSpec.reserveLabel} Est.)
+                      </text>
+                    </g>
+                    <g>
+                      <rect
+                        x="62"
+                        y="94"
+                        width="414"
+                        height="22"
+                        rx="5"
+                        fill={theme === 'dark' ? '#121417' : '#F8F8F8'}
+                        stroke="var(--wl-border)"
+                        strokeWidth="1"
+                      />
+                      <line
+                        x1="72"
+                        y1="105"
+                        x2="86"
+                        y2="105"
+                        stroke="#7CC4FA"
+                        strokeDasharray="4 2"
+                        strokeWidth="2.2"
+                      />
+                      <text x="93" y="109" fill="#7CC4FA" fontSize="11" fontWeight="500">
+                        Cumulative ~+0.3 s/day (~+9 s/mo) Linear Drift Envelope
+                      </text>
+                    </g>
                   </svg>
                 ) : (
                   <svg
@@ -2044,7 +2096,13 @@ export function TestSuite() {
                   </div>
                 </div>
                 <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3">
-                  <div className="text-[10px] uppercase text-[var(--wl-text-muted)]">Mainspring State</div>
+                  <div className="text-[10px] uppercase text-[var(--wl-text-muted)]">
+                    {telemetry.isMecaQuartz
+                      ? 'Hybrid Cell State'
+                      : telemetry.isQuartz
+                        ? 'Power Cell State'
+                        : 'Mainspring State'}
+                  </div>
                   <div
                     className={`mt-1 font-mono text-base font-bold ${
                       currentSimPoint.isStopped ? 'text-[#E75B55]' : 'text-[#10B981]'
@@ -2053,7 +2111,9 @@ export function TestSuite() {
                     {powerSim.isQuartz
                       ? telemetry.isMecaQuartz
                         ? '1 Hz + 5 bps Chrono'
-                        : 'Running (1 Hz)'
+                        : currentSimPoint.isStopped
+                          ? 'Depleted'
+                          : 'Active · 1 Hz pulse'
                       : currentSimPoint.isStopped
                         ? 'Stopped'
                         : telemetry.isSpringDrive
@@ -2196,6 +2256,13 @@ export function TestSuite() {
 
                 {/* Calibrated Wrist / Optional Live Camera Container */}
                 <div className="relative h-80 w-full overflow-hidden rounded-lg border border-[var(--wl-border)] sm:h-96">
+                  {!timegrapher.cameraTryOnOpen && (
+                    <>
+                      <div className="pointer-events-none absolute top-0 inset-x-0 z-20 h-6 bg-gradient-to-b from-[var(--wl-bg)] to-transparent" />
+                      <div className="pointer-events-none absolute bottom-[34px] inset-x-0 z-20 h-7 bg-gradient-to-t from-[var(--wl-bg)] to-transparent" />
+                    </>
+                  )}
+
                   {timegrapher.cameraTryOnOpen && !cameraError && (
                     <video
                       ref={videoRef}
@@ -2244,6 +2311,13 @@ export function TestSuite() {
                         timegrapher.cameraTryOnOpen ? 'cursor-move' : ''
                       }`}
                     />
+                  )}
+
+                  {!timegrapher.cameraTryOnOpen && (
+                    <>
+                      <div className="pointer-events-none absolute top-0 inset-x-0 z-20 h-6 bg-gradient-to-b from-[var(--wl-bg)] to-transparent" />
+                      <div className="pointer-events-none absolute bottom-[34px] inset-x-0 z-20 h-7 bg-gradient-to-t from-[var(--wl-bg)] to-transparent" />
+                    </>
                   )}
 
                   {timegrapher.cameraTryOnOpen && !cameraError && (
@@ -2492,7 +2566,7 @@ export function TestSuite() {
                       <Layers className="h-3.5 w-3.5" /> Build Bench Health (Phase 2)
                     </div>
                     <p className="text-[var(--wl-text-muted)]">
-                      Caliber: <strong className="text-[var(--wl-text)]">{calSpec.shortName} ({calSpec.jewels}J)</strong> · Steps:{' '}
+                      Calibre: <strong className="text-[var(--wl-text)]">{calSpec.shortName} ({formatJewels(calSpec.jewels)})</strong> · Steps:{' '}
                       <strong className="text-[var(--wl-text)]">
                         {assembly.installedPartIds.length}/{calSteps.length || 16}
                       </strong>
@@ -2514,7 +2588,7 @@ export function TestSuite() {
                       <Watch className="h-3.5 w-3.5" /> {bp ? 'Custom Node Recipe (Phase 6)' : 'Custom Design & Fit (Phase 3)'}
                     </div>
                     <p className="text-[var(--wl-text-muted)]">
-                      Caliber: <strong className="text-[var(--wl-text)]">{calSpec.name}</strong>
+                      Calibre: <strong className="text-[var(--wl-text)]">{calSpec.name}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
                       Exterior: <strong className="text-[var(--wl-text)]">{caseFinish.name}</strong> ·{' '}

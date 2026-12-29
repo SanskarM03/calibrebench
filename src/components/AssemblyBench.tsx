@@ -40,6 +40,7 @@ import {
   VolumeX,
   Wand2,
   Wrench,
+  X,
 } from 'lucide-react'
 import {
   ASSEMBLY_TOOLS,
@@ -921,10 +922,31 @@ function CaliberBenchScene() {
 }
 
 /**
- * Interactive 2D HTML5 <canvas> Bench fallback.
+ * Returns calibre-appropriate empty-state guidance for the "What Went Wrong?" diagnostics tab.
+ */
+function getEmptyDiagnosticsGuidance(caliberId: LearnableCaliberId): string {
+  switch (caliberId) {
+    case 'cb_q10':
+      return 'No electronic or stepping faults logged. Keep the CMOS IC static-safe, route non-magnetic tweezers clear of the exposed copper coil windings, seat the notched U-stator flat, and verify 1.55 V Ag₂O cell polarity (+ up).'
+    case 'cb_hc5':
+      return 'No hybrid chronograph faults logged. Keep both enameled copper coils untouched by metal tips, align the Start/Stop lever return spring cleanly, center the dual-beak reset hammer over all 3 heart cams, and secure the battery clip.'
+    case 'cb_eg72':
+      return 'No electromagnetic glide faults logged. Keep the 3-arm Glide Wheel ruby pivots lightly oiled with Oiler A (Light), confirm the crescent EM stator clears copper windings, and seat the 72h power-reserve differential squarely.'
+    case 'cb_ot4':
+      return 'No orbital tourbillon faults logged. Seat both manual barrels cleanly beneath the celestial plate, confirm the 4-arm vertical satellite column rides level before capping, and apply Oiler A (Light) strictly to cap jewels.'
+    default:
+      return 'No mechanical faults logged. Keep ruby jewels clean, match Oiler A (Light) vs. Oiler B (Heavy) viscosity, and seat the Pallet Fork before installing the Balance Assembly.'
+  }
+}
+
+/**
+ * Interactive Layered & Animated 2D HTML5 <canvas> Bench fallback across all 9 showcase calibres.
  */
 function BenchSchematic2D({ reason }: { reason: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const seatTimesRef = useRef<Map<string, number>>(new Map())
+  const prevInstalledRef = useRef<Set<string>>(new Set())
+  const prevCalIdRef = useRef<string>('')
   const theme = useWatchStore((s) => s.theme)
   const materialMode = useWatchStore((s) => s.materialMode)
 
@@ -933,6 +955,81 @@ function BenchSchematic2D({ reason }: { reason: string }) {
     if (!canvas) return
     let rafId = 0
     let lastTime = performance.now()
+
+    const drawGear = (
+      ctx: CanvasRenderingContext2D,
+      cx: number,
+      cy: number,
+      r: number,
+      teeth: number,
+      rotRad: number,
+      color: string,
+      spokes = 5,
+    ) => {
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.rotate(-rotRad)
+      ctx.beginPath()
+      const innerR = r * 0.86
+      const step = (Math.PI * 2) / teeth
+      for (let i = 0; i < teeth; i += 1) {
+        const a0 = i * step
+        const a1 = a0 + step * 0.25
+        const a2 = a0 + step * 0.38
+        const a3 = a0 + step * 0.62
+        const a4 = a0 + step * 0.75
+        if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR)
+        else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR)
+        ctx.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR)
+        ctx.lineTo(Math.cos(a2) * r, Math.sin(a2) * r)
+        ctx.lineTo(Math.cos(a3) * r, Math.sin(a3) * r)
+        ctx.lineTo(Math.cos(a4) * innerR, Math.sin(a4) * innerR)
+      }
+      ctx.closePath()
+      ctx.fillStyle = color
+      ctx.fill()
+      ctx.lineWidth = 0.14
+      ctx.strokeStyle = '#111827'
+      ctx.stroke()
+
+      if (spokes > 0 && r > 1.8) {
+        ctx.fillStyle = 'rgba(15, 20, 26, 0.42)'
+        for (let s = 0; s < spokes; s += 1) {
+          const sa = (s * Math.PI * 2) / spokes + 0.18
+          const ea = ((s + 1) * Math.PI * 2) / spokes - 0.18
+          ctx.beginPath()
+          ctx.arc(0, 0, r * 0.7, sa, ea)
+          ctx.arc(0, 0, r * 0.28, ea, sa, true)
+          ctx.closePath()
+          ctx.fill()
+        }
+      }
+      ctx.beginPath()
+      ctx.arc(0, 0, Math.max(0.24, r * 0.12), 0, Math.PI * 2)
+      ctx.fillStyle = '#DA8C9C'
+      ctx.fill()
+      ctx.restore()
+    }
+
+    const withSeatAnim = (
+      ctx: CanvasRenderingContext2D,
+      stepId: string,
+      anchor: readonly [number, number],
+      now: number,
+      drawFn: () => void,
+    ) => {
+      const startedAt = seatTimesRef.current.get(stepId) ?? now
+      const t = Math.min(1, Math.max(0, (now - startedAt) / 280))
+      const eased = 1 - Math.pow(1 - t, 3)
+      const s = 0.78 + 0.22 * eased
+      ctx.save()
+      ctx.globalAlpha = eased
+      ctx.translate(anchor[0], anchor[1])
+      ctx.scale(s, s)
+      ctx.translate(-anchor[0], -anchor[1])
+      drawFn()
+      ctx.restore()
+    }
 
     const renderFrame = (now: number) => {
       const dt = Math.min(0.08, (now - lastTime) / 1000)
@@ -947,6 +1044,26 @@ function BenchSchematic2D({ reason }: { reason: string }) {
       const a = updated.assembly
       const calSteps = getAssemblyStepsForCaliber(updated.activeCaliberId)
       const installed = new Set(a.installedPartIds)
+
+      if (prevCalIdRef.current !== updated.activeCaliberId) {
+        prevCalIdRef.current = updated.activeCaliberId
+        seatTimesRef.current.clear()
+        prevInstalledRef.current = new Set(a.installedPartIds)
+        a.installedPartIds.forEach((id) => seatTimesRef.current.set(id, now - 400))
+      } else {
+        for (const id of a.installedPartIds) {
+          if (!prevInstalledRef.current.has(id)) {
+            seatTimesRef.current.set(id, now)
+          }
+        }
+        for (const id of Array.from(prevInstalledRef.current)) {
+          if (!installed.has(id)) {
+            seatTimesRef.current.delete(id)
+          }
+        }
+        prevInstalledRef.current = new Set(a.installedPartIds)
+      }
+
       const palette = getCaliberVisualPalette(updated.activeCaliberId, updated.materialMode)
       const hColors = getHandStyleColors(updated.handFinish)
       const isRunningLive = a.benchRunning && a.movementHealth.isOperational
@@ -994,37 +1111,49 @@ function BenchSchematic2D({ reason }: { reason: string }) {
       ctx.translate(rect.width / 2, rect.height / 2)
       ctx.scale(scale, scale)
 
+      // Subtle watchmaker bench cushion ring
       ctx.beginPath()
-      ctx.arc(0, 0, 14.8, 0, Math.PI * 2)
-      ctx.lineWidth = 0.8
+      ctx.arc(0, 0, 15.2, 0, Math.PI * 2)
+      ctx.lineWidth = 0.75
       ctx.strokeStyle = updated.theme === 'dark' ? '#2A303B' : '#CBD5E1'
       ctx.stroke()
 
       if (a.cameraSide === 'dial') {
         if (installed.has('dial') || installed.has('dial_hands')) {
-          ctx.beginPath()
-          ctx.arc(0, 0, 14.25, 0, Math.PI * 2)
-          ctx.fillStyle = updated.theme === 'dark' ? '#1E2430' : '#E9ECF2'
-          ctx.fill()
-          ctx.strokeStyle = '#C8A96A'
-          ctx.lineWidth = 0.2
-          ctx.stroke()
+          withSeatAnim(ctx, installed.has('dial') ? 'dial' : 'dial_hands', [0, 0], now, () => {
+            ctx.beginPath()
+            ctx.arc(0, 0, 14.25, 0, Math.PI * 2)
+            ctx.fillStyle = updated.theme === 'dark' ? '#1E2430' : '#E9ECF2'
+            ctx.fill()
+            ctx.strokeStyle = '#C8A96A'
+            ctx.lineWidth = 0.24
+            ctx.stroke()
+            for (let m = 0; m < 12; m += 1) {
+              const ang = (m * Math.PI * 2) / 12
+              ctx.save()
+              ctx.rotate(ang)
+              ctx.fillStyle = '#C8A96A'
+              ctx.fillRect(-0.22, -13.1, 0.44, 1.35)
+              ctx.restore()
+            }
+          })
         }
         if (installed.has('hands_hm') || installed.has('dial_hands')) {
-          const drawHand = (ang: number, len: number, w: number, col: string) => {
+          const drawTaperedHand = (ang: number, len: number, baseW: number, col: string) => {
             ctx.save()
             ctx.rotate(-ang)
             ctx.beginPath()
-            ctx.moveTo(0, 1.4)
-            ctx.lineTo(0, -len)
-            ctx.lineWidth = w
-            ctx.lineCap = 'round'
-            ctx.strokeStyle = col
-            ctx.stroke()
+            ctx.moveTo(-baseW * 0.5, 1.2)
+            ctx.lineTo(-baseW * 0.22, -len)
+            ctx.lineTo(baseW * 0.22, -len)
+            ctx.lineTo(baseW * 0.5, 1.2)
+            ctx.closePath()
+            ctx.fillStyle = col
+            ctx.fill()
             ctx.restore()
           }
-          drawHand(pose.hourWheelAngleRad, 6.6, 0.58, hColors.hourMinuteBody)
-          drawHand(pose.centerWheelAngleRad, 10.2, 0.38, hColors.hourMinuteBody)
+          drawTaperedHand(pose.hourWheelAngleRad, 6.8, 0.72, hColors.hourMinuteBody)
+          drawTaperedHand(pose.centerWheelAngleRad, 10.6, 0.48, hColors.hourMinuteBody)
         }
         if (installed.has('hand_sec') || installed.has('dial_hands')) {
           const secAngle =
@@ -1036,101 +1165,196 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.save()
           ctx.rotate(-secAngle)
           ctx.beginPath()
-          ctx.moveTo(0, 2.2)
-          ctx.lineTo(0, -7.6)
-          ctx.lineWidth = 0.2
+          ctx.moveTo(0, 2.5)
+          ctx.lineTo(0, -7.8)
+          ctx.lineWidth = 0.22
           ctx.strokeStyle = hColors.secondsShaft
           ctx.stroke()
           ctx.beginPath()
-          ctx.moveTo(0, -7.4)
-          ctx.lineTo(0, -11.4)
-          ctx.lineWidth = 0.16
+          ctx.moveTo(0, -7.6)
+          ctx.lineTo(0, -11.6)
+          ctx.lineWidth = 0.18
           ctx.strokeStyle = hColors.secondsTip
           ctx.stroke()
+          ctx.beginPath()
+          ctx.arc(0, 0, 0.42, 0, Math.PI * 2)
+          ctx.fillStyle = hColors.secondsTip
+          ctx.fill()
           ctx.restore()
         }
       } else if (updated.activeCaliberId === 'cb_q10') {
         if (installed.has('mainplate')) {
-          ctx.beginPath()
-          ctx.arc(0, 0, 12.6, 0, Math.PI * 2)
-          ctx.fillStyle = updated.theme === 'dark' ? '#1E293B' : '#CBD5E1'
-          ctx.fill()
+          withSeatAnim(ctx, 'mainplate', [0, 0], now, () => {
+            ctx.beginPath()
+            ctx.arc(0, 0, 12.6, 0, Math.PI * 2)
+            ctx.fillStyle = updated.theme === 'dark' ? '#1E293B' : '#CBD5E1'
+            ctx.fill()
+            ctx.strokeStyle = '#475569'
+            ctx.lineWidth = 0.22
+            ctx.stroke()
+          })
         }
         if (installed.has('gear_train')) {
-          ctx.fillStyle = '#E48850'
-          ctx.beginPath()
-          ctx.arc(0, 0, 3.0, 0, Math.PI * 2)
-          ctx.fill()
+          withSeatAnim(ctx, 'gear_train', [0, 0], now, () => {
+            drawGear(ctx, 0, 0, 3.1, 48, pose.centerWheelAngleRad, '#E48850', 4)
+            drawGear(ctx, 2.6, 1.2, 2.0, 32, pose.thirdWheelAngleRad, '#D3A832', 4)
+          })
+        }
+        if (installed.has('train_bridge')) {
+          withSeatAnim(ctx, 'train_bridge', [0, 0], now, () => {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.34)'
+            ctx.strokeStyle = '#94A3B8'
+            ctx.lineWidth = 0.18
+            ctx.beginPath()
+            ctx.roundRect(-2.4, -2.5, 6.2, 6.0, 1.0)
+            ctx.fill()
+            ctx.stroke()
+          })
+        }
+        if (installed.has('u_stator')) {
+          withSeatAnim(ctx, 'u_stator', [4.2, 0], now, () => {
+            ctx.strokeStyle = '#94A3B8'
+            ctx.lineWidth = 0.55
+            ctx.strokeRect(2.4, -2.0, 4.8, 6.2)
+          })
         }
         if (installed.has('stepper_rotor')) {
-          ctx.save()
-          ctx.translate(4.8, 1.4)
-          ctx.rotate(-pose.stepperAngleRad)
-          ctx.fillStyle = '#EF4444'
-          ctx.fillRect(-1.2, -1.2, 2.4, 1.2)
-          ctx.fillStyle = '#38BDF8'
-          ctx.fillRect(-1.2, 0, 2.4, 1.2)
-          ctx.restore()
+          withSeatAnim(ctx, 'stepper_rotor', [4.8, 1.4], now, () => {
+            ctx.save()
+            ctx.translate(4.8, 1.4)
+            ctx.rotate(-pose.stepperAngleRad)
+            ctx.beginPath()
+            ctx.arc(0, 0, 1.35, 0, Math.PI)
+            ctx.fillStyle = '#EF4444'
+            ctx.fill()
+            ctx.beginPath()
+            ctx.arc(0, 0, 1.35, Math.PI, Math.PI * 2)
+            ctx.fillStyle = '#38BDF8'
+            ctx.fill()
+            ctx.restore()
+          })
         }
         if (installed.has('copper_coil')) {
-          ctx.fillStyle = '#B87333'
-          ctx.fillRect(2.6, -7.0, 4.4, 4.6)
+          withSeatAnim(ctx, 'copper_coil', [4.8, -4.6], now, () => {
+            ctx.fillStyle = '#B87333'
+            ctx.fillRect(2.6, -7.0, 4.4, 4.6)
+            ctx.strokeStyle = '#F59E0B'
+            ctx.lineWidth = 0.14
+            ctx.strokeRect(2.6, -7.0, 4.4, 4.6)
+          })
         }
         if (installed.has('pcb_quartz')) {
-          ctx.fillStyle = '#15803D'
-          ctx.fillRect(-7.4, -0.4, 8.6, 7.2)
+          withSeatAnim(ctx, 'pcb_quartz', [-3.1, 3.2], now, () => {
+            ctx.fillStyle = '#15803D'
+            ctx.fillRect(-7.4, -0.4, 8.6, 7.2)
+            ctx.fillStyle = '#111827'
+            ctx.fillRect(-5.6, 1.4, 3.4, 2.6)
+            ctx.fillStyle = '#CBD5E1'
+            ctx.fillRect(-2.0, 4.5, 3.0, 1.2)
+          })
         }
         if (installed.has('battery_clamp')) {
-          ctx.beginPath()
-          ctx.arc(-5.0, -4.4, 3.5, 0, Math.PI * 2)
-          ctx.fillStyle = '#E2E8F0'
-          ctx.fill()
+          withSeatAnim(ctx, 'battery_clamp', [-5.0, -4.4], now, () => {
+            ctx.beginPath()
+            ctx.arc(-5.0, -4.4, 3.5, 0, Math.PI * 2)
+            ctx.fillStyle = '#E2E8F0'
+            ctx.fill()
+            ctx.strokeStyle = '#64748B'
+            ctx.lineWidth = 0.24
+            ctx.stroke()
+          })
         }
       } else if (updated.activeCaliberId === 'cb_hc5') {
         if (installed.has('mainplate')) {
-          ctx.beginPath()
-          ctx.arc(0, 0, 13.8, 0, Math.PI * 2)
-          ctx.fillStyle = '#1F2937'
-          ctx.fill()
+          withSeatAnim(ctx, 'mainplate', [0, 0], now, () => {
+            ctx.beginPath()
+            ctx.arc(0, 0, 13.8, 0, Math.PI * 2)
+            ctx.fillStyle = updated.theme === 'dark' ? '#1F2937' : '#CBD5E1'
+            ctx.fill()
+          })
         }
         if (installed.has('quartz_train')) {
-          ctx.fillStyle = '#B87333'
-          ctx.fillRect(4.2, -5.8, 3.8, 4.2)
-          ctx.fillRect(4.0, 3.8, 3.8, 4.2)
+          withSeatAnim(ctx, 'quartz_train', [5.8, -1.0], now, () => {
+            ctx.fillStyle = '#B87333'
+            ctx.fillRect(4.2, -5.8, 3.8, 4.2)
+            ctx.fillRect(4.0, 3.8, 3.8, 4.2)
+            drawGear(ctx, 2.5, -1.5, 2.0, 32, pose.centerWheelAngleRad, '#E48850', 4)
+          })
         }
         if (installed.has('pcb_battery')) {
-          ctx.fillStyle = '#15803D'
-          ctx.fillRect(-8.5, 2.2, 11.2, 6.2)
-          ctx.beginPath()
-          ctx.arc(-5.2, -5.2, 3.2, 0, Math.PI * 2)
-          ctx.fillStyle = '#E2E8F0'
-          ctx.fill()
-        }
-        if (installed.has('chrono_cams')) {
-          for (const [cx, cy] of [[0, 0], [-6.2, 0], [6.2, 0]]) {
+          withSeatAnim(ctx, 'pcb_battery', [-4.5, 2.0], now, () => {
+            ctx.fillStyle = '#15803D'
+            ctx.fillRect(-8.5, 2.2, 11.2, 6.2)
             ctx.beginPath()
-            ctx.arc(cx, cy, 1.5, 0, Math.PI * 2)
+            ctx.arc(-5.2, -5.2, 3.2, 0, Math.PI * 2)
             ctx.fillStyle = '#E2E8F0'
             ctx.fill()
-          }
+          })
+        }
+        if (installed.has('chrono_cams')) {
+          withSeatAnim(ctx, 'chrono_cams', [0, 0], now, () => {
+            const drawCam = (cx: number, cy: number, ang: number) => {
+              ctx.save()
+              ctx.translate(cx, cy)
+              ctx.rotate(-ang)
+              ctx.beginPath()
+              ctx.moveTo(0, -1.5)
+              ctx.bezierCurveTo(1.4, -0.4, 1.3, 1.3, 0, 1.4)
+              ctx.bezierCurveTo(-1.3, 1.3, -1.4, -0.4, 0, -1.5)
+              ctx.fillStyle = '#E2E8F0'
+              ctx.fill()
+              ctx.restore()
+            }
+            drawCam(0, 0, pose.chronoSecondsAngleRad)
+            drawCam(-6.2, 0, pose.chronoMinutesAngleRad)
+            drawCam(6.2, 0, pose.hourWheelAngleRad * 0.5)
+          })
         }
         if (installed.has('start_stop_lever')) {
-          ctx.fillStyle = '#7CC4FA'
-          ctx.fillRect(2.0, -3.5, 6.0, 0.9)
+          withSeatAnim(ctx, 'start_stop_lever', [5.0, -3.2], now, () => {
+            ctx.save()
+            ctx.translate(6.4, -3.2)
+            ctx.rotate(pose.chronoLeverAngleRad)
+            ctx.fillStyle = updated.chronoRunning ? '#10B981' : '#7CC4FA'
+            ctx.fillRect(-5.4, -0.45, 6.4, 0.9)
+            ctx.restore()
+          })
+        }
+        if (installed.has('return_springs')) {
+          ctx.strokeStyle = '#94A3B8'
+          ctx.lineWidth = 0.22
+          ctx.beginPath()
+          ctx.moveTo(-2.5, -5.0)
+          ctx.quadraticCurveTo(0, -6.4, 3.0, -4.6)
+          ctx.stroke()
         }
         if (installed.has('reset_hammer')) {
-          ctx.fillStyle = '#F06449'
-          ctx.fillRect(-6.0, 1.8, 12.0, 1.1)
+          withSeatAnim(ctx, 'reset_hammer', [-1.5, 2.2], now, () => {
+            ctx.save()
+            ctx.translate(-1.5, 2.2)
+            ctx.rotate(pose.resetHammerAngleRad * 1.4)
+            ctx.fillStyle = '#F06449'
+            ctx.fillRect(-4.8, -0.55, 7.6, 1.1)
+            ctx.restore()
+          })
         }
       } else if (updated.activeCaliberId === 'cb_ot4') {
         if (installed.has('mainplate')) {
-          ctx.beginPath()
-          ctx.arc(0, 0, 13.7, 0, Math.PI * 2)
-          ctx.fillStyle = '#172554'
-          ctx.fill()
-          ctx.strokeStyle = '#DDA08E'
-          ctx.lineWidth = 0.3
-          ctx.stroke()
+          withSeatAnim(ctx, 'mainplate', [0, 0], now, () => {
+            ctx.beginPath()
+            ctx.arc(0, 0, 13.7, 0, Math.PI * 2)
+            ctx.fillStyle = '#172554'
+            ctx.fill()
+            ctx.strokeStyle = '#DDA08E'
+            ctx.lineWidth = 0.3
+            ctx.stroke()
+          })
+        }
+        if (installed.has('barrel')) {
+          withSeatAnim(ctx, 'barrel', [0, -4.5], now, () => {
+            drawGear(ctx, -4.5, -4.5, 3.9, 64, pose.barrelAngleRad, '#E3C068', 0)
+            drawGear(ctx, 4.5, -4.5, 3.9, 64, pose.barrelAngleRad, '#E3C068', 0)
+          })
         }
         if (installed.has('pallet_cock')) {
           ctx.save()
@@ -1145,11 +1369,15 @@ function BenchSchematic2D({ reason }: { reason: string }) {
           ctx.stroke()
 
           if (installed.has('balance_assembly')) {
+            ctx.save()
+            ctx.translate(7.2, 0)
+            ctx.rotate(-pose.tourbillonCageAngleRad)
             ctx.beginPath()
-            ctx.arc(7.2, 0, 2.0, 0, Math.PI * 2)
+            ctx.arc(0, 0, 2.2, 0, Math.PI * 2)
             ctx.strokeStyle = '#E3C068'
             ctx.lineWidth = 0.35
             ctx.stroke()
+            ctx.restore()
           }
           if (installed.has('magic_lever')) {
             ctx.beginPath()
@@ -1162,174 +1390,299 @@ function BenchSchematic2D({ reason }: { reason: string }) {
             ctx.fill()
           }
           if (installed.has('rotor')) {
+            ctx.save()
+            ctx.translate(-7.2, 0)
+            ctx.rotate(-pose.differentialDialCounterAngleRad)
             ctx.beginPath()
-            ctx.arc(-7.2, 0, 2.1, 0, Math.PI * 2)
+            ctx.arc(0, 0, 2.2, 0, Math.PI * 2)
             ctx.fillStyle = '#0F172A'
             ctx.fill()
             ctx.lineWidth = 0.25
             ctx.strokeStyle = '#DDA08E'
             ctx.stroke()
+            ctx.restore()
           }
           ctx.restore()
         }
       } else {
+        // Mechanicals (CB-216, CB-252, CB-288, CB-33U, CB-160R) & EM-Glide (CB-EG72)
         if (installed.has('mainplate')) {
-          ctx.beginPath()
-          ctx.arc(0, 0, 13.7, 0, Math.PI * 2)
-          ctx.fillStyle =
-            updated.activeCaliberId === 'cb_160r'
-              ? '#C98F7E'
-              : updated.theme === 'dark'
-                ? '#1F242D'
-                : '#E2E8F0'
-          ctx.fill()
-        }
-        const drawDisc = (
-          pos: readonly [number, number],
-          r: number,
-          col: string,
-          rot = 0,
-        ) => {
-          ctx.save()
-          ctx.translate(pos[0], pos[1])
-          ctx.rotate(-rot)
-          ctx.beginPath()
-          ctx.arc(0, 0, r, 0, Math.PI * 2)
-          ctx.fillStyle = col
-          ctx.globalAlpha = 0.85
-          ctx.fill()
-          ctx.lineWidth = 0.15
-          ctx.strokeStyle = '#111827'
-          ctx.stroke()
-          ctx.restore()
+          withSeatAnim(ctx, 'mainplate', [0, 0], now, () => {
+            ctx.beginPath()
+            ctx.arc(0, 0, 13.7, 0, Math.PI * 2)
+            ctx.fillStyle =
+              updated.activeCaliberId === 'cb_160r'
+                ? '#C98F7E'
+                : updated.theme === 'dark'
+                  ? '#1F242D'
+                  : '#E2E8F0'
+            ctx.fill()
+            ctx.lineWidth = 0.22
+            ctx.strokeStyle = palette.bridge
+            ctx.stroke()
+          })
         }
 
         if (installed.has('barrel')) {
-          drawDisc(
-            CB216_LAYOUT.barrel,
-            CB216_LAYOUT.radii.barrelOuter,
-            palette.barrel,
-            pose.barrelAngleRad,
-          )
+          withSeatAnim(ctx, 'barrel', CB216_LAYOUT.barrel, now, () => {
+            const bRadius =
+              CB216_LAYOUT.radii.barrelOuter *
+              (updated.activeCaliberId === 'cb_160r' ? 1.14 : 1)
+            drawGear(ctx, CB216_LAYOUT.barrel[0], CB216_LAYOUT.barrel[1], bRadius, 72, pose.barrelAngleRad, palette.barrel, 0)
+            if (updated.activeCaliberId === 'cb_252') {
+              drawGear(ctx, 3.8, -6.2, CB216_LAYOUT.radii.barrelOuter * 0.78, 72, pose.barrel2AngleRad, palette.barrel, 0)
+            }
+          })
         }
         if (installed.has('gear_train')) {
-          drawDisc(CB216_LAYOUT.center, CB216_LAYOUT.radii.centerPitch, palette.centerWheel, pose.centerWheelAngleRad)
-          drawDisc(CB216_LAYOUT.third, CB216_LAYOUT.radii.thirdPitch, palette.thirdWheel, pose.thirdWheelAngleRad)
-          drawDisc(CB216_LAYOUT.fourth, CB216_LAYOUT.radii.fourthPitch, palette.fourthWheel, pose.fourthWheelAngleRad)
-          drawDisc(CB216_LAYOUT.escape, CB216_LAYOUT.radii.escapeOuter, palette.escapeWheel, pose.escapeWheelAngleRad)
+          withSeatAnim(ctx, 'gear_train', CB216_LAYOUT.center, now, () => {
+            drawGear(ctx, CB216_LAYOUT.center[0], CB216_LAYOUT.center[1], CB216_LAYOUT.radii.centerPitch, 64, pose.centerWheelAngleRad, palette.centerWheel, 5)
+            drawGear(ctx, CB216_LAYOUT.third[0], CB216_LAYOUT.third[1], CB216_LAYOUT.radii.thirdPitch, 60, pose.thirdWheelAngleRad, palette.thirdWheel, 5)
+            drawGear(ctx, CB216_LAYOUT.fourth[0], CB216_LAYOUT.fourth[1], CB216_LAYOUT.radii.fourthPitch, 84, pose.fourthWheelAngleRad, palette.fourthWheel, 5)
+            if (updated.activeCaliberId !== 'cb_eg72') {
+              drawGear(ctx, CB216_LAYOUT.escape[0], CB216_LAYOUT.escape[1], CB216_LAYOUT.radii.escapeOuter, 15, pose.escapeWheelAngleRad, palette.escapeWheel, 3)
+            }
+          })
         }
         if (installed.has('train_bridge')) {
-          ctx.fillStyle = palette.bridge
-          ctx.globalAlpha = 0.38
-          ctx.fillRect(-5, -6, 12, 10)
-          ctx.globalAlpha = 1
+          withSeatAnim(ctx, 'train_bridge', [0, -1], now, () => {
+            ctx.fillStyle =
+              updated.activeCaliberId === 'cb_160r'
+                ? 'rgba(221, 160, 142, 0.34)'
+                : updated.theme === 'dark'
+                  ? 'rgba(148, 163, 184, 0.25)'
+                  : 'rgba(100, 116, 139, 0.25)'
+            ctx.strokeStyle = palette.bridge
+            ctx.lineWidth = 0.2
+            ctx.beginPath()
+            ctx.roundRect(-6.8, -7.8, 13.6, 10.6, 2.8)
+            ctx.fill()
+            ctx.stroke()
+          })
+        }
+        if (installed.has('ratchet_click')) {
+          withSeatAnim(ctx, 'ratchet_click', CB216_LAYOUT.barrel, now, () => {
+            drawGear(ctx, CB216_LAYOUT.barrel[0], CB216_LAYOUT.barrel[1], 3.1, 36, pose.ratchetAngleRad, palette.ratchet, 0)
+          })
+        }
+        if (installed.has('keyless_works')) {
+          withSeatAnim(ctx, 'keyless_works', [-10.5, 0], now, () => {
+            ctx.fillStyle = '#94A3B8'
+            ctx.fillRect(-12.2, -1.6, 3.6, 3.2)
+          })
         }
         if (installed.has('winding_stem')) {
-          ctx.fillStyle = palette.crown
-          ctx.fillRect(-15.5, -1.2, 6, 2.4)
+          withSeatAnim(ctx, 'winding_stem', [-14.2, 0], now, () => {
+            ctx.fillStyle = palette.crown
+            ctx.fillRect(-15.8, -0.45, 5.8, 0.9)
+            ctx.fillRect(-16.6, -1.45, 1.3, 2.9)
+          })
         }
         if (installed.has('pallet_fork')) {
-          ctx.save()
-          ctx.translate(CB216_LAYOUT.pallet[0], CB216_LAYOUT.pallet[1])
-          ctx.rotate(-pose.palletForkAngleRad)
-          ctx.strokeStyle = palette.palletFork
-          ctx.lineWidth = 0.4
-          ctx.beginPath()
-          ctx.moveTo(-3.5, 0)
-          ctx.lineTo(1.2, 0.8)
-          ctx.moveTo(0, 0)
-          ctx.lineTo(1.2, -0.8)
-          ctx.stroke()
-          ctx.restore()
-        }
-        if (installed.has('balance_assembly')) {
-          ctx.save()
-          ctx.translate(CB216_LAYOUT.balance[0], CB216_LAYOUT.balance[1])
-          ctx.rotate(isRunningLive ? -pose.balanceWheelAngleRad : 0.32)
-          ctx.beginPath()
-          ctx.arc(0, 0, 4.2, 0, Math.PI * 2)
-          ctx.lineWidth = 0.55
-          ctx.strokeStyle = palette.balanceWheel
-          ctx.stroke()
-          ctx.restore()
-        }
-        if (installed.has('rotor')) {
-          ctx.save()
-          ctx.rotate(-pose.rotorAngleRad)
-          ctx.beginPath()
-          ctx.arc(0, 0, 12.6, -Math.PI * 0.45, Math.PI * 0.45)
-          ctx.arc(0, 0, 1.8, Math.PI * 0.45, -Math.PI * 0.45, true)
-          ctx.closePath()
-          ctx.fillStyle = palette.rotor
-          ctx.globalAlpha = 0.3
-          ctx.fill()
-          ctx.restore()
-        }
-        if (updated.activeCaliberId === 'cb_eg72') {
-          if (installed.has('glide_wheel')) {
+          withSeatAnim(ctx, 'pallet_fork', CB216_LAYOUT.pallet, now, () => {
             ctx.save()
-            ctx.translate(2.8, 6.8)
-            ctx.rotate(-pose.glideWheelAngleRad)
-            ctx.strokeStyle = '#7CC4FA'
-            ctx.lineWidth = 0.4
+            ctx.translate(CB216_LAYOUT.pallet[0], CB216_LAYOUT.pallet[1])
+            ctx.rotate(-pose.palletForkAngleRad)
+            ctx.strokeStyle = palette.palletFork
+            ctx.lineWidth = 0.42
             ctx.beginPath()
-            ctx.arc(0, 0, 1.9, 0, Math.PI * 2)
+            ctx.moveTo(-3.5, 0)
+            ctx.lineTo(1.2, 0.8)
+            ctx.moveTo(0, 0)
+            ctx.lineTo(1.2, -0.8)
             ctx.stroke()
             ctx.restore()
+          })
+        }
+        if (installed.has('pallet_cock')) {
+          withSeatAnim(ctx, 'pallet_cock', CB216_LAYOUT.pallet, now, () => {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.35)'
+            ctx.fillRect(CB216_LAYOUT.pallet[0] - 1.5, CB216_LAYOUT.pallet[1] - 1.2, 3.0, 2.4)
+          })
+        }
+        if (installed.has('balance_assembly')) {
+          withSeatAnim(ctx, 'balance_assembly', CB216_LAYOUT.balance, now, () => {
+            ctx.save()
+            ctx.translate(CB216_LAYOUT.balance[0], CB216_LAYOUT.balance[1])
+            ctx.rotate(isRunningLive ? -pose.balanceWheelAngleRad : 0.32)
+            ctx.beginPath()
+            ctx.arc(0, 0, 4.2, 0, Math.PI * 2)
+            ctx.lineWidth = 0.55
+            ctx.strokeStyle = palette.balanceWheel
+            ctx.stroke()
+            for (let sp = 0; sp < 3; sp += 1) {
+              const a = (sp * Math.PI * 2) / 3
+              ctx.beginPath()
+              ctx.moveTo(0, 0)
+              ctx.lineTo(Math.cos(a) * 4.2, Math.sin(a) * 4.2)
+              ctx.lineWidth = 0.25
+              ctx.stroke()
+            }
+            ctx.restore()
+
+            ctx.save()
+            ctx.translate(CB216_LAYOUT.balance[0], CB216_LAYOUT.balance[1])
+            ctx.beginPath()
+            for (let i = 0; i <= 80; i += 1) {
+              const t = i / 80
+              const a = t * 4 * Math.PI * 2
+              const r = (0.4 + 1.8 * t) * pose.hairspringScale
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+            }
+            ctx.lineWidth = 0.14
+            ctx.strokeStyle = palette.hairspring
+            ctx.stroke()
+            ctx.restore()
+          })
+        }
+        if (installed.has('magic_lever')) {
+          withSeatAnim(ctx, 'magic_lever', [-1.8, -7.2], now, () => {
+            if (updated.activeCaliberId === 'cb_288' || updated.activeCaliberId === 'cb_252') {
+              drawGear(ctx, -2.9, -7.4, 1.5, 22, pose.reversingWheel1AngleRad, '#E11D48', 0)
+              drawGear(ctx, 0.0, -7.7, 1.5, 22, pose.reversingWheel2AngleRad, '#E11D48', 0)
+            } else {
+              ctx.strokeStyle = '#6D9C37'
+              ctx.lineWidth = 0.42
+              ctx.beginPath()
+              ctx.moveTo(-4.0, -5.8)
+              ctx.lineTo(-1.2, -3.5)
+              ctx.lineTo(-4.4, -2.0)
+              ctx.stroke()
+            }
+          })
+        }
+        if (updated.activeCaliberId === 'cb_eg72') {
+          if (installed.has('reserve_diff')) {
+            withSeatAnim(ctx, 'reserve_diff', [-5.2, 2.2], now, () => {
+              drawGear(ctx, -5.2, 2.2, 2.1, 36, pose.barrelAngleRad * 0.8, '#D3A832', 4)
+            })
+          }
+          if (installed.has('glide_wheel')) {
+            withSeatAnim(ctx, 'glide_wheel', [2.8, 6.8], now, () => {
+              ctx.save()
+              ctx.translate(2.8, 6.8)
+              ctx.rotate(-pose.glideWheelAngleRad)
+              ctx.strokeStyle = '#7CC4FA'
+              ctx.lineWidth = 0.42
+              ctx.beginPath()
+              ctx.arc(0, 0, 1.9, 0, Math.PI * 2)
+              ctx.stroke()
+              for (let k = 0; k < 3; k += 1) {
+                const ang = (k * Math.PI * 2) / 3
+                ctx.beginPath()
+                ctx.moveTo(0, 0)
+                ctx.lineTo(Math.cos(ang) * 1.9, Math.sin(ang) * 1.9)
+                ctx.stroke()
+              }
+              ctx.restore()
+            })
           }
           if (installed.has('em_brake_coil')) {
-            ctx.beginPath()
-            ctx.arc(2.8, 6.8, 3.2, -0.3, Math.PI + 0.3)
-            ctx.strokeStyle = '#B87333'
-            ctx.lineWidth = 1.15
-            ctx.stroke()
+            withSeatAnim(ctx, 'em_brake_coil', [2.8, 6.8], now, () => {
+              ctx.beginPath()
+              ctx.arc(2.8, 6.8, 3.2, -0.3, Math.PI + 0.3)
+              ctx.strokeStyle = '#B87333'
+              ctx.lineWidth = 1.15
+              ctx.stroke()
+            })
           }
           if (installed.has('quartz_flex_ic')) {
-            ctx.fillStyle = '#D4AF63'
-            ctx.fillRect(-3.6, 6.0, 3.2, 2.2)
+            withSeatAnim(ctx, 'quartz_flex_ic', [-2.0, 7.1], now, () => {
+              ctx.fillStyle = '#D4AF63'
+              ctx.fillRect(-3.6, 6.0, 3.2, 2.2)
+            })
           }
+        }
+        if (installed.has('rotor')) {
+          withSeatAnim(ctx, 'rotor', [0, 0], now, () => {
+            ctx.save()
+            if (updated.activeCaliberId === 'cb_160r') ctx.translate(2.4, -1.8)
+            ctx.rotate(-pose.rotorAngleRad)
+            ctx.beginPath()
+            if (updated.activeCaliberId === 'cb_33u') {
+              ctx.arc(0, 0, 12.8, -Math.PI * 0.45, Math.PI * 0.45)
+              ctx.arc(0, 0, 10.4, Math.PI * 0.45, -Math.PI * 0.45, true)
+            } else {
+              const rOuter = updated.activeCaliberId === 'cb_160r' ? 9.6 : 12.6
+              ctx.arc(0, 0, rOuter, -Math.PI * 0.45, Math.PI * 0.45)
+              ctx.arc(0, 0, 1.8, Math.PI * 0.45, -Math.PI * 0.45, true)
+            }
+            ctx.closePath()
+            ctx.fillStyle = palette.rotor
+            ctx.globalAlpha = 0.34
+            ctx.fill()
+            ctx.restore()
+          })
         }
         if (installed.has('case_caseback')) {
-          ctx.beginPath()
-          ctx.arc(0, 0, 16.5, 0, Math.PI * 2)
-          ctx.lineWidth = 1.6
-          ctx.strokeStyle = '#94A3B8'
-          ctx.stroke()
-        }
-
-        if (a.buildMode === 'guided') {
-          const next = getNextValidSteps(a.installedPartIds, updated.activeCaliberId)[0]
-          if (next) {
-            const pulse = 0.45 + 0.35 * Math.sin(now * 0.006)
+          withSeatAnim(ctx, 'case_caseback', [0, 0], now, () => {
             ctx.beginPath()
-            ctx.arc(next.targetPos[0], next.targetPos[2], 2.5, 0, Math.PI * 2)
-            ctx.strokeStyle = '#7CC4FA'
-            ctx.globalAlpha = pulse
-            ctx.lineWidth = 0.35
+            ctx.arc(0, 0, 16.5, 0, Math.PI * 2)
+            ctx.lineWidth = 1.6
+            ctx.strokeStyle = '#94A3B8'
             ctx.stroke()
-            ctx.globalAlpha = 1
-          }
+          })
         }
+      }
 
-        if (a.buildMode === 'expert') {
-          for (const st of calSteps) {
-            if (st.oilCheckpoint && installed.has(st.id) && !installed.has(st.oilCheckpoint.coveredByStepId)) {
-              const cp = st.oilCheckpoint
-              const oiled = a.oiledCheckpointIds.includes(cp.id)
-              const wrong = oiled && a.oilApplications[cp.id] !== cp.recommendedOil
-              ctx.beginPath()
-              ctx.arc(cp.jewelPos2D[0], cp.jewelPos2D[1], 0.85, 0, Math.PI * 2)
-              ctx.fillStyle = !oiled ? '#DA8C9C' : wrong ? '#F59E0B' : '#10B981'
-              ctx.fill()
-            }
-            if (st.screwCheckpoint && installed.has(st.id) && !installed.has(st.screwCheckpoint.coveredByStepId)) {
-              const sc = st.screwCheckpoint
-              const tightened = a.tightenedScrewIds.includes(sc.id)
-              ctx.beginPath()
-              ctx.arc(sc.screwPos2D[0], sc.screwPos2D[1], 0.65, 0, Math.PI * 2)
-              ctx.fillStyle = tightened ? '#10B981' : '#7CC4FA'
-              ctx.fill()
-            }
+      // Guided Next-Step Dashed Pulse Target (plus Expanding Lock Ring after Recent Seat)
+      if (a.lastSeatEvent && now - a.lastSeatEvent.nonce * 0 < 9e15) {
+        const lastId = a.lastSeatEvent.stepId
+        const seatedAt = seatTimesRef.current.get(lastId)
+        if (seatedAt !== undefined && now - seatedAt < 480) {
+          const ringT = (now - seatedAt) / 480
+          ctx.beginPath()
+          ctx.arc(
+            a.lastSeatEvent.pos[0],
+            a.lastSeatEvent.pos[2],
+            1.6 + ringT * 2.8,
+            0,
+            Math.PI * 2,
+          )
+          ctx.strokeStyle = '#C8A96A'
+          ctx.globalAlpha = (1 - ringT) * 0.85
+          ctx.lineWidth = 0.28
+          ctx.stroke()
+          ctx.globalAlpha = 1
+        }
+      }
+
+      if (a.buildMode === 'guided') {
+        const next = getNextValidSteps(a.installedPartIds, updated.activeCaliberId)[0]
+        if (next) {
+          const pulse = 0.45 + 0.4 * Math.sin(now * 0.0065)
+          ctx.save()
+          ctx.setLineDash([0.7, 0.45])
+          ctx.beginPath()
+          ctx.arc(next.targetPos[0], next.targetPos[2], 2.75, 0, Math.PI * 2)
+          ctx.strokeStyle = '#7CC4FA'
+          ctx.globalAlpha = pulse
+          ctx.lineWidth = 0.36
+          ctx.stroke()
+          ctx.setLineDash([])
+          ctx.restore()
+        }
+      }
+
+      if (a.buildMode === 'expert') {
+        for (const st of calSteps) {
+          if (st.oilCheckpoint && installed.has(st.id) && !installed.has(st.oilCheckpoint.coveredByStepId)) {
+            const cp = st.oilCheckpoint
+            const oiled = a.oiledCheckpointIds.includes(cp.id)
+            const wrong = oiled && a.oilApplications[cp.id] !== cp.recommendedOil
+            ctx.beginPath()
+            ctx.arc(cp.jewelPos2D[0], cp.jewelPos2D[1], 0.88, 0, Math.PI * 2)
+            ctx.fillStyle = !oiled ? '#DA8C9C' : wrong ? '#F59E0B' : '#10B981'
+            ctx.fill()
+          }
+          if (st.screwCheckpoint && installed.has(st.id) && !installed.has(st.screwCheckpoint.coveredByStepId)) {
+            const sc = st.screwCheckpoint
+            const tightened = a.tightenedScrewIds.includes(sc.id)
+            ctx.beginPath()
+            ctx.arc(sc.screwPos2D[0], sc.screwPos2D[1], 0.68, 0, Math.PI * 2)
+            ctx.fillStyle = tightened ? '#10B981' : '#7CC4FA'
+            ctx.fill()
           }
         }
       }
@@ -1358,13 +1711,13 @@ function BenchSchematic2D({ reason }: { reason: string }) {
     if (a.buildMode === 'expert') {
       for (const st of calSteps) {
         if (st.oilCheckpoint && installed.has(st.id) && !installed.has(st.oilCheckpoint.coveredByStepId)) {
-          if (Math.hypot(mx - st.oilCheckpoint.jewelPos2D[0], mz - st.oilCheckpoint.jewelPos2D[1]) <= 1.3) {
+          if (Math.hypot(mx - st.oilCheckpoint.jewelPos2D[0], mz - st.oilCheckpoint.jewelPos2D[1]) <= 1.35) {
             state.attemptOilPoint(st.oilCheckpoint.id)
             return
           }
         }
         if (st.screwCheckpoint && installed.has(st.id) && !installed.has(st.screwCheckpoint.coveredByStepId)) {
-          if (Math.hypot(mx - st.screwCheckpoint.screwPos2D[0], mz - st.screwCheckpoint.screwPos2D[1]) <= 1.3) {
+          if (Math.hypot(mx - st.screwCheckpoint.screwPos2D[0], mz - st.screwCheckpoint.screwPos2D[1]) <= 1.35) {
             state.attemptTightenScrew(st.screwCheckpoint.id)
             return
           }
@@ -1374,7 +1727,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
 
     if (a.buildMode === 'guided') {
       const next = getNextValidSteps(a.installedPartIds, state.activeCaliberId)[0]
-      if (next && Math.hypot(mx - next.targetPos[0], mz - next.targetPos[2]) <= 4.2) {
+      if (next && Math.hypot(mx - next.targetPos[0], mz - next.targetPos[2]) <= 4.5) {
         state.attemptInstallPart(next.id)
       }
     }
@@ -1387,7 +1740,7 @@ function BenchSchematic2D({ reason }: { reason: string }) {
         onClick={handleCanvasClick}
         className="block h-full w-full cursor-pointer"
       />
-      <div className="pointer-events-none absolute top-14 right-3 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] text-[var(--wl-text-muted)] backdrop-blur">
+      <div className="pointer-events-none absolute bottom-16 right-3 z-10 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] text-[var(--wl-text-muted)] backdrop-blur">
         2D Bench Mode — {reason}
       </div>
     </div>
@@ -1598,7 +1951,7 @@ export function AssemblyBench() {
 
               {(
                 [
-                  ['full_caliber', 'Full Caliber'],
+                  ['full_caliber', 'Full Calibre'],
                   ['ten_min_service', '10-Min Service'],
                 ] as Array<[AssemblyPresetId, string]>
               ).map(([preset, label]) => (
@@ -1782,10 +2135,10 @@ export function AssemblyBench() {
               <button
                 type="button"
                 onClick={() => setInfoCardCollapsed(true)}
-                className="text-[11px] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+                className="rounded p-0.5 text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]"
                 aria-label="Minimize part info card"
               >
-                ✕
+                <X className="h-4 w-4" strokeWidth={2} />
               </button>
             </div>
 
@@ -2211,8 +2564,7 @@ export function AssemblyBench() {
             <div className="space-y-2.5">
               {assembly.diagnostics.length === 0 ? (
                 <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-4 text-center text-xs text-[var(--wl-text-muted)]">
-                  No mechanical faults logged. Keep jewels clean, match Oiler A (Light) vs.
-                  Oiler B (Heavy) viscosity, and seat the Pallet Fork before the Balance Assembly.
+                  {getEmptyDiagnosticsGuidance(activeCaliberId)}
                 </div>
               ) : (
                 assembly.diagnostics.map((diag) => (

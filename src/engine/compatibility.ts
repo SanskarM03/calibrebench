@@ -113,7 +113,7 @@ export function evaluateDesignCompatibility(
       id: 'case_movement_cavity',
       severity: 'error',
       pair: ['case', 'movement'],
-      title: 'Caliber Exceeds Rectangular Cavity Width',
+      title: 'Calibre Exceeds Rectangular Cavity Width',
       detail: `${m.name} (Ø ${mDia.toFixed(1)} mm) exceeds ${c.name} cavity width (${cW.toFixed(1)} mm) by ${deficit} mm.`,
       actualValue: `Ø ${mDia.toFixed(1)} mm`,
       limitValue: `≤ ${cW.toFixed(1)} mm width`,
@@ -131,7 +131,7 @@ export function evaluateDesignCompatibility(
       title:
         diag > cDia
           ? 'Rectangular Movement Diagonal Exceeds Round Cavity'
-          : 'Rectangular Caliber Needs Round Spacer Ring',
+          : 'Rectangular Calibre Needs Round Spacer Ring',
       detail:
         diag > cDia
           ? `${mW.toFixed(1)} × ${mL.toFixed(1)} mm diagonal (${diag.toFixed(1)} mm) exceeds Ø ${cDia.toFixed(1)} mm cavity.`
@@ -300,7 +300,7 @@ export function evaluateDesignCompatibility(
       title: 'Open-Heart Aperture Requires Round Automatic',
       detail: `Open-Heart Onyx frames the 6 o'clock oscillating balance wheel and cannot pair with ${m.name} / ${c.shape} case.`,
       actualValue: `${d.name} + ${m.name}`,
-      limitValue: 'Round Automatic caliber',
+      limitValue: 'Round Automatic calibre',
       fixHint: 'Pair Open-Heart Onyx with CB-216 / High-Beat Auto inside a Round case.',
     })
   }
@@ -326,7 +326,7 @@ export function evaluateDesignCompatibility(
       id: 'hand_pinion_fit',
       severity: 'warning',
       pair: ['movement', 'hands'],
-      title: 'Seconds Hand Enabled on 2-Hand Caliber',
+      title: 'Seconds Hand Enabled on 2-Hand Calibre',
       detail: `${m.name} has no seconds pinion post (2-hand dress architecture).`,
       actualValue: '3-hand stack',
       limitValue: '2-hand (Hour + Min only)',
@@ -502,7 +502,7 @@ export function evaluateDesignCompatibility(
       severity: 'warning',
       pair: ['movement', 'dial'],
       title: 'Date Aperture Inactive on 2-Hand Quartz',
-      detail: `${m.name} is configured as a dateless 2-hand dress caliber.`,
+      detail: `${m.name} is configured as a dateless 2-hand dress calibre.`,
       actualValue: 'Date ON',
       limitValue: 'No-Date Dial',
       fixHint: 'Turn Date Window OFF for clean Brancard symmetry.',

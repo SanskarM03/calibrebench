@@ -12,7 +12,17 @@ import {
 import { Canvas, type RootState } from '@react-three/fiber'
 import * as THREE from 'three'
 
+export function detectForced2DMode(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return new URLSearchParams(window.location.search).get('render') === '2d'
+  } catch {
+    return false
+  }
+}
+
 export function detectWebGLAvailability(): boolean {
+  if (detectForced2DMode()) return false
   if (typeof document === 'undefined') return false
   try {
     const canvas = document.createElement('canvas')
@@ -79,6 +89,7 @@ export function WebGLViewportGuard({
   renderFallback,
   children,
 }: WebGLViewportGuardProps) {
+  const [forced2D] = useState<boolean>(() => detectForced2DMode())
   const [webglCapable] = useState<boolean>(() => detectWebGLAvailability())
   const [webglFailed, setWebglFailed] = useState(false)
 
@@ -86,7 +97,11 @@ export function WebGLViewportGuard({
     return (
       <>
         {renderFallback(
-          webglFailed ? 'WebGL context lost' : 'WebGL unavailable',
+          forced2D
+            ? '2D mode (?render=2d)'
+            : webglFailed
+              ? 'WebGL context lost'
+              : 'WebGL unavailable',
         )}
       </>
     )

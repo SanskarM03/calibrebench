@@ -618,7 +618,7 @@ export function evaluateNodeGraph(doc: NodeGraphDocument): GraphEvaluationResult
           severity: 'error',
           nodeId: caseNode.id,
           title: 'Compiled Movement Exceeds Case Cavity Ø',
-          detail: `Estimated caliber Ø ${estimatedDiameterMm} mm exceeds ${caseMeta.name} cavity Ø ${cDia} mm.`,
+          detail: `Estimated calibre Ø ${estimatedDiameterMm} mm exceeds ${caseMeta.name} cavity Ø ${cDia} mm.`,
           fixHint: 'Choose a larger Case Silhouette (Round 40 / Wave 41 / Dome 47) or remove Orbital Tourbillon / Twin Barrel.',
         })
       }
@@ -632,7 +632,7 @@ export function evaluateNodeGraph(doc: NodeGraphDocument): GraphEvaluationResult
         severity: 'error',
         nodeId: caseNode.id,
         title: 'Vertical Stack Exceeds Case Inner Height',
-        detail: `Stack ${totalStackMm} mm (caliber ${estimatedHeightMm} mm + dial/hands) exceeds ${caseMeta.name} inner height ${caseMeta.innerHeightMm} mm.`,
+        detail: `Stack ${totalStackMm} mm (calibre ${estimatedHeightMm} mm + dial/hands) exceeds ${caseMeta.name} inner height ${caseMeta.innerHeightMm} mm.`,
         fixHint: 'Pick a deeper case (Field 40 / Diver 41 / Dome 47) or remove high components.',
       })
     }
@@ -709,7 +709,7 @@ export function evaluateNodeGraph(doc: NodeGraphDocument): GraphEvaluationResult
 
   const previewSpec: CustomWatchBlueprint = {
     id: `cb_node_${doc.templateId || 'custom'}`,
-    name: outputNode?.config.label || 'Custom Node Caliber',
+    name: outputNode?.config.label || 'Custom Node Calibre',
     sourceTemplateId: doc.templateId,
     engineType,
     isMechanical: engineType === 'mechanical' || engineType === 'spring_drive',

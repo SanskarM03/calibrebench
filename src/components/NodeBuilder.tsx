@@ -187,6 +187,7 @@ export function NodeBuilder() {
   const toggleChrono = useWatchStore((s) => s.toggleChrono)
   const resetChrono = useWatchStore((s) => s.resetChrono)
   const sendBlueprintToTestLab = useWatchStore((s) => s.sendBlueprintToTestLab)
+  const setActiveNodeGraphTitle = useWatchStore((s) => s.setActiveNodeGraphTitle)
 
   const [graph, setGraph] = useState<NodeGraphDocument>(() => loadInitialGraph())
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('split')
@@ -237,6 +238,22 @@ export function NodeBuilder() {
       // Ignore storage quota errors
     }
   }, [graph])
+
+  // Sync active Node Builder template/graph name with global header status pill
+  const resolvedGraphTitle = useMemo(() => {
+    const matchedTpl = NODE_STARTER_TEMPLATES.find((t) => t.id === graph.templateId)
+    if (matchedTpl && graph.templateId !== 'blank') return matchedTpl.label
+    const outLabel = (
+      graph.nodes.find((n) => n.kind === 'watch_output')?.config as
+        | { label?: string }
+        | undefined
+    )?.label
+    return outLabel?.trim() || 'Custom Blueprint'
+  }, [graph])
+
+  useEffect(() => {
+    setActiveNodeGraphTitle(resolvedGraphTitle)
+  }, [resolvedGraphTitle, setActiveNodeGraphTitle])
 
   const evaluation = useMemo(() => evaluateNodeGraph(graph), [graph])
   const { previewSpec, blueprint, status, diagnostics, activeEdgeIds, brokenEdgeIds, nodeStatus, computedStages, metrics } = evaluation
@@ -817,7 +834,7 @@ export function NodeBuilder() {
             }`}
           >
             <Code2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">&lt;/&gt; Blueprint</span>
+            <span className="hidden sm:inline">Blueprint</span>
           </button>
 
           <button

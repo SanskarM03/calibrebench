@@ -17,7 +17,7 @@
 3. **Design (`CustomStudio`)** — Custom round, diver, fluted, ultra-thin, and rectangular brancard configurator with deterministic millimeter fit validation, live 1024×1024 PNG signature upload & metallic foil tinting, curved dial text, Night Lume check, and exhibition caseback view.
 4. **Test (`TestSuite`)** — Acoustic simulated Timegrapher oscilloscope, 6-position testing & Balance Cock regulation, 48-hour / 7-day power-reserve wear simulator, ISO ID-1 credit-card calibrated 1:1 wrist fit studio, and downloadable `1600×1000` Atelier Certificate PNG + JSON Dossier.
 
-## Included Calibers (10 CB-Series Models)
+## Included Calibres (10 CB-Series Models)
 
 1. **CB-216 Standard Auto** — Bidirectional Twin-Pawl Lever automatic (`21,600 vph / 3 Hz`, ~41 h reserve)
 2. **CB-252 Twin-Barrel Dual-Impulse** — Twin-barrel Dual-Impulse 3-Tier precision automatic (`25,200 vph / 3.5 Hz`, silicon hairspring, ~60 h)

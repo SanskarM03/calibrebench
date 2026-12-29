@@ -608,7 +608,7 @@ export const ASSEMBLY_STEPS: AssemblyStepDef[] = [
     consequenceIfSkippedOrWrong:
       'Uncased or unsealed movement exposes oiled ruby jewels to dust ingress and moisture.',
     shortTip: 'Seat the movement into the 316L case housing and torque down the exhibition caseback with the Case Opener.',
-    summary: '316L stainless mid-case, rubber O-ring gasket, and sapphire exhibition crystal protecting the caliber.',
+    summary: '316L stainless mid-case, rubber O-ring gasket, and sapphire exhibition crystal protecting the calibre.',
     materialSpec: '316L stainless steel · Synthetic O-ring · Sapphire exhibition glass',
     whyItMatters: 'A dry or pinched gasket compromises water resistance and admits microscopic lint into the hairspring.',
     funFact: 'Exhibition sapphire crystals rate 9 on the Mohs hardness scale—virtually scratch-proof except against diamond.',
@@ -715,7 +715,7 @@ function buildCBQ10Steps(): AssemblyStepDef[] {
       summary: 'Lightweight insulator chassis isolating the PCB traces and coin battery.',
       materialSpec: 'Polyamide dielectric carrier + stamped nickel steel · Ø 25.6 mm',
       whyItMatters: 'Prevents shorting the silver-oxide + and - planes across steel pillars.',
-      funFact: 'Caliber CB-Q10 achieves a slim 2.60 mm profile by embedding parts into molded pockets.',
+      funFact: 'Calibre CB-Q10 achieves a slim 2.60 mm profile by embedding parts into molded pockets.',
       colorHex: '#334155',
     },
     {
@@ -1610,7 +1610,7 @@ export function getAssemblyStepsForCaliber(
         name: 'Ultra-Thin 3.30 mm CB-33U CNC Mainplate',
         shortName: '3.3mm Mainplate',
         materialSpec: 'Ultra-slim Ø 26.0 × 3.30 mm rhodium brass · Chamfered jewel sinks',
-        summary: 'Razor-slim Ø 26.0 mm chassis compressed into just 3.30 mm total caliber height.',
+        summary: 'Razor-slim Ø 26.0 mm chassis compressed into just 3.30 mm total calibre height.',
       },
       gear_train: {
         name: 'Ultra-Thin Compressed 28,800 vph Train',
@@ -1644,7 +1644,7 @@ export function getAssemblyStepsForCaliber(
         name: '18k Solid Rose Gold Five-Day Mainplate',
         shortName: '18k Gold Plate',
         materialSpec: 'Solid 18k rose gold (#DDA08E) · Circular graining · Ø 30.8 mm',
-        summary: 'Warm 18k solid rose gold mainplate unique to the CB-160R Five-Day atelier caliber.',
+        summary: 'Warm 18k solid rose gold mainplate unique to the CB-160R Five-Day atelier calibre.',
       },
       barrel: {
         name: '1-Meter Long 160-Hour Five-Day Mainspring Barrel',

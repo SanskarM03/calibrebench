@@ -4,7 +4,7 @@
  */
 
 import { getAssemblyStepsForCaliber } from '../data/assemblySteps'
-import { findCaliber } from '../data/calibers'
+import { findCaliber, formatJewels } from '../data/calibers'
 import {
   findBezel,
   findCase,
@@ -722,7 +722,7 @@ export function exportCertificatePng(opts: {
   ctx.fillText(
     compatibility.errors === 0
       ? `✓ Fit Check Verified (${compatibility.warnings} warnings)`
-      : `✕ ${compatibility.errors} Fit Conflicts Flagged`,
+      : `! ${compatibility.errors} Fit Conflicts Flagged`,
     308,
     830,
   )
@@ -855,7 +855,7 @@ export function exportCertificatePng(opts: {
   ctx.fillText('MOVEMENT & DESIGN SPECIFICATIONS', 604, 466)
 
   const specLines: Array<[string, string]> = [
-    ['Caliber', bp ? `${bp.name} · Ø ${bp.estimatedDiameterMm}×${bp.estimatedHeightMm} mm` : `${calSpec.shortName} · ${calSpec.jewels} Jewels`],
+    ['Calibre', bp ? `${bp.name} · Ø ${bp.estimatedDiameterMm}×${bp.estimatedHeightMm} mm` : `${calSpec.shortName} · ${formatJewels(calSpec.jewels)}`],
     ['Spec Class', `${calSpec.specName} (${calSpec.toleranceSecPerDay.min}/${calSpec.toleranceSecPerDay.max >= 0 ? '+' : ''}${calSpec.toleranceSecPerDay.max} s/d)`],
     ['Case & Finish', `${caseItem.name} (${caseFinish.name})`],
     ['Dial / Index', `${dialMeta.name} (${bp ? bp.indexStyle : state.design.indexStyle})`],

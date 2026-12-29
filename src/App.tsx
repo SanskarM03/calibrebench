@@ -26,11 +26,17 @@ const NAV_TABS: Array<{
 
 export function App() {
   const activeTab = useWatchStore((s) => s.activeTab)
+  const buildSubMode = useWatchStore((s) => s.buildSubMode)
+  const activeNodeGraphTitle = useWatchStore((s) => s.activeNodeGraphTitle)
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const theme = useWatchStore((s) => s.theme)
   const setActiveTab = useWatchStore((s) => s.setActiveTab)
   const toggleTheme = useWatchStore((s) => s.toggleTheme)
   const activeCal = findCaliber(activeCaliberId)
+  const headerContextLabel =
+    activeTab === 'build' && buildSubMode === 'node_builder'
+      ? `Node Builder · ${activeNodeGraphTitle || 'Custom Blueprint'}`
+      : activeCal.shortName
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -96,7 +102,7 @@ export function App() {
               CalibreBench
             </span>
             <span className="hidden md:inline text-[11px] font-medium text-[var(--wl-text-muted)]">
-              {activeCal.shortName} · Haute Horlogerie Simulator
+              {headerContextLabel} · Haute Horlogerie Simulator
             </span>
           </div>
         </div>

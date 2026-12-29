@@ -239,6 +239,7 @@ export interface WatchStoreState {
   materialMode: MaterialMode
   handFinish: HandFinishId
   hasCustomHandFinish: boolean
+  hasCustomDialText: boolean
   crystalGlassVisible: boolean
 
   // Master clock & movement simulation state
@@ -269,6 +270,7 @@ export interface WatchStoreState {
 
   // Active Build Mode (Phase 2 & 6) + Design Mode (Phase 3) + Test Lab slice (Phase 4)
   buildSubMode: BuildSubMode
+  activeNodeGraphTitle: string
   customBlueprint: CustomWatchBlueprint | null
   assembly: AssemblyStateSlice
   design: DesignStateSlice
@@ -277,6 +279,7 @@ export interface WatchStoreState {
   // Phase 1 & 6 Actions
   setActiveTab: (tab: CalibreBenchMode) => void
   setBuildSubMode: (subMode: BuildSubMode) => void
+  setActiveNodeGraphTitle: (title: string) => void
   sendBlueprintToTestLab: (blueprint: CustomWatchBlueprint) => void
   clearCustomBlueprint: () => void
   setActiveCaliber: (caliberId: LearnableCaliberId) => void
@@ -580,6 +583,16 @@ function upsertDiagnostic(
   return next
 }
 
+export function deriveDefaultDialTextLine2(caliberId: MasterCaliberId): string {
+  const cal = findCaliber(caliberId)
+  if (cal.id === 'cb_q02' || cal.id === 'cb_q10') return 'QUARTZ · 32,768 Hz'
+  if (cal.id === 'cb_hc5') return 'HYBRID CHRONO · 1/5 SEC'
+  if (cal.id === 'cb_eg72') return 'EM-GLIDE · SILENT'
+  if (cal.id === 'cb_ot4') return 'ORBITAL TOURBILLON'
+  const vphFormatted = cal.beatRateVph.toLocaleString('en-US')
+  return `AUTOMATIC · ${vphFormatted} VPH`
+}
+
 function createInitialDesignSlice(): DesignStateSlice {
   const diver = DESIGN_PRESETS.find((p) => p.id === 'cb_field_diver_40') ?? DESIGN_PRESETS[0]
   return {
@@ -608,7 +621,7 @@ function createInitialDesignSlice(): DesignStateSlice {
     },
     dialText: {
       line1: 'CALIBREBENCH',
-      line2: 'AUTOMATIC 21,600',
+      line2: deriveDefaultDialTextLine2('cb_216'),
       font: 'sans',
       size: 26,
       color: '#E8EEF5',
@@ -635,6 +648,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   materialMode: 'educational',
   handFinish: initialTheme === 'light' ? 'blued_steel' : 'rhodium_lume',
   hasCustomHandFinish: false,
+  hasCustomDialText: false,
   crystalGlassVisible: true,
 
   phase: INITIAL_PHASE_SECONDS,
@@ -665,6 +679,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   selectedPartId: 'balance_wheel',
 
   buildSubMode: 'assembly',
+  activeNodeGraphTitle: 'CB-216 Standard Auto',
   customBlueprint: null,
   assembly: createInitialAssemblySlice('guided', 'full_caliber', 'cb_216'),
 
@@ -698,6 +713,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   setActiveTab: (activeTab) => set({ activeTab }),
 
   setBuildSubMode: (buildSubMode) => set({ buildSubMode }),
+
+  setActiveNodeGraphTitle: (activeNodeGraphTitle) =>
+    set({ activeNodeGraphTitle }),
 
   sendBlueprintToTestLab: (blueprint) =>
     set((s) => {
@@ -741,21 +759,35 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           : cal.beatRateVph === 25200
             ? 25200
             : 21600
+      const nextDesign =
+        s.design.movementId !== 'cb_q02'
+          ? {
+              ...s.design,
+              movementId: caliberId,
+              dialText: s.hasCustomDialText
+                ? s.design.dialText
+                : {
+                    ...s.design.dialText,
+                    line1: 'CALIBREBENCH',
+                    line2: deriveDefaultDialTextLine2(caliberId),
+                  },
+            }
+          : s.design
       return {
         activeCaliberId: caliberId,
         beatRateVph: nextVph,
         selectedCaliber: nextVph === 28800 ? 'high_beat_28800' : 'cb_216a',
         beatCount: Math.floor(s.phase * getBeatsPerSecond(nextVph)),
+        selectedPartId: null,
         chronoRunning: caliberId === 'cb_hc5' ? s.chronoRunning : false,
+        chronoElapsedSeconds:
+          caliberId === 'cb_hc5' ? s.chronoElapsedSeconds : 0,
         assembly: createInitialAssemblySlice(
           s.assembly.buildMode,
           s.assembly.buildPreset,
           caliberId,
         ),
-        design:
-          s.design.movementId !== 'cb_q02'
-            ? { ...s.design, movementId: caliberId }
-            : s.design,
+        design: nextDesign,
         timegrapher: {
           ...s.timegrapher,
           liftAngleDeg: cal.liftAngleDeg || 52,
@@ -1438,7 +1470,7 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           message:
             warnMsg ??
             (allDone
-              ? `Complete ${findCaliber(calId).shortName} assembly sealed! Review your Caliber Build Summary.`
+              ? `Complete ${findCaliber(calId).shortName} assembly sealed! Review your Calibre Build Summary.`
               : a.buildMode === 'expert' && (step.oilCheckpoint || step.screwCheckpoint)
                 ? `Seated ${step.shortName}. ${step.screwCheckpoint ? 'Tighten screw with Screwdriver' : ''}${step.screwCheckpoint && step.oilCheckpoint ? ' & ' : ''}${step.oilCheckpoint ? `oil ${step.oilCheckpoint.label} (${getToolLabel(step.oilCheckpoint.recommendedOil)})` : ''}.`
                 : `Seated ${step.shortName}. Next: ${nextStep?.shortName ?? 'Complete'}.`),
@@ -1957,27 +1989,18 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             next.showDateWindow = m.id === 'cb_q10' || m.id === 'cb_eg72' ? next.showDateWindow : false
             if (!m.isMechanical) next.showDateMagnifier = false
           }
-          const line2ByCal: Record<MasterCaliberId, string> = {
-            cb_216: 'AUTOMATIC 21,600',
-            cb_252: 'DUAL-BARREL 25,200',
-            cb_288: 'CHRONOMETER 28,800',
-            cb_33u: 'ULTRA-THIN 28,800',
-            cb_160r: 'FIVE-DAY 160H',
-            cb_ot4: 'ORBITAL TOURBILLON',
-            cb_q10: 'QUARTZ 1 HZ · ~5 YR',
-            cb_hc5: 'HYBRID CHRONO 5 BPS',
-            cb_eg72: 'EM-GLIDE 72H',
-            cb_q02: 'QUARTZ DRESS',
-          }
-          next.dialText = {
-            ...next.dialText,
-            line2: line2ByCal[m.id] ?? 'AUTOMATIC 21,600',
+          if (!s.hasCustomDialText) {
+            next.dialText = {
+              ...next.dialText,
+              line1: 'CALIBREBENCH',
+              line2: deriveDefaultDialTextLine2(m.id),
+            }
           }
           next.autoMatchNotice = `Synced ${cal.shortName} · ${cal.reserveLabel} & ${m.handPostFamily.toUpperCase()} posts`
         }
       }
 
-      // In Compatible Only mode, keep dial profile, caliber, bezel, date & strap cleanly matched when switching case
+      // In Compatible Only mode, keep dial profile, calibre, bezel, date & strap cleanly matched when switching case
       if (partial.caseId && next.compatibleOnly) {
         const c = findCase(partial.caseId)
         const currentStrap = findStrap(next.strapId)
@@ -2004,7 +2027,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
             next.dialId = 'champagne_gilt'
           }
           next.handShape = 'dauphine'
-          next.dialText = { ...next.dialText, line2: 'QUARTZ DRESS' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_q02') }
+          }
           next.autoMatchNotice = 'Auto-matched Brancard 19.6×24.4 dial, Slim Quartz & 19 mm strap'
         } else if (c.id === 'case_rect_28') {
           next.dialSizeProfile = 'rect_21_6'
@@ -2025,7 +2050,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           ) {
             next.dialId = 'oxblood_lacquer'
           }
-          next.dialText = { ...next.dialText, line2: 'QUARTZ DRESS' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_q02') }
+          }
           next.autoMatchNotice = 'Auto-matched Brancard Large dial, Slim Quartz & 20 mm strap'
         } else if (c.id === 'case_observatory_47') {
           next.dialSizeProfile = 'round_36_0'
@@ -2044,7 +2071,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           nextActiveCaliberId = 'cb_ot4'
           nextLiftAngle = 52
           nextHorizon = 48
-          next.dialText = { ...next.dialText, line2: 'ORBITAL TOURBILLON' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_ot4') }
+          }
           next.autoMatchNotice = 'Auto-matched Observatory 36 mm Aventurine stage, CB-OT4 & 22 mm strap'
         } else if (c.id === 'case_quartz_field_38') {
           next.dialSizeProfile = 'round_28_5'
@@ -2065,7 +2094,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           nextCaliber = 'cb_216a'
           nextActiveCaliberId = 'cb_q10'
           nextHorizon = 48
-          next.dialText = { ...next.dialText, line2: 'QUARTZ 1 HZ · ~5 YR' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_q10') }
+          }
           next.autoMatchNotice = 'Auto-matched Slim Quartz 38 mm, CB-Q10 & 1.20/0.70 mm posts'
         } else if (c.id === 'case_panda_chrono_39') {
           next.dialSizeProfile = 'round_28_5'
@@ -2081,7 +2112,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           nextCaliber = 'cb_216a'
           nextActiveCaliberId = 'cb_hc5'
           nextHorizon = 48
-          next.dialText = { ...next.dialText, line2: 'HYBRID CHRONO 5 BPS' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_hc5') }
+          }
           next.autoMatchNotice = 'Auto-matched Racing Panda Chrono 39 mm, CB-HC5 & Tachymeter Bezel'
         } else if (c.id === 'case_mirror_40') {
           next.dialSizeProfile = 'round_28_5'
@@ -2096,7 +2129,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           nextCaliber = 'cb_216a'
           nextActiveCaliberId = 'cb_eg72'
           nextHorizon = 168
-          next.dialText = { ...next.dialText, line2: 'EM-GLIDE 72H' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_eg72') }
+          }
           next.autoMatchNotice = 'Auto-matched Mirror-Bevel 40 mm, CB-EG72 & Frosted Drift Dial'
         } else if (c.id === 'case_ultrathin_38') {
           next.dialSizeProfile = 'round_28_5'
@@ -2115,8 +2150,10 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           nextActiveCaliberId = 'cb_33u'
           nextLiftAngle = 50
           nextHorizon = 48
-          next.dialText = { ...next.dialText, line2: 'ULTRA-THIN 28,800' }
-          next.autoMatchNotice = 'Auto-matched 3.3 mm Ultra-Thin CB-33U caliber & 20 mm dress strap'
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2('cb_33u') }
+          }
+          next.autoMatchNotice = 'Auto-matched 3.3 mm Ultra-Thin CB-33U calibre & 20 mm dress strap'
         } else if (c.id === 'case_fluted_40') {
           next.dialSizeProfile = 'round_28_5'
           const curMov = findMovement(next.movementId)
@@ -2257,16 +2294,27 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           if (next.dialId === 'aventurine_cosmos' || next.dialId === 'panda_chrono_white') {
             next.dialId = 'sunburst_blue'
           }
-          next.dialText = { ...next.dialText, line2: 'AUTOMATIC 21,600' }
+          if (!s.hasCustomDialText) {
+            next.dialText = { ...next.dialText, line1: 'CALIBREBENCH', line2: deriveDefaultDialTextLine2(finalMov.id) }
+          }
           next.autoMatchNotice = `Auto-matched Round 28.5 mm dial, ${finalCal.shortName} & ${c.lugWidthMm} mm strap`
         }
       }
 
       const caliberChanged = nextActiveCaliberId !== s.activeCaliberId
+      const movementChanged = next.movementId !== s.design.movementId
+      if ((caliberChanged || movementChanged) && !s.hasCustomDialText) {
+        next.dialText = {
+          ...next.dialText,
+          line1: 'CALIBREBENCH',
+          line2: deriveDefaultDialTextLine2(next.movementId),
+        }
+      }
       return {
         beatRateVph: nextBeatRate,
         selectedCaliber: nextCaliber,
         activeCaliberId: nextActiveCaliberId,
+        selectedPartId: caliberChanged ? null : s.selectedPartId,
         chronoRunning: caliberChanged ? false : s.chronoRunning,
         chronoElapsedSeconds: caliberChanged ? 0 : s.chronoElapsedSeconds,
         assembly: caliberChanged
@@ -2302,6 +2350,10 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
 
   updateDialText: (partial) =>
     set((s) => ({
+      hasCustomDialText:
+        partial.line1 !== undefined || partial.line2 !== undefined
+          ? true
+          : s.hasCustomDialText,
       design: {
         ...s.design,
         dialText: {
@@ -2328,19 +2380,6 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           : s.activeCaliberId
       const caliberChanged = nextActiveCaliberId !== s.activeCaliberId
 
-      const line2Map: Record<MasterCaliberId, string> = {
-        cb_216: 'AUTOMATIC 21,600',
-        cb_252: 'DUAL-BARREL 25,200',
-        cb_288: 'CHRONOMETER 28,800',
-        cb_33u: 'ULTRA-THIN 28,800',
-        cb_160r: 'FIVE-DAY 160H',
-        cb_ot4: 'ORBITAL TOURBILLON',
-        cb_q10: 'QUARTZ 1 HZ · ~5 YR',
-        cb_hc5: 'HYBRID CHRONO 5 BPS',
-        cb_eg72: 'EM-GLIDE 72H',
-        cb_q02: 'QUARTZ DRESS',
-      }
-
       return {
         beatRateVph: nextBeatRate,
         selectedCaliber:
@@ -2350,8 +2389,10 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
               ? 'high_beat_28800'
               : 'cb_216a',
         activeCaliberId: nextActiveCaliberId,
+        selectedPartId: caliberChanged ? null : s.selectedPartId,
         handFinish: preset.handFinish,
         hasCustomHandFinish: true,
+        hasCustomDialText: false,
         chronoRunning: false,
         chronoElapsedSeconds: 0,
         assembly: caliberChanged
@@ -2380,7 +2421,8 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
           autoMatchNotice: null,
           dialText: {
             ...s.design.dialText,
-            line2: line2Map[mov.id] ?? 'AUTOMATIC 21,600',
+            line1: 'CALIBREBENCH',
+            line2: deriveDefaultDialTextLine2(mov.id),
           },
         },
         timegrapher: caliberChanged
@@ -2446,7 +2488,9 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
       beatRateVph: 21600,
       selectedCaliber: 'cb_216a',
       activeCaliberId: 'cb_216',
+      selectedPartId: s.activeCaliberId !== 'cb_216' ? null : s.selectedPartId,
       handFinish: 'rhodium_lume',
+      hasCustomDialText: false,
       assembly:
         s.activeCaliberId !== 'cb_216'
           ? createInitialAssemblySlice(

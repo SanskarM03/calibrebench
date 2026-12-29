@@ -2605,10 +2605,10 @@ export function CustomStudio() {
           {activeStep === 'movement' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-[var(--wl-text)]">Caliber Selection</h3>
+                <h3 className="font-semibold text-[var(--wl-text)]">Calibre Selection</h3>
                 {!design.compatibleOnly && (
                   <span className="text-[10px] text-amber-400">
-                    All calibers unlocked for collision testing
+                    All calibres unlocked for collision testing
                   </span>
                 )}
               </div>
