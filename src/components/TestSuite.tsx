@@ -75,6 +75,7 @@ import {
   deriveFaultAdjustedBaseline,
   useWatchStore,
 } from '../store/watchStore'
+import { InfoTip } from './InfoTip'
 
 const SUB_TABS: Array<{ id: TestSubTab; label: string; icon: typeof Activity }> = [
   { id: 'timegrapher', label: 'Timegrapher', icon: Activity },
@@ -1287,8 +1288,9 @@ export function TestSuite() {
                   </div>
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2.5">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
-                      {telemetry.isSpringDrive ? 'Acoustics' : isNonMechanicalScope ? 'Drive Mode' : 'Beat Error'}
+                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
+                      <span>{telemetry.isSpringDrive ? 'Acoustics' : isNonMechanicalScope ? 'Drive Mode' : 'Beat Error'}</span>
+                      {hasMechanicalEscapement && <InfoTip termId="beat_error" />}
                     </div>
                     <div className={`mt-1 font-mono text-xl font-bold ${beatErrorToneClass(telemetry.beatErrorMs, isNonMechanicalScope)}`}>
                       {telemetry.isSpringDrive
@@ -1314,8 +1316,9 @@ export function TestSuite() {
                   </div>
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2.5">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
-                      {telemetry.isSpringDrive ? 'Glide Wheel' : isNonMechanicalScope ? 'Cell Reserve' : 'Amplitude'}
+                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
+                      <span>{telemetry.isSpringDrive ? 'Glide Wheel' : isNonMechanicalScope ? 'Cell Reserve' : 'Amplitude'}</span>
+                      {hasMechanicalEscapement && <InfoTip termId="amplitude" />}
                     </div>
                     <div className={`mt-1 font-mono text-xl font-bold ${amplitudeToneClass(telemetry.amplitudeDeg, isNonMechanicalScope, telemetry.isStopped)}`}>
                       {telemetry.isSpringDrive
@@ -1337,7 +1340,10 @@ export function TestSuite() {
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2.5">
                     <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
-                      <span>{hasMechanicalEscapement ? 'BPH / Lift' : 'Crystal Ref'}</span>
+                      <span className="inline-flex items-center gap-1">
+                        {hasMechanicalEscapement ? 'BPH / Lift' : 'Crystal Ref'}
+                        {hasMechanicalEscapement && <InfoTip termId="lift_angle" />}
+                      </span>
                       {hasMechanicalEscapement && (
                         <button
                           type="button"
@@ -1751,10 +1757,11 @@ export function TestSuite() {
             <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-[var(--wl-text)]">
+                  <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--wl-text)]">
                     {powerSim.isQuartz
                       ? `${calSpec.shortName}: ${calSpec.reserveLabel} Silver-Oxide Projection`
                       : `${simHorizon}-Hour (${simHorizon === 168 ? '7-Day' : '2-Day'}) Wrist-Motion & ${calSpec.shortName} Power Reserve (~Rep. Curves)`}
+                    <InfoTip termId="isochronism" />
                   </h2>
                   <p className="text-[11px] text-[var(--wl-text-muted)]">
                     {powerSim.isQuartz
@@ -2343,8 +2350,9 @@ export function TestSuite() {
             {/* Right 5 Columns: Wrist Controls, Compare Ghost & Fit Verdict */}
             <div className="space-y-3 lg:col-span-5">
               <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-3.5 text-xs">
-                <h3 className="text-sm font-bold text-[var(--wl-text)]">
+                <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--wl-text)]">
                   Wrist Dimensions &amp; Proportions
+                  <InfoTip termId="lug_to_lug" />
                 </h3>
 
                 <div>

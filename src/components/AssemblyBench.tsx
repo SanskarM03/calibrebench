@@ -70,6 +70,7 @@ import {
   WatchHandsAssembly,
   WorkbenchGrounding,
 } from './MovementParts3D'
+import { InfoTip } from './InfoTip'
 import { WebGLViewportGuard } from './WebGLViewportGuard'
 
 function mapPartIdToAssemblyStep(
@@ -2024,8 +2025,9 @@ export function AssemblyBench() {
               Mistakes: {assembly.mistakesCount}
             </span>
 
-            <span className="font-mono text-[#10B981]">
+            <span className="inline-flex items-center gap-1 font-mono text-[#10B981]">
               Oiling: {assembly.movementHealth.oilingQualityPct}%
+              <InfoTip termId="jewel_bearing" />
             </span>
 
             <button
@@ -2248,8 +2250,13 @@ export function AssemblyBench() {
             <span className="font-medium leading-snug">
               {assembly.feedback.message}
             </span>
-            <span className="shrink-0 font-mono text-[10px] text-[var(--wl-text-muted)]">
-              {assembly.installedPartIds.length}/{calSteps.length}
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--wl-text-muted)]">
+              {activeCal.isMechanical && <InfoTip termId="barrel" />}
+              {activeCal.isMechanical && <InfoTip termId="pallet_fork" />}
+              {activeCal.engineType === 'quartz' && <InfoTip termId="lavet_stepper" />}
+              <span>
+                {assembly.installedPartIds.length}/{calSteps.length}
+              </span>
             </span>
           </div>
         </div>

@@ -1,6 +1,6 @@
 # CalibreBench
 
-**CalibreBench** is an interactive browser-based 3D watchmaking simulator spanning 4 unified workspaces (**Learn**, **Build**, **Design**, and **Test**) backed by a deterministic horological kinematics engine, procedural Web Audio synthesizer, and a single synchronized Zustand state store.
+**CalibreBench** is an interactive browser-based 3D watchmaking simulator spanning 5 unified workspaces (**Guide**, **Learn**, **Build**, **Design**, and **Test**) backed by a deterministic horological kinematics engine, procedural Web Audio synthesizer, and a single synchronized Zustand state store.
 
 > CalibreBench — Independent interactive horology simulation. All movements, ratios, dimensions, and performance curves are original representative models for educational and design exploration.
 
@@ -10,12 +10,13 @@
 - **3D Rendering & Fallbacks:** Vite, React Three Fiber (`@react-three/fiber`), `@react-three/drei`, Three.js, plus automatic HTML5 2D Canvas fallbacks
 - **Audio & Optics:** Procedural Web Audio API tick/tock and escapement synthesizer (muted by default), custom 2D dial/certificate canvas compositor
 
-## 4 Connected Modules
+## 5 Connected Modules
 
-1. **Learn (`MovementLab`)** — Explore live deterministic gear-train kinematics (`21,600`, `25,200`, `28,800 vph`, `1 Hz` quartz, `5 bps` chrono, and `8 rps` EM-Glide), layer cutaways, Dark/Light workbench themes, Educational Color-Coded vs. Realistic PBR finishes, and interactive part callouts.
-2. **Build (`AssemblyBench` + `NodeBuilder`)** — Step-by-step guided, bench, and expert assembly with tool validation, viscosity-specific ruby oiling (`Oiler A (Light)` / `Oiler B (Heavy)`), screw fastening animations, *"What Went Wrong?"* diagnostics, replay mode, **plus** a Blender-style **Visual Node Builder** with typed SVG Bezier wiring, dynamic 3D gear generation, compiled blueprint export, and 1-click Test Lab handoff.
-3. **Design (`CustomStudio`)** — Custom round, diver, fluted, ultra-thin, and rectangular brancard configurator with deterministic millimeter fit validation, live 1024×1024 PNG signature upload & metallic foil tinting, curved dial text, Night Lume check, and exhibition caseback view.
-4. **Test (`TestSuite`)** — Acoustic simulated Timegrapher oscilloscope, 6-position testing & Balance Cock regulation, 48-hour / 7-day power-reserve wear simulator, ISO ID-1 credit-card calibrated 1:1 wrist fit studio, and downloadable `1600×1000` Atelier Certificate PNG + JSON Dossier.
+1. **Guide (`WatchGuide`)** — Beginner-friendly interactive horology handbook with **Watchmaking Fundamentals (7 lessons)** & **Custom Design & Fit Handbook (6 lessons)**, interactive **Gear Ratio Explorer**, live **Beat-Rate Sweep** comparison, **Timegrapher Slope Visualizer**, clickable **Watch Anatomy** cutaway, live **Vertical Stack Cross-Section**, searchable **Glossary**, bench **Cheat Sheets**, and transparent **Model Scope**.
+2. **Learn (`MovementLab`)** — Explore live deterministic gear-train kinematics (`21,600`, `25,200`, `28,800 vph`, `1 Hz` quartz, `5 bps` chrono, and `8 rps` EM-Glide), layer cutaways, Dark/Light workbench themes, Educational Color-Coded vs. Realistic PBR finishes, and interactive part callouts.
+3. **Build (`AssemblyBench` + `NodeBuilder`)** — Step-by-step guided, bench, and expert assembly with tool validation, viscosity-specific ruby oiling (`Oiler A (Light)` / `Oiler B (Heavy)`), screw fastening animations, *"What Went Wrong?"* diagnostics, replay mode, **plus** a visual **Node Builder** with typed SVG Bezier wiring, dynamic 3D gear generation, compiled blueprint export, and 1-click Test Lab handoff.
+4. **Design (`CustomStudio`)** — Custom round, diver, fluted, ultra-thin, and rectangular brancard configurator with deterministic millimeter fit validation, live vertical stack cross-section diagram, `1024×1024` PNG signature upload & metallic foil tinting, curved dial text, Night Lume check, and exhibition caseback view.
+5. **Test (`TestSuite`)** — Acoustic simulated Timegrapher oscilloscope, 6-position testing & Balance Cock regulation, 48-hour / 7-day power-reserve wear simulator, ISO ID-1 credit-card calibrated 1:1 wrist fit studio, and downloadable `1600×1000` Atelier Certificate PNG + JSON Dossier.
 
 ## Included Calibres (10 CB-Series Models)
 

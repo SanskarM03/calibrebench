@@ -66,8 +66,16 @@ import {
   type TestSubTab,
   type WristSkinTone,
 } from '../engine/timegrapher'
+import type { DesignStepId } from '../engine/compatibility'
+import { findDocLesson } from '../data/docsContent'
 
-export type CalibreBenchMode = 'learn' | 'build' | 'design' | 'test'
+export type CalibreBenchMode = 'guide' | 'learn' | 'build' | 'design' | 'test'
+export type GuideSubTab =
+  | 'watchmaking'
+  | 'design'
+  | 'glossary'
+  | 'cheat_sheets'
+  | 'model_scope'
 export type BuildSubMode = 'assembly' | 'node_builder'
 export type CaliberId = 'cb_216a' | 'high_beat_28800' | 'rect_quartz_compact'
 export type ThemeMode = 'dark' | 'light'
@@ -263,16 +271,34 @@ export interface WatchStoreState {
   soundEnabled: boolean
   selectedPartId: string | null
 
-  // Active Build Mode (Phase 2 & 6) + Design Mode (Phase 3) + Test Lab slice (Phase 4)
+  // Active Build Mode (Phase 2 & 6) + Design Mode (Phase 3) + Test Lab slice (Phase 4) + Guide (Phase 7)
   buildSubMode: BuildSubMode
   activeNodeGraphTitle: string
   customBlueprint: CustomWatchBlueprint | null
+  activeGuideSubTab: GuideSubTab
+  activeGuideLessonId: string
+  guideDismissedWelcome: boolean
+  requestedDesignStep: { step: DesignStepId; nonce: number } | null
   assembly: AssemblyStateSlice
   design: DesignStateSlice
   timegrapher: TimegrapherStateSlice
 
-  // Phase 1 & 6 Actions
+  // Phase 1, 6 & 7 Actions
   setActiveTab: (tab: CalibreBenchMode) => void
+  setGuideSubTab: (subTab: GuideSubTab) => void
+  setActiveGuideLesson: (lessonId: string, track?: 'watchmaking' | 'design') => void
+  openGuideLesson: (lessonId: string) => void
+  openGuideSection: (subTab: GuideSubTab) => void
+  dismissGuideWelcome: () => void
+  jumpToGuideLink: (opts: {
+    tab: 'learn' | 'build' | 'design' | 'test'
+    caliberId?: LearnableCaliberId
+    focusSubsystem?: FocusSubsystemId
+    buildMode?: AssemblyBuildMode
+    subTab?: TestSubTab
+    designStep?: DesignStepId
+    triggerCollisionDemo?: boolean
+  }) => void
   setBuildSubMode: (subMode: BuildSubMode) => void
   setActiveNodeGraphTitle: (title: string) => void
   sendBlueprintToTestLab: (blueprint: CustomWatchBlueprint) => void
@@ -365,9 +391,22 @@ export interface WatchStoreState {
 
 const THEME_STORAGE_KEY = 'calibrebench-theme'
 const SCREEN_PX_PER_MM_KEY = 'calibrebench-px-per-mm'
+const GUIDE_STORAGE_KEY = 'calibrebench_guide_v1'
 const INITIAL_PHASE_SECONDS = 10 * 3600 + 10 * 60 + 32 + 0.06
 
 sanitizePersistedSessionStorage()
+
+function readInitialGuideWelcomeDismissed(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const raw = window.localStorage.getItem(GUIDE_STORAGE_KEY)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as { dismissedWelcome?: boolean }
+    return Boolean(parsed?.dismissedWelcome)
+  } catch {
+    return false
+  }
+}
 
 function readInitialPxPerMm(): number {
   const raw = readMigratedStorageString(SCREEN_PX_PER_MM_KEY, 'watchlab-px-per-mm')
@@ -676,6 +715,10 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   buildSubMode: 'assembly',
   activeNodeGraphTitle: 'CB-216 Standard Auto',
   customBlueprint: null,
+  activeGuideSubTab: 'watchmaking',
+  activeGuideLessonId: 'wm_four_systems',
+  guideDismissedWelcome: readInitialGuideWelcomeDismissed(),
+  requestedDesignStep: null,
   assembly: createInitialAssemblySlice('guided', 'full_caliber', 'cb_216'),
 
   design: createInitialDesignSlice(),
@@ -706,6 +749,78 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   },
 
   setActiveTab: (activeTab) => set({ activeTab }),
+
+  setGuideSubTab: (activeGuideSubTab) => set({ activeGuideSubTab }),
+
+  setActiveGuideLesson: (lessonId, track) =>
+    set((s) => ({
+      activeGuideLessonId: lessonId,
+      activeGuideSubTab: track ?? s.activeGuideSubTab,
+    })),
+
+  openGuideLesson: (lessonId) => {
+    const lesson = findDocLesson(lessonId)
+    set({
+      activeTab: 'guide',
+      activeGuideSubTab: lesson.track,
+      activeGuideLessonId: lesson.id,
+    })
+  },
+
+  openGuideSection: (subTab) =>
+    set({
+      activeTab: 'guide',
+      activeGuideSubTab: subTab,
+    }),
+
+  dismissGuideWelcome: () => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(GUIDE_STORAGE_KEY)
+        const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
+        window.localStorage.setItem(
+          GUIDE_STORAGE_KEY,
+          JSON.stringify({ ...parsed, dismissedWelcome: true }),
+        )
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    set({ guideDismissedWelcome: true })
+  },
+
+  jumpToGuideLink: (opts) => {
+    if (opts.caliberId) {
+      get().setActiveCaliber(opts.caliberId)
+    }
+    if (opts.focusSubsystem) {
+      get().setFocusSubsystem(opts.focusSubsystem)
+    }
+    if (opts.tab === 'build' && opts.buildMode) {
+      get().setBuildSubMode('assembly')
+      get().setBuildMode(opts.buildMode)
+    }
+    if (opts.tab === 'test' && opts.subTab) {
+      get().setTestSubTab(opts.subTab)
+    }
+    if (opts.tab === 'design') {
+      if (opts.triggerCollisionDemo) {
+        get().updateDesign({
+          compatibleOnly: false,
+          caseId: 'case_field_40',
+          movementId: 'cb_216',
+          handPostFamily: 'quartz',
+          showSecondsHand: true,
+        })
+      }
+      if (opts.designStep) {
+        set({
+          requestedDesignStep: { step: opts.designStep, nonce: Date.now() },
+        })
+      }
+    }
+    set({ activeTab: opts.tab })
+  },
 
   setBuildSubMode: (buildSubMode) => set({ buildSubMode }),
 

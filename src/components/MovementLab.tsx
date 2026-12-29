@@ -68,6 +68,7 @@ import {
   WatchHandsAssembly,
   WorkbenchGrounding,
 } from './MovementParts3D'
+import { InfoTip } from './InfoTip'
 import { WebGLViewportGuard } from './WebGLViewportGuard'
 
 interface SubsystemPreset {
@@ -1802,6 +1803,9 @@ export function MovementLab() {
   const resetClockPose = useWatchStore((s) => s.resetClockPose)
   const toggleChrono = useWatchStore((s) => s.toggleChrono)
   const resetChrono = useWatchStore((s) => s.resetChrono)
+  const guideDismissedWelcome = useWatchStore((s) => s.guideDismissedWelcome)
+  const dismissGuideWelcome = useWatchStore((s) => s.dismissGuideWelcome)
+  const openGuideLesson = useWatchStore((s) => s.openGuideLesson)
 
   const activeCal = useMemo(() => findCaliber(activeCaliberId), [activeCaliberId])
 
@@ -1947,8 +1951,9 @@ export function MovementLab() {
       {/* Playback & Audio */}
       <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+          <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
             Playback & Impulse
+            {activeCal.engineType === 'mechanical' && <InfoTip termId="escapement" />}
           </span>
           <button
             type="button"
@@ -2060,8 +2065,9 @@ export function MovementLab() {
       {activeCal.engineType === 'quartz' && (
         <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+            <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
               Quartz Divider & Cell (~5 yr)
+              <InfoTip termId="quartz_crystal" />
             </span>
             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
               1.55V · ~5 yr
@@ -2121,8 +2127,9 @@ export function MovementLab() {
       {activeCal.engineType === 'spring_drive' && (
         <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
+            <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
               Triple-Mode EM Regulator
+              <InfoTip termId="em_glide" />
             </span>
             <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-400">
               0 dB SILENT
@@ -2323,6 +2330,8 @@ export function MovementLab() {
       <section className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2.5">
         <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
           <Sparkles className="h-3 w-3" /> Visual & Beat Rate
+          <InfoTip termId="vph" />
+          {activeCal.engineType === 'mechanical' && <InfoTip termId="lift_angle" />}
         </span>
 
         <div className="grid grid-cols-2 gap-1">
@@ -2520,6 +2529,29 @@ export function MovementLab() {
               Rep. model (~)
             </span>
           </div>
+
+          {!guideDismissedWelcome && (
+            <div className="wl-pop-in flex flex-wrap items-center gap-2 self-start rounded-full border border-[var(--wl-accent-tech)]/45 bg-[var(--wl-surface)]/92 px-3 py-1 text-[11px] shadow backdrop-blur">
+              <span className="text-[var(--wl-text)]">
+                New to watchmaking or custom builds? Start the guided handbook →
+              </span>
+              <button
+                type="button"
+                onClick={() => openGuideLesson('wm_four_systems')}
+                className="rounded-full bg-[var(--wl-accent)] px-2.5 py-0.5 text-[10.5px] font-bold text-[#121417] hover:brightness-105"
+              >
+                Open Guide
+              </button>
+              <button
+                type="button"
+                onClick={dismissGuideWelcome}
+                aria-label="Dismiss beginner handbook banner"
+                className="rounded p-0.5 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Bottom-Center Calibre-Aware Subsystem Focus Bar */}

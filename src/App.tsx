@@ -3,11 +3,12 @@
  */
 
 import { useEffect } from 'react'
-import { Activity, BookOpen, Moon, Palette, Sun, Wrench } from 'lucide-react'
+import { Activity, BookOpen, Compass, Moon, Palette, Sun, Wrench } from 'lucide-react'
 import { BuildWorkspace } from './components/BuildWorkspace'
 import { CustomStudio } from './components/CustomStudio'
 import { MovementLab } from './components/MovementLab'
 import { TestSuite } from './components/TestSuite'
+import { WatchGuide } from './components/WatchGuide'
 import { findCaliber } from './data/calibers'
 import { useWatchStore, type CalibreBenchMode } from './store/watchStore'
 import { initRangeSliderSync } from './utils/sliderSync'
@@ -18,7 +19,8 @@ const NAV_TABS: Array<{
   badge?: string
   icon: typeof BookOpen
 }> = [
-  { id: 'learn', label: 'Learn', icon: BookOpen },
+  { id: 'guide', label: 'Guide', icon: BookOpen },
+  { id: 'learn', label: 'Learn', icon: Compass },
   { id: 'build', label: 'Build', icon: Wrench },
   { id: 'design', label: 'Design', icon: Palette },
   { id: 'test', label: 'Test', icon: Activity },
@@ -31,6 +33,7 @@ export function App() {
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const theme = useWatchStore((s) => s.theme)
   const setActiveTab = useWatchStore((s) => s.setActiveTab)
+  const openGuideSection = useWatchStore((s) => s.openGuideSection)
   const toggleTheme = useWatchStore((s) => s.toggleTheme)
   const activeCal = findCaliber(activeCaliberId)
   const headerContextLabel =
@@ -107,8 +110,8 @@ export function App() {
           </div>
         </div>
 
-        {/* 4-Mode Navigation Tabs */}
-        <nav aria-label="CalibreBench modes" className="flex items-center gap-1">
+        {/* 5-Mode Navigation Tabs */}
+        <nav aria-label="CalibreBench modes" className="flex max-w-full items-center gap-1 overflow-x-auto">
           {NAV_TABS.map(({ id, label, badge, icon: Icon }) => {
             const active = activeTab === id
             return (
@@ -116,7 +119,7 @@ export function App() {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   active
                     ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] ring-1 ring-[var(--wl-accent)]/50'
                     : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
@@ -158,6 +161,7 @@ export function App() {
       {/* Active Workspace View */}
       <main className="min-h-0 flex-1 overflow-hidden">
         <div key={activeTab} className="wl-view-enter h-full w-full">
+          {activeTab === 'guide' && <WatchGuide />}
           {activeTab === 'learn' && <MovementLab />}
           {activeTab === 'build' && <BuildWorkspace />}
           {activeTab === 'design' && <CustomStudio />}
@@ -167,7 +171,16 @@ export function App() {
 
       {/* Subtle Commercial Disclaimer Footer */}
       <footer className="shrink-0 border-t border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-1 text-center text-[10px] text-[var(--wl-text-muted)]">
-        CalibreBench — Independent interactive horology simulation. All movements, ratios, dimensions, and performance curves are original representative models for educational and design exploration.
+        <span>
+          CalibreBench — Independent interactive horology simulation. All movements, ratios, dimensions, and performance curves are original representative models for educational and design exploration.
+        </span>{' '}
+        <button
+          type="button"
+          onClick={() => openGuideSection('model_scope')}
+          className="ml-1 font-medium text-[var(--wl-accent-tech)] underline decoration-dotted hover:brightness-110"
+        >
+          Model Scope
+        </button>
       </footer>
     </div>
   )

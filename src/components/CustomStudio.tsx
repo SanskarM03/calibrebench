@@ -29,6 +29,7 @@ import {
   EyeOff,
   FlipHorizontal2,
   Image as ImageIcon,
+  Layers,
   Lock,
   Moon,
   RotateCcw,
@@ -107,6 +108,8 @@ import {
   SapphireExhibitionGlass,
   WorkbenchGrounding,
 } from './MovementParts3D'
+import { CaseCrossSectionSVG } from './CaseCrossSectionSVG'
+import { InfoTip } from './InfoTip'
 import { WebGLViewportGuard } from './WebGLViewportGuard'
 
 const DESIGN_TABS: Array<{ id: DesignStepId; label: string }> = [
@@ -1960,6 +1963,7 @@ function WatchDesign2D({
 export function CustomStudio() {
   const [activeStep, setActiveStep] = useState<DesignStepId>('case')
   const [showCompatDrawer, setShowCompatDrawer] = useState(false)
+  const [showStackDiagram, setShowStackDiagram] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [loadedLogoImg, setLoadedLogoImg] = useState<HTMLImageElement | null>(null)
@@ -1972,8 +1976,15 @@ export function CustomStudio() {
   const handFinish = useWatchStore((s) => s.handFinish)
   const soundEnabled = useWatchStore((s) => s.soundEnabled)
 
+  const requestedDesignStep = useWatchStore((s) => s.requestedDesignStep)
   const setActiveTab = useWatchStore((s) => s.setActiveTab)
   const toggleSound = useWatchStore((s) => s.toggleSound)
+
+  useEffect(() => {
+    if (requestedDesignStep) {
+      setActiveStep(requestedDesignStep.step)
+    }
+  }, [requestedDesignStep])
   const setHandFinish = useWatchStore((s) => s.setHandFinish)
   const updateDesign = useWatchStore((s) => s.updateDesign)
   const updateLogoTransform = useWatchStore((s) => s.updateLogoTransform)
@@ -2344,9 +2355,15 @@ export function CustomStudio() {
                   : `${caseItem.widthMm}×${caseItem.lengthMm} mm`}
               </span>
               <span className="text-[var(--wl-text-muted)]">·</span>
-              <span>L2L {caseItem.lugToLugMm} mm</span>
+              <span className="inline-flex items-center gap-0.5">
+                L2L {caseItem.lugToLugMm} mm
+                <InfoTip termId="lug_to_lug" />
+              </span>
               <span className="text-[var(--wl-text-muted)]">·</span>
-              <span>H {caseItem.thicknessMm} mm</span>
+              <span className="inline-flex items-center gap-0.5">
+                H {caseItem.thicknessMm} mm
+                <InfoTip termId="crown_stem" />
+              </span>
               <span className="text-[var(--wl-text-muted)]">·</span>
               <span>Lug {caseItem.lugWidthMm} mm</span>
               <span className="hidden sm:inline text-[var(--wl-text-muted)]">·</span>
@@ -2356,6 +2373,20 @@ export function CustomStudio() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowStackDiagram((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium transition ${
+                  showStackDiagram
+                    ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
+                    : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]'
+                }`}
+              >
+                <Layers className="h-3 w-3" />
+                <span className="hidden sm:inline">Stack Diagram</span>
+                <span className="sm:hidden">Stack</span>
+              </button>
+
               <button
                 key={compatibility.overallStatus}
                 type="button"
@@ -2408,6 +2439,13 @@ export function CustomStudio() {
               </button>
             </div>
           </div>
+
+          {/* Collapsible Live 2D Vertical Stack Cross-Section */}
+          {showStackDiagram && (
+            <div className="mt-2 border-t border-[var(--wl-border)] pt-2">
+              <CaseCrossSectionSVG compact />
+            </div>
+          )}
 
           {/* Expandable Exact-mm Compatibility Breakdown */}
           {showCompatDrawer && (
@@ -2681,8 +2719,9 @@ export function CustomStudio() {
           {activeStep === 'dial' && (
             <div className="space-y-3">
               <div>
-                <h3 className="mb-1.5 font-semibold text-[var(--wl-text)]">
+                <h3 className="mb-1.5 inline-flex items-center gap-1.5 font-semibold text-[var(--wl-text)]">
                   Dial Finish ({DIAL_CATALOG.length} Curated Textures)
+                  <InfoTip termId="rehaut" />
                 </h3>
                 <div className="grid grid-cols-2 gap-1.5">
                   {DIAL_CATALOG.map((d) => {
@@ -3105,6 +3144,7 @@ export function CustomStudio() {
                 </label>
 
                 <div className="flex items-center gap-1">
+                  <InfoTip termId="hand_pinion_bore" />
                   {(['cb_std', 'quartz'] as HandPostSpecId[]).map((post) => (
                     <button
                       key={post}
