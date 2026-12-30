@@ -27,6 +27,7 @@ import {
   type MasterCaliberId,
 } from '../data/calibers'
 import type { CustomWatchBlueprint, NodeGraphDocument } from '../types/nodeGraph'
+import type { CustomExteriorSpec } from '../types/exteriorGraph'
 import {
   DESIGN_PRESETS,
   findCase,
@@ -78,6 +79,8 @@ export type GuideSubTab =
   | 'cheat_sheets'
   | 'model_scope'
 export type BuildSubMode = 'assembly' | 'node_builder'
+export type DesignSubMode = 'customizer' | 'exterior_builder'
+export type QualityMode = 'auto' | 'eco' | 'high'
 export type CaliberId = 'cb_216a' | 'high_beat_28800' | 'rect_quartz_compact'
 export type ThemeMode = 'dark' | 'light'
 export type MaterialMode = 'educational' | 'realistic'
@@ -273,10 +276,14 @@ export interface WatchStoreState {
   soundEnabled: boolean
   selectedPartId: string | null
 
-  // Active Build Mode (Phase 2 & 6) + Design Mode (Phase 3) + Test Lab slice (Phase 4) + Guide (Phase 7)
+  // Active Build Mode (Phase 2 & 6) + Design Mode (Phase 3 & 9) + Test Lab slice (Phase 4) + Guide (Phase 7)
+  qualityMode: QualityMode
   buildSubMode: BuildSubMode
+  designSubMode: DesignSubMode
   activeNodeGraphTitle: string
   customBlueprint: CustomWatchBlueprint | null
+  customExteriorSpec: CustomExteriorSpec | null
+  customExteriorTitle: string
   activeGuideSubTab: GuideSubTab
   activeGuideLessonId: string
   guideDismissedWelcome: boolean
@@ -304,9 +311,14 @@ export interface WatchStoreState {
     triggerCollisionDemo?: boolean
   }) => void
   setBuildSubMode: (subMode: BuildSubMode) => void
+  setDesignSubMode: (subMode: DesignSubMode) => void
+  setQualityMode: (mode: QualityMode) => void
   setActiveNodeGraphTitle: (title: string) => void
   sendBlueprintToTestLab: (blueprint: CustomWatchBlueprint) => void
   clearCustomBlueprint: () => void
+  sendExteriorSpecToTestLab: (spec: CustomExteriorSpec, title?: string) => void
+  clearCustomExteriorSpec: () => void
+  applyExteriorSpecToCustomizer: (spec: CustomExteriorSpec) => void
   setActiveCaliber: (caliberId: LearnableCaliberId) => void
   toggleChrono: () => void
   resetChrono: () => void
@@ -395,11 +407,32 @@ export interface WatchStoreState {
 }
 
 const THEME_STORAGE_KEY = 'calibrebench-theme'
+const QUALITY_STORAGE_KEY = 'calibrebench-quality-mode'
 const SCREEN_PX_PER_MM_KEY = 'calibrebench-px-per-mm'
 const GUIDE_STORAGE_KEY = 'calibrebench_guide_v1'
 const INITIAL_PHASE_SECONDS = 10 * 3600 + 10 * 60 + 32 + 0.06
 
 sanitizePersistedSessionStorage()
+
+function readInitialQualityMode(): QualityMode {
+  if (typeof window === 'undefined') return 'auto'
+  try {
+    const raw = window.localStorage.getItem(QUALITY_STORAGE_KEY)
+    if (raw === 'auto' || raw === 'eco' || raw === 'high') return raw
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'auto'
+}
+
+function persistQualityMode(mode: QualityMode): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(QUALITY_STORAGE_KEY, mode)
+  } catch {
+    // Ignore storage write errors
+  }
+}
 
 function readInitialGuideWelcomeDismissed(): boolean {
   if (typeof window === 'undefined') return false
@@ -727,9 +760,13 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
   soundEnabled: false,
   selectedPartId: 'balance_wheel',
 
+  qualityMode: readInitialQualityMode(),
   buildSubMode: 'assembly',
+  designSubMode: 'customizer',
   activeNodeGraphTitle: 'CB-216 Standard Auto',
   customBlueprint: null,
+  customExteriorSpec: null,
+  customExteriorTitle: '',
   activeGuideSubTab: 'watchmaking',
   activeGuideLessonId: 'wm_four_systems',
   guideDismissedWelcome: readInitialGuideWelcomeDismissed(),
@@ -854,8 +891,64 @@ export const useWatchStore = create<WatchStoreState>((set, get) => {
 
   setBuildSubMode: (buildSubMode) => set({ buildSubMode }),
 
+  setDesignSubMode: (designSubMode) => set({ designSubMode }),
+
+  setQualityMode: (qualityMode) => {
+    persistQualityMode(qualityMode)
+    set({ qualityMode })
+  },
+
   setActiveNodeGraphTitle: (activeNodeGraphTitle) =>
     set({ activeNodeGraphTitle }),
+
+  sendExteriorSpecToTestLab: (spec, title) =>
+    set({
+      customExteriorSpec: spec,
+      customExteriorTitle: title?.trim() || spec.name || 'Custom Exterior',
+      activeTab: 'test',
+      timegrapher: {
+        ...get().timegrapher,
+        testSubTab: 'wrist_fit',
+      },
+    }),
+
+  clearCustomExteriorSpec: () =>
+    set({
+      customExteriorSpec: null,
+      customExteriorTitle: '',
+    }),
+
+  applyExteriorSpecToCustomizer: (spec) =>
+    set((s) => {
+      const mappedIndex: DialIndexStyle =
+        spec.indices.style === 'roman' ||
+        spec.indices.style === 'arabic' ||
+        spec.indices.style === 'sterile'
+          ? spec.indices.style
+          : 'baton'
+      return {
+        customExteriorSpec: spec,
+        customExteriorTitle: spec.name,
+        hasCustomDialText: true,
+        design: {
+          ...s.design,
+          indexStyle: mappedIndex,
+          showDateWindow: spec.indices.dateWindow !== 'none',
+          showDateMagnifier: spec.indices.dateMagnifier,
+          showSecondsHand: spec.hands.showSeconds,
+          dialText: {
+            ...s.design.dialText,
+            line1: spec.branding.line1,
+            line2: spec.branding.line2,
+            font: spec.branding.font,
+            color: spec.branding.colorHex,
+            yOffset: spec.branding.yOffset,
+            arc: spec.branding.arc,
+          },
+          autoMatchNotice: `Synced "${spec.name}" typography, index, and Test Lab exterior profile.`,
+        },
+      }
+    }),
 
   sendBlueprintToTestLab: (blueprint) =>
     set((s) => {

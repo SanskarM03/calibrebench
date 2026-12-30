@@ -550,6 +550,8 @@ export function TestSuite() {
     design,
     assembly,
     customBlueprint,
+    customExteriorSpec,
+    customExteriorTitle,
     timegrapher,
     soundEnabled,
     powerReservePct,
@@ -558,6 +560,7 @@ export function TestSuite() {
     chronoElapsedSeconds,
     setActiveTab,
     clearCustomBlueprint,
+    clearCustomExteriorSpec,
     toggleSound,
     toggleChrono,
     resetChrono,
@@ -825,27 +828,44 @@ export function TestSuite() {
   }, [timegrapher.recordedPositions])
 
   // 1:1 Wrist Fit Math
+  const ext = customExteriorSpec
+  const activeCaseName = ext ? `${ext.name} (${ext.case.shape})` : caseItem.name
+  const activeCaseWidthMm = ext ? ext.case.widthMm : (caseItem.diameterMm ?? caseItem.widthMm ?? 38)
+  const activeCaseLengthMm = ext
+    ? ext.case.shape === 'round'
+      ? ext.case.widthMm
+      : Number((ext.case.lugToLugMm * 0.88).toFixed(1))
+    : (caseItem.diameterMm ?? caseItem.lengthMm ?? 38)
+  const activeLugToLugMm = ext ? ext.case.lugToLugMm : caseItem.lugToLugMm
+  const activeThicknessMm = ext ? ext.case.thicknessMm : caseItem.thicknessMm
+  const activeLugWidthMm = ext ? ext.case.lugWidthMm : caseItem.lugWidthMm
+  const activeStrapWidthMm = ext ? ext.strap.widthMm : strap.widthMm
+  const activeDialName = ext ? `${ext.dial.texture} (${ext.indices.style})` : dialMeta.name
+  const activeStrapName = ext ? `${ext.strap.type.replace('_', ' ')} (${ext.strap.widthMm} mm)` : strap.name
+
   const derivedSpanMm = Number((timegrapher.wristCircumferenceMm * 0.345).toFixed(1))
   const wristSpanMm = timegrapher.wristWidthOverrideMm ?? derivedSpanMm
-  const wristFitRatioPct = Math.round((caseItem.lugToLugMm / Math.max(25, wristSpanMm)) * 100)
+  const wristFitRatioPct = Math.round((activeLugToLugMm / Math.max(25, wristSpanMm)) * 100)
   const fitVerdict = getFitVerdictInfo(wristFitRatioPct)
 
-  const totalUsd =
-    caseItem.priceUsd +
-    movement.priceUsd +
-    dialMeta.priceUsd +
-    handShape.priceUsd +
-    (caseItem.supportsBezel ? bezel.priceUsd : 0) +
-    (caseItem.supportsChapterRing ? chapterRing.priceUsd : 0) +
-    strap.priceUsd
-  const totalInr =
-    caseItem.priceInr +
-    movement.priceInr +
-    dialMeta.priceInr +
-    handShape.priceInr +
-    (caseItem.supportsBezel ? bezel.priceInr : 0) +
-    (caseItem.supportsChapterRing ? chapterRing.priceInr : 0) +
-    strap.priceInr
+  const totalUsd = ext
+    ? movement.priceUsd + 195
+    : caseItem.priceUsd +
+      movement.priceUsd +
+      dialMeta.priceUsd +
+      handShape.priceUsd +
+      (caseItem.supportsBezel ? bezel.priceUsd : 0) +
+      (caseItem.supportsChapterRing ? chapterRing.priceUsd : 0) +
+      strap.priceUsd
+  const totalInr = ext
+    ? movement.priceInr + 16200
+    : caseItem.priceInr +
+      movement.priceInr +
+      dialMeta.priceInr +
+      handShape.priceInr +
+      (caseItem.supportsBezel ? bezel.priceInr : 0) +
+      (caseItem.supportsChapterRing ? chapterRing.priceInr : 0) +
+      strap.priceInr
 
   // Render 1:1 Watch-on-Wrist Canvas + optional translucent overlay on webcam
   useEffect(() => {
@@ -892,7 +912,9 @@ export function TestSuite() {
 
       // Calculate effective pixels-per-mm (Real 1:1 vs Fit Screen so mobile never clips!)
       const activeCase = findCase(s.customBlueprint ? s.customBlueprint.caseId : s.design.caseId)
-      const neededSpanMm = Math.max(spanMm + 16, activeCase.lugToLugMm + 34)
+      const sExt = s.customExteriorSpec
+      const activeL2LMm = sExt ? sExt.case.lugToLugMm : activeCase.lugToLugMm
+      const neededSpanMm = Math.max(spanMm + 16, activeL2LMm + 34)
       const maxFitScale = Math.min((w - 28) / neededSpanMm, (h - 32) / neededSpanMm)
       const pxPerMm =
         s.timegrapher.wristZoomMode === 'real_scale'
@@ -1070,18 +1092,21 @@ export function TestSuite() {
         unresolvedDiagnostics: assembly.diagnostics.filter((d) => !d.resolved),
       },
       design: {
-        case: caseItem,
-        caseFinish: caseFinish.id,
+        case: ext ? ext.case : caseItem,
+        caseFinish: ext ? ext.case.finish : caseFinish.id,
         movement: bp ? { id: bp.id, name: bp.name, engineType: bp.engineType, diameterMm: bp.estimatedDiameterMm, heightMm: bp.estimatedHeightMm } : movement,
-        dial: dialMeta,
-        indexStyle: bp ? bp.indexStyle : design.indexStyle,
-        hands: { shape: handShape, finish: bp ? bp.handFinish : handFinish, showSeconds: bp ? bp.showSecondsHand : design.showSecondsHand },
-        bezel: caseItem.supportsBezel ? bezel : null,
-        chapterRing: caseItem.supportsChapterRing ? chapterRing : null,
-        strap,
+        dial: ext ? ext.dial : dialMeta,
+        indexStyle: ext ? ext.indices.style : bp ? bp.indexStyle : design.indexStyle,
+        hands: ext
+          ? ext.hands
+          : { shape: handShape, finish: bp ? bp.handFinish : handFinish, showSeconds: bp ? bp.showSecondsHand : design.showSecondsHand },
+        bezel: ext ? ext.bezel : caseItem.supportsBezel ? bezel : null,
+        chapterRing: ext ? null : caseItem.supportsChapterRing ? chapterRing : null,
+        strap: ext ? ext.strap : strap,
         estimatedCost: { usdApprox: totalUsd, inrApprox: totalInr },
-        compatibility: bp ? { ...compatibility, customNodeBuild: true } : compatibility,
+        compatibility: bp || ext ? { ...compatibility, customNodeBuild: Boolean(bp), customExterior: Boolean(ext) } : compatibility,
       },
+      customExteriorSpec: ext ?? null,
       customNodeBlueprint: bp
         ? {
             name: bp.name,
@@ -1099,7 +1124,7 @@ export function TestSuite() {
         wristFit: {
           circumferenceMm: timegrapher.wristCircumferenceMm,
           estimatedSpanMm: wristSpanMm,
-          lugToLugMm: caseItem.lugToLugMm,
+          lugToLugMm: activeLugToLugMm,
           fitRatioPct: wristFitRatioPct,
           verdict: fitVerdict.title,
           calibratedPxPerMm: timegrapher.screenPxPerMm,
@@ -1110,7 +1135,7 @@ export function TestSuite() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `calibrebench-dossier-${caseItem.id}.json`
+    link.download = `calibrebench-dossier-${ext ? 'custom-exterior' : caseItem.id}.json`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -1131,7 +1156,7 @@ export function TestSuite() {
           : `${telemetry.rateSecPerDay >= 0 ? '+' : ''}${telemetry.rateSecPerDay} s/d · Beat Err ${telemetry.beatErrorMs.toFixed(1)} ms · Amp ${telemetry.amplitudeDeg}° (Lift ${telemetry.liftAngleDeg}°)`
     const summary = [
       `CalibreBench Atelier Build Summary`,
-      `Watch: ${caseItem.name} (${caseFinish.name}) · ${dialMeta.name} (${design.indexStyle}) · ${strap.name}`,
+      `Watch: ${activeCaseName} (${ext ? ext.case.finish : caseFinish.name}) · ${activeDialName} · ${activeStrapName}`,
       `Calibre: ${calSpec.name} (${calSpec.specName}) · Build Oiling: ${assembly.movementHealth.oilingQualityPct}%`,
       `Timegrapher: ${rateLine}`,
       `${simHorizon}h Wear Reserve: ${powerSim.isQuartz ? '~3 yr cell' : powerSim.survived48h ? `Survived (${powerSim.endReservePct}% remaining)` : `Stopped at ${powerSim.stoppedAtHour}h`}`,
@@ -1189,9 +1214,24 @@ export function TestSuite() {
             </div>
           )}
 
+          {ext && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7CC4FA] bg-[#7CC4FA]/15 px-2.5 py-0.5 font-semibold text-[var(--wl-accent-tech)]">
+              <Sparkles className="h-3 w-3" />
+              <span>Custom Exterior: {customExteriorTitle ?? ext.name}</span>
+              <button
+                type="button"
+                onClick={clearCustomExteriorSpec}
+                className="ml-1 inline-flex items-center gap-0.5 rounded bg-[var(--wl-surface)] px-1.5 py-0.2 text-[10px] font-medium text-[var(--wl-text)] hover:text-[#E75B55]"
+              >
+                <X className="h-2.5 w-2.5" />
+                Clear
+              </button>
+            </div>
+          )}
+
           <div className="hidden md:flex items-center gap-2 rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-1 font-mono text-[var(--wl-text)]">
             <Watch className="h-3.5 w-3.5 text-[var(--wl-accent)]" />
-            <span className="font-semibold">{caseItem.name}</span>
+            <span className="font-semibold">{activeCaseName}</span>
             <span className="text-[var(--wl-text-muted)]">·</span>
             <span className="text-[var(--wl-accent-tech)]">{calSpec.name}</span>
             <span className="text-[var(--wl-text-muted)]">·</span>
@@ -1224,7 +1264,7 @@ export function TestSuite() {
       </div>
 
       {/* Main Scrollable Content Area */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+      <div className="wl-scroll-pane min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
         <div key={timegrapher.testSubTab} className="wl-view-enter">
         {/* ================================================================ */}
         {/* SUB-VIEW 1: INTERACTIVE SIMULATED TIMEGRAPHER                    */}
@@ -2480,14 +2520,18 @@ export function TestSuite() {
                   <div className="grid grid-cols-2 gap-1.5 border-t border-[var(--wl-border)] pt-2 font-mono text-[10px] text-[var(--wl-text)]">
                     <div>
                       Case:{' '}
-                      {caseItem.shape === 'round'
-                        ? `Ø ${caseItem.diameterMm} mm`
-                        : `${caseItem.widthMm}×${caseItem.lengthMm} mm`}
+                      {ext
+                        ? ext.case.shape === 'round'
+                          ? `Ø ${activeCaseWidthMm.toFixed(1)} mm`
+                          : `${activeCaseWidthMm.toFixed(1)}×${activeCaseLengthMm.toFixed(1)} mm`
+                        : caseItem.shape === 'round'
+                          ? `Ø ${caseItem.diameterMm} mm`
+                          : `${caseItem.widthMm}×${caseItem.lengthMm} mm`}
                     </div>
-                    <div>Lug-to-Lug: {caseItem.lugToLugMm} mm</div>
-                    <div>Thickness: {caseItem.thicknessMm} mm</div>
+                    <div>Lug-to-Lug: {activeLugToLugMm} mm</div>
+                    <div>Thickness: {activeThicknessMm} mm</div>
                     <div>
-                      Strap: {strap.widthMm} mm / {caseItem.lugWidthMm} mm lugs
+                      Strap: {activeStrapWidthMm} mm / {activeLugWidthMm} mm lugs
                     </div>
                   </div>
                 </div>
@@ -2508,7 +2552,7 @@ export function TestSuite() {
                     CalibreBench Atelier · Official Build &amp; Regulation Dossier
                   </span>
                   <h2 className="mt-0.5 text-lg font-bold text-[var(--wl-text)]">
-                    {caseItem.name} · {dialMeta.name}
+                    {activeCaseName} · {activeDialName}
                   </h2>
                   <p className="text-xs text-[var(--wl-text-muted)]">
                     Aggregates Learn, Build ({assembly.installedPartIds.length}/{calSteps.length || '16'}), Design &amp; Test Lab telemetry ({calSpec.shortName})
@@ -2602,17 +2646,21 @@ export function TestSuite() {
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-1.5">
                     <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent-tech)]">
-                      <Watch className="h-3.5 w-3.5" /> {bp ? 'Custom Node Recipe (Phase 6)' : 'Custom Design & Fit (Phase 3)'}
+                      <Watch className="h-3.5 w-3.5" /> {ext ? 'Exterior Node Code (Phase 9)' : bp ? 'Custom Node Recipe (Phase 6)' : 'Custom Design & Fit (Phase 3)'}
                     </div>
                     <p className="text-[var(--wl-text-muted)]">
                       Calibre: <strong className="text-[var(--wl-text)]">{calSpec.name}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
-                      Exterior: <strong className="text-[var(--wl-text)]">{caseFinish.name}</strong> ·{' '}
-                      <strong className="text-[var(--wl-text)]">{strap.name}</strong>
+                      Exterior: <strong className="text-[var(--wl-text)]">{ext ? `${ext.case.finish} · ${ext.case.shape}` : caseFinish.name}</strong> ·{' '}
+                      <strong className="text-[var(--wl-text)]">{activeStrapName}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
-                      {bp ? (
+                      {ext ? (
+                        <>
+                          Specs: <strong className="text-[#7CC4FA]">{activeCaseWidthMm} mm · L2L {activeLugToLugMm} mm · {ext.crystal.style}</strong>
+                        </>
+                      ) : bp ? (
                         <>
                           Gear Stages: <strong className="text-[#10B981]">{bp.stages.length} ({bp.totalReductionRatio}:1 · Ø {bp.estimatedDiameterMm}×{bp.estimatedHeightMm} mm)</strong>
                         </>

@@ -17,6 +17,7 @@ import {
   type CaseCatalogId,
 } from '../data/partsCatalog'
 import { drawDialToCanvas } from './dialCompositor'
+import { drawCustomExterior2D } from './exteriorRender2D'
 import { computeGearPose, type BeatRateVph } from './kinematics'
 import { getHandStyleColors } from '../components/gearGeometry'
 import type { CompatibilityReport } from './compatibility'
@@ -64,6 +65,45 @@ export function renderWatchTopDown2D(
   ctx: CanvasRenderingContext2D,
   { state, loadedLogoImg, dialCanvas, compareCaseId, phaseSec }: WatchRender2DOptions,
 ): void {
+  const ext = state.customExteriorSpec
+  if (ext) {
+    const bp = state.customBlueprint
+    const movement = findMovement(state.design.movementId)
+    const rawVph = bp ? bp.beatRateVph : movement.beatRateVph
+    const normVph: BeatRateVph =
+      rawVph === 28800 ? 28800 : rawVph === 25200 ? 25200 : 21600
+    drawCustomExterior2D(ctx, ext, {
+      dialCanvas,
+      loadedLogoImg,
+      phaseSec: phaseSec ?? state.phase,
+      beatRateVph: normVph,
+      engineType: bp ? bp.engineType : movement.engineType,
+      lumeMode: state.design.lumeMode,
+      viewSide: 'front',
+    })
+    if (compareCaseId) {
+      const cmp = findCase(compareCaseId as CaseCatalogId)
+      ctx.save()
+      ctx.setLineDash([1.1, 0.9])
+      ctx.strokeStyle = '#7CC4FA'
+      ctx.lineWidth = 0.45
+      if (cmp.shape === 'round') {
+        const cr = (cmp.diameterMm ?? 38) / 2
+        ctx.beginPath()
+        ctx.arc(0, 0, cr, 0, Math.PI * 2)
+        ctx.stroke()
+        const cL2L = cmp.lugToLugMm / 2
+        ctx.strokeRect(-cmp.lugWidthMm / 2 - 1.5, -cL2L, cmp.lugWidthMm + 3.0, cmp.lugToLugMm)
+      } else {
+        const cw = cmp.widthMm ?? 25.5
+        const cl = cmp.lengthMm ?? 33.7
+        ctx.strokeRect(-cw / 2, -cl / 2, cw, cl)
+      }
+      ctx.restore()
+    }
+    return
+  }
+
   const d = state.design
   const bp = state.customBlueprint
   const caseItem = findCase(bp ? bp.caseId : d.caseId)
@@ -612,6 +652,7 @@ export function exportCertificatePng(opts: {
   if (!ctx) return
 
   const bp = state.customBlueprint
+  const ext = state.customExteriorSpec
   const caseItem = findCase(bp ? bp.caseId : state.design.caseId)
   const caseFinish = findCaseFinish(bp ? bp.caseFinish : state.design.caseFinish)
   const movement = findMovement(state.design.movementId)
@@ -660,7 +701,7 @@ export function exportCertificatePng(opts: {
   ctx.fillText(brandTitle, 68, 122)
   const brandWidth = ctx.measureText(brandTitle).width
   ctx.font = '700 28px Inter, -apple-system, sans-serif'
-  ctx.fillText(` · ${caseItem.name} Atelier Certificate`, 68 + brandWidth + 6, 122)
+  ctx.fillText(` · ${ext ? ext.name : caseItem.name} Atelier Certificate`, 68 + brandWidth + 6, 122)
 
   ctx.fillStyle = '#949BA8'
   ctx.font = '500 15px ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -705,24 +746,32 @@ export function exportCertificatePng(opts: {
   ctx.font = '700 16px Inter, sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText(
-    caseItem.shape === 'round'
-      ? `Ø ${caseItem.diameterMm} mm · L2L ${caseItem.lugToLugMm} mm · H ${caseItem.thicknessMm} mm`
-      : `${caseItem.widthMm}×${caseItem.lengthMm} mm · L2L ${caseItem.lugToLugMm} mm · H ${caseItem.thicknessMm} mm`,
+    ext
+      ? ext.case.shape === 'round'
+        ? `Ø ${ext.case.widthMm.toFixed(1)} mm · L2L ${ext.case.lugToLugMm.toFixed(1)} mm · H ${ext.case.thicknessMm.toFixed(1)} mm`
+        : `${ext.case.widthMm.toFixed(1)}×${(ext.case.lugToLugMm * 0.88).toFixed(1)} mm · L2L ${ext.case.lugToLugMm.toFixed(1)} mm · H ${ext.case.thicknessMm.toFixed(1)} mm`
+      : caseItem.shape === 'round'
+        ? `Ø ${caseItem.diameterMm} mm · L2L ${caseItem.lugToLugMm} mm · H ${caseItem.thicknessMm} mm`
+        : `${caseItem.widthMm}×${caseItem.lengthMm} mm · L2L ${caseItem.lugToLugMm} mm · H ${caseItem.thicknessMm} mm`,
     308,
     774,
   )
   ctx.fillStyle = '#C8A96A'
   ctx.font = '600 14px ui-monospace, monospace'
   ctx.fillText(
-    `${caseFinish.name} · ${dialMeta.name} · Est. ~$${totalUsd} / ~₹${totalInr.toLocaleString('en-IN')}`,
+    ext
+      ? `${ext.case.finish} ${ext.case.shape} · ${ext.dial.texture} · Est. ~$${totalUsd} / ~₹${totalInr.toLocaleString('en-IN')}`
+      : `${caseFinish.name} · ${dialMeta.name} · Est. ~$${totalUsd} / ~₹${totalInr.toLocaleString('en-IN')}`,
     308,
     804,
   )
-  ctx.fillStyle = compatibility.errors === 0 ? '#10B981' : '#E75B55'
+  ctx.fillStyle = compatibility.errors === 0 || ext ? '#10B981' : '#E75B55'
   ctx.fillText(
-    compatibility.errors === 0
-      ? `✓ Fit Check Verified (${compatibility.warnings} warnings)`
-      : `! ${compatibility.errors} Fit Conflicts Flagged`,
+    ext
+      ? `✓ Custom Exterior Recipe Active (${ext.case.lugWidthMm}mm Lugs)`
+      : compatibility.errors === 0
+        ? `✓ Fit Check Verified (${compatibility.warnings} warnings)`
+        : `! ${compatibility.errors} Fit Conflicts Flagged`,
     308,
     830,
   )
@@ -857,11 +906,11 @@ export function exportCertificatePng(opts: {
   const specLines: Array<[string, string]> = [
     ['Calibre', bp ? `${bp.name} · Ø ${bp.estimatedDiameterMm}×${bp.estimatedHeightMm} mm` : `${calSpec.shortName} · ${formatJewels(calSpec.jewels)}`],
     ['Spec Class', `${calSpec.specName} (${calSpec.toleranceSecPerDay.min}/${calSpec.toleranceSecPerDay.max >= 0 ? '+' : ''}${calSpec.toleranceSecPerDay.max} s/d)`],
-    ['Case & Finish', `${caseItem.name} (${caseFinish.name})`],
-    ['Dial / Index', `${dialMeta.name} (${bp ? bp.indexStyle : state.design.indexStyle})`],
-    ['Hands', `${handShape.name} (${bp ? bp.handFinish : state.handFinish})`],
-    ['Strap', strap.name],
-    ['Custom Sign.', bp ? `Node Recipe (${bp.estimatedTotalParts} parts)` : state.design.logoDataUrl ? `PNG (${state.design.logoTransform.tint})` : state.design.dialText.line1 || 'Standard'],
+    ['Case & Finish', ext ? `${ext.name} (${ext.case.shape} · ${ext.case.finish})` : `${caseItem.name} (${caseFinish.name})`],
+    ['Dial / Index', ext ? `${ext.dial.texture} (${ext.indices.style})` : `${dialMeta.name} (${bp ? bp.indexStyle : state.design.indexStyle})`],
+    ['Hands', ext ? `${ext.hands.style}${ext.hands.showSeconds ? ' · Sweep' : ' · 2-Hand'}` : `${handShape.name} (${bp ? bp.handFinish : state.handFinish})`],
+    ['Strap', ext ? `${ext.strap.type.replace('_', ' ')} (${ext.strap.widthMm}mm)` : strap.name],
+    ['Custom Sign.', ext ? `${ext.branding.line1 || 'Custom Exterior Code'}` : bp ? `Node Recipe (${bp.estimatedTotalParts} parts)` : state.design.logoDataUrl ? `PNG (${state.design.logoTransform.tint})` : state.design.dialText.line1 || 'Standard'],
     [
       'Build Bench',
       bp
@@ -976,6 +1025,6 @@ export function exportCertificatePng(opts: {
   const url = canvas.toDataURL('image/png')
   const link = document.createElement('a')
   link.href = url
-  link.download = `calibrebench-certificate-${caseItem.id}.png`
+  link.download = `calibrebench-certificate-${ext ? 'custom-exterior' : caseItem.id}.png`
   link.click()
 }

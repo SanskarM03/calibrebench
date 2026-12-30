@@ -10,6 +10,8 @@
  */
 
 import {
+  lazy,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -17,13 +19,15 @@ import {
   type DragEvent,
 } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer, OrbitControls } from '@react-three/drei'
+import { Environment, Instance, Instances, Lightformer, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Eye,
   EyeOff,
@@ -39,6 +43,7 @@ import {
   Upload,
   Volume2,
   VolumeX,
+  Workflow,
   X,
   XCircle,
 } from 'lucide-react'
@@ -111,6 +116,8 @@ import {
 import { CaseCrossSectionSVG } from './CaseCrossSectionSVG'
 import { InfoTip } from './InfoTip'
 import { WebGLViewportGuard } from './WebGLViewportGuard'
+
+const ExteriorBuilder = lazy(() => import('./ExteriorBuilder'))
 
 const DESIGN_TABS: Array<{ id: DesignStepId; label: string }> = [
   { id: 'case', label: 'Case' },
@@ -339,7 +346,7 @@ function createRoundBackingGeometry(
  */
 function StudioCameraRig({ viewSide }: { viewSide: 'front' | 'caseback' }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
-  const { camera } = useThree()
+  const { camera, invalidate } = useThree()
   const isAnimatingRef = useRef(false)
   const desiredPosRef = useRef(new THREE.Vector3(0, 36, 22))
   const desiredTargetRef = useRef(new THREE.Vector3(0, 0, 0))
@@ -353,7 +360,8 @@ function StudioCameraRig({ viewSide }: { viewSide: 'front' | 'caseback' }) {
       desiredTargetRef.current.set(0, 0, 0)
     }
     isAnimatingRef.current = true
-  }, [viewSide])
+    invalidate()
+  }, [viewSide, invalidate])
 
   useFrame((_, delta) => {
     if (!isAnimatingRef.current || !controlsRef.current) return
@@ -361,6 +369,7 @@ function StudioCameraRig({ viewSide }: { viewSide: 'front' | 'caseback' }) {
     camera.position.lerp(desiredPosRef.current, alpha)
     controlsRef.current.target.lerp(desiredTargetRef.current, alpha)
     controlsRef.current.update()
+    invalidate()
 
     if (
       camera.position.distanceTo(desiredPosRef.current) < 0.08 &&
@@ -398,6 +407,7 @@ function CustomWatchScene3D({
   compatibility: CompatibilityReport
 }) {
   const theme = useWatchStore((s) => s.theme)
+  const qualityMode = useWatchStore((s) => s.qualityMode)
   const handFinish = useWatchStore((s) => s.handFinish)
   const materialMode = useWatchStore((s) => s.materialMode)
   const design = useWatchStore((s) => s.design)
@@ -723,7 +733,7 @@ function CustomWatchScene3D({
       />
 
       {/* Bright Watch-Photography Softbox Environment */}
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={qualityMode === 'eco' ? 128 : 256} frames={1}>
         <Lightformer
           form="rect"
           intensity={design.lumeMode ? 0.35 : 2.8}
@@ -956,56 +966,61 @@ function CustomWatchScene3D({
               </mesh>
             )}
 
-            {/* Fluted Classic 40 — Machined 72-Flute Prism Bezel Ring */}
-            {(caseItem.exteriorStyle === 'fluted_classic' || bezel.style === 'fluted') && (
-              <group position={[0, caseThick * 0.5 + 0.78, 0]}>
-                {Array.from({ length: 72 }).map((_, idx) => {
-                  const a = (idx / 72) * Math.PI * 2
-                  const fluteR = dialR + (outerR - dialR) * 0.45
-                  return (
-                    <mesh
-                      key={`fluted72_${idx}`}
-                      position={[Math.sin(a) * fluteR, 0, -Math.cos(a) * fluteR]}
-                      rotation={[0, -a, Math.PI / 4]}
-                    >
-                      <boxGeometry args={[0.36, 0.46, 1.45]} />
-                      <meshStandardMaterial
-                        color={
-                          bezel.style === 'fluted' && caseItem.supportsBezel
-                            ? '#E3C068'
-                            : caseFinish.hex
-                        }
-                        metalness={0.92}
-                        roughness={0.14}
+            {/* Instanced Fluted Classic 40 — Machined 72-Flute (48 in Eco) Prism Bezel Ring */}
+            {(caseItem.exteriorStyle === 'fluted_classic' || bezel.style === 'fluted') && (() => {
+              const count = qualityMode === 'eco' ? 48 : 72
+              const fluteR = dialR + (outerR - dialR) * 0.45
+              return (
+                <Instances limit={80} position={[0, caseThick * 0.5 + 0.78, 0]}>
+                  <boxGeometry args={[0.36, 0.46, 1.45]} />
+                  <meshStandardMaterial
+                    color={
+                      bezel.style === 'fluted' && caseItem.supportsBezel
+                        ? '#E3C068'
+                        : caseFinish.hex
+                    }
+                    metalness={0.92}
+                    roughness={0.14}
+                  />
+                  {Array.from({ length: count }).map((_, idx) => {
+                    const a = (idx / count) * Math.PI * 2
+                    return (
+                      <Instance
+                        key={idx}
+                        position={[Math.sin(a) * fluteR, 0, -Math.cos(a) * fluteR]}
+                        rotation={[0, -a, Math.PI / 4]}
                       />
-                    </mesh>
-                  )
-                })}
-              </group>
-            )}
+                    )
+                  })}
+                </Instances>
+              )
+            })()}
 
-            {/* Scalloped Diver Grip Ridges vs Standard Diver 40 Coin-Edge Grip */}
-            {caseItem.supportsBezel &&
-              Array.from({
-                length: caseItem.exteriorStyle === 'scalloped_diver' ? 12 : 48,
-              }).map((_, idx, arr) => {
-                const a = (idx / arr.length) * Math.PI * 2
-                const isScallop = caseItem.exteriorStyle === 'scalloped_diver'
-                return (
-                  <mesh
-                    key={`flute_${idx}`}
-                    position={[Math.sin(a) * (outerR - 0.12), caseThick * 0.5 + 0.22, -Math.cos(a) * (outerR - 0.12)]}
-                    rotation={[0, -a, 0]}
-                  >
-                    <boxGeometry args={[isScallop ? 2.2 : 0.42, 0.92, isScallop ? 0.72 : 0.55]} />
-                    <meshStandardMaterial
-                      color={caseFinish.hex}
-                      metalness={caseFinish.metalness}
-                      roughness={Math.max(0.14, caseFinish.roughness - 0.08)}
-                    />
-                  </mesh>
-                )
-              })}
+            {/* Instanced Scalloped Diver Grip Ridges vs Coin-Edge Notches */}
+            {caseItem.supportsBezel && (() => {
+              const isScallop = caseItem.exteriorStyle === 'scalloped_diver'
+              const count = isScallop ? 12 : qualityMode === 'eco' ? 32 : 48
+              return (
+                <Instances limit={64}>
+                  <boxGeometry args={[isScallop ? 2.2 : 0.42, 0.92, isScallop ? 0.72 : 0.55]} />
+                  <meshStandardMaterial
+                    color={caseFinish.hex}
+                    metalness={caseFinish.metalness}
+                    roughness={Math.max(0.14, caseFinish.roughness - 0.08)}
+                  />
+                  {Array.from({ length: count }).map((_, idx) => {
+                    const a = (idx / count) * Math.PI * 2
+                    return (
+                      <Instance
+                        key={idx}
+                        position={[Math.sin(a) * (outerR - 0.12), caseThick * 0.5 + 0.22, -Math.cos(a) * (outerR - 0.12)]}
+                        rotation={[0, -a, 0]}
+                      />
+                    )
+                  })}
+                </Instances>
+              )
+            })()}
 
             {/* Dive Bezel 60-Min Markings & 12 o'clock Luminous Pip (horizontal XZ) */}
             {caseItem.supportsBezel && bezel.style === 'dive' && (
@@ -1965,14 +1980,19 @@ export function CustomStudio() {
   const [showCompatDrawer, setShowCompatDrawer] = useState(false)
   const [showStackDiagram, setShowStackDiagram] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(true)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [loadedLogoImg, setLoadedLogoImg] = useState<HTMLImageElement | null>(null)
   const [dialTexture, setDialTexture] = useState<THREE.CanvasTexture | null>(null)
 
-  const webglCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const captureSnapshotRef = useRef<(() => string | null) | null>(null)
   const texturePoolRef = useRef<DialTexturePool | null>(null)
 
   const design = useWatchStore((s) => s.design)
+  const designSubMode = useWatchStore((s) => s.designSubMode)
+  const setDesignSubMode = useWatchStore((s) => s.setDesignSubMode)
+  const qualityMode = useWatchStore((s) => s.qualityMode)
+  const isPlaying = useWatchStore((s) => s.isPlaying)
   const handFinish = useWatchStore((s) => s.handFinish)
   const soundEnabled = useWatchStore((s) => s.soundEnabled)
 
@@ -2061,9 +2081,10 @@ export function CustomStudio() {
 
   // React 19 StrictMode-safe DialTexturePool lifecycle: recreate fresh pool on remount and dispose on unmount
   useEffect(() => {
-    const pool = new DialTexturePool(1024)
+    const texSize = qualityMode === 'eco' ? 512 : 1024
+    const pool = new DialTexturePool(texSize)
     texturePoolRef.current = pool
-    pool.update(latestDialParamsRef.current)
+    pool.updateSync(latestDialParamsRef.current)
     setDialTexture(pool.texture)
     return () => {
       texturePoolRef.current = null
@@ -2072,8 +2093,11 @@ export function CustomStudio() {
   }, [])
 
   useEffect(() => {
-    texturePoolRef.current?.update(dialRenderParams)
-  }, [dialRenderParams])
+    const pool = texturePoolRef.current
+    if (!pool) return
+    pool.resize(qualityMode === 'eco' ? 512 : 1024)
+    pool.update(dialRenderParams)
+  }, [dialRenderParams, qualityMode])
 
   // Auto-dismiss transient auto-match status toast after 4 seconds
   useEffect(() => {
@@ -2199,11 +2223,13 @@ export function CustomStudio() {
   }
 
   const exportSnapshotPng = () => {
-    const sourceCanvas = webglCanvasRef.current ?? texturePoolRef.current?.canvas
-    if (!sourceCanvas) return
-    const url = sourceCanvas.toDataURL('image/png')
+    const dataUrl =
+      captureSnapshotRef.current?.() ??
+      texturePoolRef.current?.canvas.toDataURL('image/png') ??
+      null
+    if (!dataUrl) return
     const link = document.createElement('a')
-    link.href = url
+    link.href = dataUrl
     link.download = `calibrebench-snapshot-${caseItem.id}.png`
     link.click()
   }
@@ -2219,15 +2245,67 @@ export function CustomStudio() {
   const resetChrono = useWatchStore((s) => s.resetChrono)
 
   return (
-    <div className="flex h-full min-h-0 flex-col lg:flex-row">
-      {/* Left / Center 58% Live Watch Studio Viewport */}
-      <div className="relative flex-[58] min-h-[370px] overflow-hidden bg-[var(--wl-bg)]">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--wl-bg)]">
+      {/* Compact Design Sub-Mode Pill Switcher */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-1.5 sm:px-5">
+        <div className="inline-flex rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5">
+          <button
+            type="button"
+            onClick={() => setDesignSubMode('customizer')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              designSubMode === 'customizer'
+                ? 'bg-[var(--wl-accent)] font-semibold text-[#121417] shadow-sm'
+                : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Quick Customizer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDesignSubMode('exterior_builder')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              designSubMode === 'exterior_builder'
+                ? 'bg-[var(--wl-accent)] font-semibold text-[#121417] shadow-sm'
+                : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+            }`}
+          >
+            <Workflow className="h-3.5 w-3.5" />
+            <span>Exterior Nodes &amp; Code</span>
+          </button>
+        </div>
+
+        <span className="hidden text-[11px] text-[var(--wl-text-muted)] md:inline">
+          {designSubMode === 'customizer'
+            ? 'Catalog Customizer · Fit Validation, Signature Dial & Exhibition Caseback'
+            : 'Visual Exterior Node Graph & Live JSON Code · Procedural Case, Dial, Hands & Strap'}
+        </span>
+      </div>
+
+      {designSubMode === 'exterior_builder' ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--wl-bg)] text-xs text-[var(--wl-text-muted)]">
+                <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--wl-border)] border-t-[var(--wl-accent)]" />
+                <span>Loading Exterior Node &amp; Code Builder…</span>
+              </div>
+            }
+          >
+            <ExteriorBuilder />
+          </Suspense>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          {/* Left / Center 58% Live Watch Studio Viewport */}
+      <div className="relative flex-1 lg:flex-[58] min-h-[38svh] overflow-hidden bg-[var(--wl-bg)]">
         <WebGLViewportGuard
           cameraPosition={[0, 36, 22]}
           fov={36}
-          preserveDrawingBuffer
-          onCanvasReady={(c) => {
-            webglCanvasRef.current = c
+          isAnimating={isPlaying}
+          invalidateToken={`${design.caseId}-${design.caseFinish}-${design.dialId}-${design.movementId}-${design.handShape}-${handFinish}-${design.bezelId}-${design.strapId}-${design.viewSide}-${design.showCrystal}-${design.lumeMode}-${qualityMode}`}
+          onCaptureReady={(fn) => {
+            captureSnapshotRef.current = fn
           }}
           renderFallback={(reason) => (
             <WatchDesign2D
@@ -2483,9 +2561,29 @@ export function CustomStudio() {
         </div>
       </div>
 
-      {/* Right 42% Stepper & Customization Panel */}
-      <aside className="flex flex-[42] max-h-[50vh] lg:max-h-none flex-col border-t lg:border-t-0 lg:border-l border-[var(--wl-border)] bg-[var(--wl-surface)] min-h-0">
-        {/* Horizontal Stepper Bar */}
+      {/* Right 42% Collapsible Stepper & Customization Panel */}
+      <aside
+        className={`wl-safe-bottom flex shrink-0 flex-col border-t lg:border-t-0 lg:border-l border-[var(--wl-border)] bg-[var(--wl-surface)] min-h-0 lg:flex-[42] ${
+          mobileSheetOpen ? 'max-h-[46svh] lg:max-h-none' : ''
+        }`}
+      >
+        {/* Mobile Sheet Toggle Bar */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-1.5 lg:hidden">
+          <span className="truncate text-xs font-semibold text-[var(--wl-text)]">
+            Customize · {DESIGN_TABS.find((t) => t.id === activeStep)?.label}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen((v) => !v)}
+            className="wl-tap-target inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-text)]"
+          >
+            <span>Controls</span>
+            {mobileSheetOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        <div className={`${mobileSheetOpen ? 'flex wl-scroll-pane' : 'hidden lg:flex'} min-h-0 flex-1 flex-col`}>
+          {/* Horizontal Stepper Bar */}
         <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--wl-border)] px-2.5 py-2">
           {DESIGN_TABS.map((tab) => {
             const sev = compatibility.conflictSteps[tab.id]
@@ -3304,6 +3402,7 @@ export function CustomStudio() {
             </div>
           )}
         </div>
+        </div>
       </aside>
 
       {/* Review & Export BOM Modal */}
@@ -3418,6 +3517,8 @@ export function CustomStudio() {
               </button>
             </div>
           </div>
+        </div>
+      )}
         </div>
       )}
     </div>

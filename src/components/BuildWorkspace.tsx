@@ -57,3 +57,5 @@ export function BuildWorkspace() {
     </div>
   )
 }
+
+export default BuildWorkspace

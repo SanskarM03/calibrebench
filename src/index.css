@@ -34,11 +34,72 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  overflow-x: clip;
   background-color: var(--wl-bg);
   color: var(--wl-text);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   transition: background-color 260ms ease, color 260ms ease;
+}
+
+.wl-app-shell {
+  height: 100vh;
+  min-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  .wl-app-shell {
+    height: 100dvh;
+    min-height: 100svh;
+  }
+}
+
+.wl-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.wl-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.wl-safe-x {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+/* Strict touch-action discipline: lock scrolling ONLY on interactive 3D/node canvases */
+.wl-touch-stage {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wl-scroll-pane {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.wl-scroll-row {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.wl-scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* Prevent iOS Safari zoom-on-focus inside inputs & code editors */
+  input[type="text"],
+  input[type="number"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .wl-tap-target {
+    min-height: 40px;
+  }
 }
 
 [data-theme] header,

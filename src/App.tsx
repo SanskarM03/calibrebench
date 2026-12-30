@@ -1,17 +1,32 @@
 /**
- * CalibreBench — Unified application shell with header tabs and Dark/Light workbench theme.
+ * CalibreBench — Unified application shell with lazy-loaded workspace tabs,
+ * R3F quality control (Auto / Eco / High), and Dark/Light workbench theme.
  */
 
-import { useEffect } from 'react'
-import { Activity, BookOpen, Compass, Moon, Palette, Sun, Wrench } from 'lucide-react'
-import { BuildWorkspace } from './components/BuildWorkspace'
-import { CustomStudio } from './components/CustomStudio'
-import { MovementLab } from './components/MovementLab'
-import { TestSuite } from './components/TestSuite'
-import { WatchGuide } from './components/WatchGuide'
+import { lazy, Suspense, useEffect } from 'react'
+import {
+  Activity,
+  BookOpen,
+  Compass,
+  Cpu,
+  Moon,
+  Palette,
+  Sun,
+  Wrench,
+} from 'lucide-react'
 import { findCaliber } from './data/calibers'
-import { useWatchStore, type CalibreBenchMode } from './store/watchStore'
+import {
+  useWatchStore,
+  type CalibreBenchMode,
+  type QualityMode,
+} from './store/watchStore'
 import { initRangeSliderSync } from './utils/sliderSync'
+
+const WatchGuide = lazy(() => import('./components/WatchGuide'))
+const MovementLab = lazy(() => import('./components/MovementLab'))
+const BuildWorkspace = lazy(() => import('./components/BuildWorkspace'))
+const CustomStudio = lazy(() => import('./components/CustomStudio'))
+const TestSuite = lazy(() => import('./components/TestSuite'))
 
 const NAV_TABS: Array<{
   id: CalibreBenchMode
@@ -26,20 +41,44 @@ const NAV_TABS: Array<{
   { id: 'test', label: 'Test', icon: Activity },
 ]
 
+const QUALITY_ORDER: QualityMode[] = ['auto', 'eco', 'high']
+const QUALITY_LABEL: Record<QualityMode, string> = {
+  auto: 'Auto',
+  eco: 'Eco',
+  high: 'High',
+}
+
+function TabLoadingFallback() {
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-[var(--wl-bg)] p-6">
+      <div className="wl-pop-in flex items-center gap-3 rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] px-4 py-3 text-xs text-[var(--wl-text-muted)] shadow-lg">
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--wl-accent)] border-t-transparent" />
+        <span>Loading CalibreBench workspace…</span>
+      </div>
+    </div>
+  )
+}
+
 export function App() {
   const activeTab = useWatchStore((s) => s.activeTab)
   const buildSubMode = useWatchStore((s) => s.buildSubMode)
+  const designSubMode = useWatchStore((s) => s.designSubMode)
   const activeNodeGraphTitle = useWatchStore((s) => s.activeNodeGraphTitle)
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const theme = useWatchStore((s) => s.theme)
+  const qualityMode = useWatchStore((s) => s.qualityMode)
   const setActiveTab = useWatchStore((s) => s.setActiveTab)
   const openGuideSection = useWatchStore((s) => s.openGuideSection)
   const toggleTheme = useWatchStore((s) => s.toggleTheme)
+  const setQualityMode = useWatchStore((s) => s.setQualityMode)
+
   const activeCal = findCaliber(activeCaliberId)
   const headerContextLabel =
     activeTab === 'build' && buildSubMode === 'node_builder'
       ? `Node Builder · ${activeNodeGraphTitle || 'Custom Blueprint'}`
-      : activeCal.shortName
+      : activeTab === 'design' && designSubMode === 'exterior_builder'
+        ? 'Exterior Nodes & Code'
+        : activeCal.shortName
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -47,14 +86,20 @@ export function App() {
 
   useEffect(() => initRangeSliderSync(), [])
 
+  const cycleQualityMode = () => {
+    const idx = QUALITY_ORDER.indexOf(qualityMode)
+    const next = QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length]
+    setQualityMode(next)
+  }
+
   return (
     <div
       data-theme={theme}
-      className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--wl-bg)] text-[var(--wl-text)] transition-colors duration-200"
+      className="wl-app-shell flex w-full flex-col overflow-hidden bg-[var(--wl-bg)] text-[var(--wl-text)] transition-colors duration-200"
     >
       {/* Top Studio Header */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 sm:px-5">
-        <div className="wl-brand-trigger flex items-center gap-2.5 select-none">
+      <header className="wl-safe-top wl-safe-x flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 sm:px-5">
+        <div className="wl-brand-trigger flex shrink-0 items-center gap-2 select-none">
           {theme === 'dark' ? (
             <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[6px] border border-[#C8A96A]/45 bg-[#121417] shadow-sm">
               <svg
@@ -100,18 +145,21 @@ export function App() {
               <circle cx="30.6" cy="30.4" r="1" fill="#FFE4E6" fillOpacity="0.85" />
             </svg>
           )}
-          <div className="flex items-baseline gap-2.5">
-            <span className="wl-brand-wordmark text-[19px] text-[var(--wl-text)]">
+          <div className="flex items-baseline gap-2">
+            <span className="wl-brand-wordmark text-[18px] sm:text-[19px] text-[var(--wl-text)]">
               CalibreBench
             </span>
-            <span className="hidden md:inline text-[11px] font-medium text-[var(--wl-text-muted)]">
+            <span className="hidden lg:inline text-[11px] font-medium text-[var(--wl-text-muted)]">
               {headerContextLabel} · Haute Horlogerie Simulator
             </span>
           </div>
         </div>
 
         {/* 5-Mode Navigation Tabs */}
-        <nav aria-label="CalibreBench modes" className="flex max-w-full items-center gap-1 overflow-x-auto">
+        <nav
+          aria-label="CalibreBench modes"
+          className="wl-scroll-row flex min-w-0 flex-1 justify-start sm:justify-center items-center gap-1 overflow-x-auto px-1"
+        >
           {NAV_TABS.map(({ id, label, badge, icon: Icon }) => {
             const active = activeTab === id
             return (
@@ -119,7 +167,7 @@ export function App() {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`wl-tap-target inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
                   active
                     ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] ring-1 ring-[var(--wl-accent)]/50'
                     : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
@@ -137,42 +185,66 @@ export function App() {
           })}
         </nav>
 
-        {/* Dark / Light Workbench Toggle */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label="Toggle Dark and Light workbench theme"
-          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2.5 py-1 text-xs font-medium text-[var(--wl-text)] transition hover:border-[var(--wl-accent)]"
-        >
-          {theme === 'dark' ? (
-            <>
-              <Sun className="h-3.5 w-3.5 text-[var(--wl-accent)]" />
-              <span className="hidden sm:inline">Light</span>
-            </>
-          ) : (
-            <>
-              <Moon className="h-3.5 w-3.5 text-[var(--wl-accent-tech)]" />
-              <span className="hidden sm:inline">Dark</span>
-            </>
-          )}
-        </button>
+        {/* Right Controls: 3D Quality Preset + Dark / Light Theme */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={cycleQualityMode}
+            title={`3D Quality Mode: ${QUALITY_LABEL[qualityMode]} (click to cycle Auto / Eco / High)`}
+            aria-label={`Cycle 3D quality mode, current ${QUALITY_LABEL[qualityMode]}`}
+            className={`wl-tap-target inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+              qualityMode === 'eco'
+                ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-400'
+                : qualityMode === 'high'
+                  ? 'border-[var(--wl-accent-tech)]/45 bg-[var(--wl-accent-tech)]/12 text-[var(--wl-accent-tech)]'
+                  : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+            }`}
+          >
+            <Cpu className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden md:inline font-mono">{QUALITY_LABEL[qualityMode]}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle Dark and Light workbench theme"
+            className="wl-tap-target inline-flex items-center gap-1.5 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 sm:px-2.5 py-1 text-xs font-medium text-[var(--wl-text)] transition hover:border-[var(--wl-accent)]"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="h-3.5 w-3.5 text-[var(--wl-accent)]" />
+                <span className="hidden sm:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="h-3.5 w-3.5 text-[var(--wl-accent-tech)]" />
+                <span className="hidden sm:inline">Dark</span>
+              </>
+            )}
+          </button>
+        </div>
       </header>
 
-      {/* Active Workspace View */}
+      {/* Active Lazy-Loaded Workspace View */}
       <main className="min-h-0 flex-1 overflow-hidden">
-        <div key={activeTab} className="wl-view-enter h-full w-full">
-          {activeTab === 'guide' && <WatchGuide />}
-          {activeTab === 'learn' && <MovementLab />}
-          {activeTab === 'build' && <BuildWorkspace />}
-          {activeTab === 'design' && <CustomStudio />}
-          {activeTab === 'test' && <TestSuite />}
-        </div>
+        <Suspense fallback={<TabLoadingFallback />}>
+          <div key={activeTab} className="wl-view-enter h-full w-full">
+            {activeTab === 'guide' && <WatchGuide />}
+            {activeTab === 'learn' && <MovementLab />}
+            {activeTab === 'build' && <BuildWorkspace />}
+            {activeTab === 'design' && <CustomStudio />}
+            {activeTab === 'test' && <TestSuite />}
+          </div>
+        </Suspense>
       </main>
 
       {/* Subtle Commercial Disclaimer Footer */}
-      <footer className="shrink-0 border-t border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-1 text-center text-[10px] text-[var(--wl-text-muted)]">
-        <span>
+      <footer className="wl-safe-bottom wl-safe-x shrink-0 border-t border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-1 text-center text-[10px] text-[var(--wl-text-muted)]">
+        <span className="hidden sm:inline">
           CalibreBench — Independent interactive horology simulation. All movements, ratios, dimensions, and performance curves are original representative models for educational and design exploration.
+        </span>
+        <span className="sm:hidden">
+          CalibreBench · Representative horology models (~)
         </span>{' '}
         <button
           type="button"

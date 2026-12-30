@@ -1644,6 +1644,7 @@ export function NodePreview3D({
   viewMode: 'movement' | 'watch'
 }) {
   const theme = useWatchStore((s) => s.theme)
+  const qualityMode = useWatchStore((s) => s.qualityMode)
   const materialMode = useWatchStore((s) => s.materialMode)
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
   const sceneBg = theme === 'dark' ? '#121417' : '#F8F8F8'
@@ -1652,6 +1653,8 @@ export function NodePreview3D({
     <WebGLViewportGuard
       cameraPosition={[0, 27, 21]}
       fov={38}
+      isAnimating={playing && !hasErrors}
+      invalidateToken={`${spec.id}-${explodeAmount}-${viewMode}-${theme}-${materialMode}-${hasErrors}`}
       renderFallback={(reason) => (
         <NodePreviewCanvas2D
           spec={spec}
@@ -1668,7 +1671,7 @@ export function NodePreview3D({
       <directionalLight position={[14, 24, 16]} intensity={theme === 'dark' ? 2.1 : 1.7} castShadow />
       <directionalLight position={[-12, 10, -14]} intensity={0.85} color="#7CC4FA" />
 
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={qualityMode === 'eco' ? 128 : 256} frames={1}>
         <Lightformer
           form="rect"
           intensity={2.6}

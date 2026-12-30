@@ -195,6 +195,7 @@ export function NodeBuilder() {
 
   const [graph, setGraph] = useState<NodeGraphDocument>(() => loadInitialGraph())
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('split')
+  const [mobileStageMode, setMobileStageMode] = useState<'graph' | 'cards'>('graph')
   const [previewViewMode, setPreviewViewMode] = useState<'movement' | 'watch'>('movement')
   const [explodeAmount, setExplodeAmount] = useState(0)
   const [playing, setPlaying] = useState(true)
@@ -233,6 +234,9 @@ export function NodeBuilder() {
     | { kind: 'node'; nodeId: string; startX: number; startY: number; origX: number; origY: number }
     | null
   >(null)
+  const tapWireOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const pinchStateRef = useRef<{ dist: number; midX: number; midY: number } | null>(null)
 
   // Auto-save graph cleanly to localStorage
   useEffect(() => {
@@ -548,30 +552,94 @@ export function NodeBuilder() {
         setWiringDraft((prev) => (prev ? { ...prev, cursorX: pt.x, cursorY: pt.y } : null))
       }
     }
-    const onUp = () => {
+    const onUp = (ev: PointerEvent) => {
       dragStateRef.current = null
+      activePointersRef.current.delete(ev.pointerId)
+      if (activePointersRef.current.size < 2) {
+        pinchStateRef.current = null
+      }
       if (wiringDraft) {
+        const origin = tapWireOriginRef.current
+        const isCleanTap =
+          origin !== null &&
+          Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) < 8
+        tapWireOriginRef.current = null
+        if (!isCleanTap) {
+          setWiringDraft(null)
+        }
+      }
+    }
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        tapWireOriginRef.current = null
         setWiringDraft(null)
       }
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('keydown', onKeyDown)
     }
   }, [zoom, wiringDraft, clientToWorld])
 
   const handleBoardPointerDown = (ev: ReactPointerEvent<HTMLDivElement>) => {
     if (contextMenu) setContextMenu(null)
     if (addMenuOpen) setAddMenuOpen(false)
-    if (ev.button !== 0 && ev.button !== 1) return
+    activePointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values())
+      pinchStateRef.current = {
+        dist: Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      }
+      dragStateRef.current = null
+      return
+    }
+    if (wiringDraft && !(ev.target as HTMLElement).closest('[data-socket]')) {
+      tapWireOriginRef.current = null
+      setWiringDraft(null)
+    }
+    if (ev.button !== 0 && ev.button !== 1 && ev.pointerType === 'mouse') return
     dragStateRef.current = {
       kind: 'pan',
       startX: ev.clientX,
       startY: ev.clientY,
       origPanX: pan.x,
       origPanY: pan.y,
+    }
+  }
+
+  const handleBoardPointerMove = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    if (activePointersRef.current.has(ev.pointerId)) {
+      activePointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+    }
+    if (activePointersRef.current.size === 2 && pinchStateRef.current) {
+      const rect = canvasBoardRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const pts = Array.from(activePointersRef.current.values())
+      const nextDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y))
+      const nextMidX = (pts[0].x + pts[1].x) / 2
+      const nextMidY = (pts[0].y + pts[1].y) / 2
+      const scaleFactor = nextDist / pinchStateRef.current.dist
+      const nextZoom = Math.max(0.45, Math.min(1.6, Number((zoom * scaleFactor).toFixed(3))))
+      const localX = nextMidX - rect.left
+      const localY = nextMidY - rect.top
+      const wx = (localX - pan.x) / zoom
+      const wy = (localY - pan.y) / zoom
+      const panDx = nextMidX - pinchStateRef.current.midX
+      const panDy = nextMidY - pinchStateRef.current.midY
+      setZoom(Number(nextZoom.toFixed(2)))
+      setPan({
+        x: localX - wx * nextZoom + panDx,
+        y: localY - wy * nextZoom + panDy,
+      })
+      pinchStateRef.current = { dist: nextDist, midX: nextMidX, midY: nextMidY }
     }
   }
 
@@ -928,8 +996,25 @@ export function NodeBuilder() {
           </div>
         </div>
 
-        {/* Center/Right: Layout, Zoom, Blueprint, JSON & Send to Test Lab */}
+        {/* Center/Right: Layout, Mobile Graph/Cards, Zoom, Blueprint, JSON & Send to Test Lab */}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="inline-flex rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5 lg:hidden">
+            {(['graph', 'cards'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMobileStageMode(m)}
+                className={`rounded px-2 py-0.5 font-medium capitalize transition ${
+                  mobileStageMode === m
+                    ? 'bg-[var(--wl-accent-tech)] font-semibold text-[#121417]'
+                    : 'text-[var(--wl-text-muted)]'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
           <div className="inline-flex rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5">
             {(
               [
@@ -1069,34 +1154,50 @@ export function NodeBuilder() {
 
       {/* Main Split Workspace */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Left/Top: Dot-Grid Blender-Style Node Graph Canvas */}
+        {/* Left/Top: Dot-Grid Blender-Style Node Graph Canvas (or Mobile Card Stack) */}
         {layoutMode !== 'focus_3d' && (
           <div
             ref={canvasBoardRef}
-            onPointerDown={handleBoardPointerDown}
-            onWheel={handleBoardWheel}
-            onContextMenu={handleBoardContextMenu}
-            style={{
-              backgroundColor: canvasBg,
-              backgroundImage: `radial-gradient(${dotColor} 1.25px, transparent 1.25px)`,
-              backgroundSize: `${22 * zoom}px ${22 * zoom}px`,
-              backgroundPosition: `${pan.x}px ${pan.y}px`,
-            }}
-            className={`relative min-h-[320px] select-none overflow-hidden ${
-              layoutMode === 'focus_nodes' ? 'flex-1' : 'flex-[58]'
-            }`}
+            onPointerDown={mobileStageMode === 'cards' ? undefined : handleBoardPointerDown}
+            onPointerMove={mobileStageMode === 'cards' ? undefined : handleBoardPointerMove}
+            onWheel={mobileStageMode === 'cards' ? undefined : handleBoardWheel}
+            onContextMenu={mobileStageMode === 'cards' ? undefined : handleBoardContextMenu}
+            style={
+              mobileStageMode === 'cards'
+                ? { backgroundColor: canvasBg }
+                : {
+                    backgroundColor: canvasBg,
+                    backgroundImage: `radial-gradient(${dotColor} 1.25px, transparent 1.25px)`,
+                    backgroundSize: `${22 * zoom}px ${22 * zoom}px`,
+                    backgroundPosition: `${pan.x}px ${pan.y}px`,
+                  }
+            }
+            className={`relative min-h-[36svh] lg:min-h-[320px] ${
+              mobileStageMode === 'cards'
+                ? 'wl-scroll-pane overflow-y-auto p-3'
+                : 'wl-touch-stage overflow-hidden'
+            } ${layoutMode === 'focus_nodes' ? 'flex-1' : 'flex-[58]'}`}
           >
-            {/* Transformed World Space */}
+            {/* Transformed World Space (or Vertical Mobile Card Stack) */}
             <div
               ref={worldRef}
-              style={{
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-                transformOrigin: '0 0',
-              }}
-              className="absolute top-0 left-0 h-0 w-0"
+              style={
+                mobileStageMode === 'cards'
+                  ? undefined
+                  : {
+                      transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                      transformOrigin: '0 0',
+                    }
+              }
+              className={
+                mobileStageMode === 'cards'
+                  ? 'mx-auto flex w-full max-w-xl flex-col gap-3 pb-16'
+                  : 'absolute top-0 left-0 h-0 w-0'
+              }
             >
               {/* SVG Bezier Cable Overlay */}
-              <svg className="pointer-events-none absolute top-0 left-0 overflow-visible" width={1} height={1}>
+              {mobileStageMode === 'graph' && (
+                <svg className="pointer-events-none absolute top-0 left-0 overflow-visible" width={1} height={1}>
                 <defs>
                   <filter id="cb-cable-glow" x="-20%" y="-20%" width="140%" height="140%">
                     <feGaussianBlur stdDeviation="2.5" result="blur" />
@@ -1207,7 +1308,8 @@ export function NodeBuilder() {
                     />
                   )
                 })()}
-              </svg>
+                </svg>
+              )}
 
               {/* Draggable Horology Node Cards */}
               {graph.nodes.map((node) => {
@@ -1219,16 +1321,20 @@ export function NodeBuilder() {
                 return (
                   <div
                     key={node.id}
-                    style={{
-                      left: node.position.x,
-                      top: node.position.y,
-                      width: NODE_WIDTH,
-                    }}
+                    style={
+                      mobileStageMode === 'cards'
+                        ? undefined
+                        : {
+                            left: node.position.x,
+                            top: node.position.y,
+                            width: NODE_WIDTH,
+                          }
+                    }
                     onPointerDown={(ev) => {
                       ev.stopPropagation()
                       setSelectedNodeId(node.id)
                     }}
-                    className={`absolute rounded-xl border bg-[var(--wl-surface)] shadow-xl transition-shadow ${
+                    className={`${mobileStageMode === 'cards' ? 'w-full' : 'absolute'} rounded-xl border bg-[var(--wl-surface)] shadow-xl transition-shadow ${
                       nStat === 'error'
                         ? 'border-[#E75B55] ring-1 ring-[#E75B55]/50'
                         : nStat === 'warning'
@@ -1309,9 +1415,13 @@ export function NodeBuilder() {
                             wiringDraft.sourceNodeId !== node.id
                           : null
                         const sColor = SOCKET_META[port.socketType].colorHex
-                        const isConnected = graph.edges.some(
+                        const incomingEdge = graph.edges.find(
                           (e) => e.targetNodeId === node.id && e.targetPortId === port.id,
                         )
+                        const isConnected = Boolean(incomingEdge)
+                        const sourceNodeMeta = incomingEdge
+                          ? nodeById.get(incomingEdge.sourceNodeId)
+                          : null
                         return (
                           <div
                             key={port.id}
@@ -1335,7 +1445,7 @@ export function NodeBuilder() {
                                 borderColor: sColor,
                                 backgroundColor: isConnected ? sColor : '#121417',
                               }}
-                              className={`-ml-5 h-3.5 w-3.5 shrink-0 rounded-full border-2 transition-transform ${
+                              className={`-ml-5 h-4 w-4 shrink-0 rounded-full border-2 transition-transform ${
                                 compatibleWithDraft ? 'scale-125 ring-2 ring-white/80' : 'hover:scale-125'
                               }`}
                             />
@@ -1344,6 +1454,15 @@ export function NodeBuilder() {
                             </span>
                             {port.optional && (
                               <span className="text-[9px] text-[var(--wl-text-muted)]">(opt)</span>
+                            )}
+                            {mobileStageMode === 'cards' && incomingEdge && sourceNodeMeta && (
+                              <button
+                                type="button"
+                                onClick={() => removeEdge(incomingEdge.id)}
+                                className="ml-auto inline-flex items-center gap-1 rounded bg-[var(--wl-surface-alt)] px-1.5 py-0.5 text-[9px] text-[var(--wl-accent-tech)]"
+                              >
+                                ← {NODE_CATALOG[sourceNodeMeta.kind].title} ×
+                              </button>
                             )}
                           </div>
                         )
@@ -1354,6 +1473,9 @@ export function NodeBuilder() {
                         const isConnected = graph.edges.some(
                           (e) => e.sourceNodeId === node.id && e.sourcePortId === port.id,
                         )
+                        const isPendingTap =
+                          wiringDraft?.sourceNodeId === node.id &&
+                          wiringDraft?.sourcePortId === port.id
                         return (
                           <div key={port.id} className="relative flex items-center justify-end gap-2">
                             <span className="truncate text-[10px] font-medium text-[var(--wl-text-muted)]">
@@ -1364,6 +1486,12 @@ export function NodeBuilder() {
                               data-socket={socketKey(node.id, 'out', port.id)}
                               onPointerDown={(ev) => {
                                 ev.stopPropagation()
+                                if (isPendingTap) {
+                                  tapWireOriginRef.current = null
+                                  setWiringDraft(null)
+                                  return
+                                }
+                                tapWireOriginRef.current = { x: ev.clientX, y: ev.clientY }
                                 const pt = clientToWorld(ev.clientX, ev.clientY)
                                 setWiringDraft({
                                   sourceNodeId: node.id,
@@ -1373,12 +1501,14 @@ export function NodeBuilder() {
                                   cursorY: pt.y,
                                 })
                               }}
-                              title={`Drag from ${port.label} (${SOCKET_META[port.socketType].label})`}
+                              title={`Drag or tap from ${port.label} (${SOCKET_META[port.socketType].label})`}
                               style={{
                                 borderColor: sColor,
-                                backgroundColor: isConnected ? sColor : '#121417',
+                                backgroundColor: isConnected || isPendingTap ? sColor : '#121417',
                               }}
-                              className="-mr-5 h-3.5 w-3.5 shrink-0 cursor-crosshair rounded-full border-2 transition-transform hover:scale-125"
+                              className={`-mr-5 h-4 w-4 shrink-0 cursor-crosshair rounded-full border-2 transition-transform hover:scale-125 ${
+                                isPendingTap ? 'scale-125 ring-2 ring-white' : ''
+                              }`}
                             />
                           </div>
                         )

@@ -236,7 +236,7 @@ function CameraRig({
   focusSubsystem: FocusSubsystem
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
-  const { camera } = useThree()
+  const { camera, invalidate } = useThree()
   const isAnimatingRef = useRef(false)
   const desiredPosRef = useRef(new THREE.Vector3(0, 27, 21))
   const desiredTargetRef = useRef(new THREE.Vector3(0, 1.4, 0))
@@ -255,7 +255,8 @@ function CameraRig({
       preset.target[2],
     )
     isAnimatingRef.current = true
-  }, [focusSubsystem])
+    invalidate()
+  }, [focusSubsystem, invalidate])
 
   useFrame((_, delta) => {
     if (!isAnimatingRef.current || !controlsRef.current) return
@@ -263,6 +264,7 @@ function CameraRig({
     camera.position.lerp(desiredPosRef.current, alpha)
     controlsRef.current.target.lerp(desiredTargetRef.current, alpha)
     controlsRef.current.update()
+    invalidate()
 
     if (
       camera.position.distanceTo(desiredPosRef.current) < 0.06 &&
@@ -291,6 +293,7 @@ function CameraRig({
 
 function MovementCutawayScene() {
   const theme = useWatchStore((s) => s.theme)
+  const qualityMode = useWatchStore((s) => s.qualityMode)
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const materialMode = useWatchStore((s) => s.materialMode)
   const handFinish = useWatchStore((s) => s.handFinish)
@@ -398,7 +401,7 @@ function MovementCutawayScene() {
       />
 
       {/* Procedural Lightformer studio reflections (no external HDR downloads) */}
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={qualityMode === 'eco' ? 128 : 256} frames={1}>
         <Lightformer
           form="rect"
           intensity={isRealistic ? 2.8 : 1.5}
@@ -1814,6 +1817,7 @@ export function MovementLab() {
   const crownPosition = useWatchStore((s) => s.crownPosition)
   const powerReservePct = useWatchStore((s) => s.powerReservePct)
   const manualCrownAngleRad = useWatchStore((s) => s.manualCrownAngleRad)
+  const windingActivityUntilMs = useWatchStore((s) => s.windingActivityUntilMs)
   const explodeAmount = useWatchStore((s) => s.explodeAmount)
   const layerVisibility = useWatchStore((s) => s.layerVisibility)
   const focusSubsystem = useWatchStore((s) => s.focusSubsystem)
@@ -2526,10 +2530,16 @@ export function MovementLab() {
         )}
 
         {/* Main Interactive Movement Canvas Area */}
-        <div className="relative flex-1 min-h-[340px] overflow-hidden bg-[var(--wl-bg)]">
+        <div className="relative flex-1 min-h-[38svh] lg:min-h-[340px] overflow-hidden bg-[var(--wl-bg)]">
           <WebGLViewportGuard
             cameraPosition={[0, 27, 21]}
             fov={38}
+            isAnimating={
+              (isPlaying && crownPosition !== 2 && (activeCal.engineType === 'quartz' || activeCal.engineType === 'meca_quartz' || powerReservePct > 0)) ||
+              chronoRunning ||
+              Date.now() < windingActivityUntilMs
+            }
+            invalidateToken={`${activeCaliberId}-${materialMode}-${handFinish}-${explodeAmount}-${focusSubsystem}-${selectedPartId}-${theme}-${phase.toFixed(4)}-${JSON.stringify(layerVisibility)}`}
             onPointerMissed={() => setSelectedPartId(null)}
             renderFallback={(reason) => <MovementSchematic2D reason={reason} />}
           >
@@ -2702,13 +2712,13 @@ export function MovementLab() {
       </aside>
 
       {/* Mobile Collapsible Bottom Drawer (< lg) */}
-      <div className="lg:hidden border-t border-[var(--wl-border)] bg-[var(--wl-surface)]">
+      <div className="wl-safe-bottom lg:hidden border-t border-[var(--wl-border)] bg-[var(--wl-surface)]">
         <div className="flex items-center justify-between gap-2 px-3 py-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={togglePlaying}
-              className="inline-flex items-center gap-1 rounded-md bg-[var(--wl-accent)] px-2.5 py-1 text-xs font-semibold text-[#121417]"
+              className="wl-tap-target inline-flex items-center gap-1 rounded-md bg-[var(--wl-accent)] px-3 py-1.5 text-xs font-semibold text-[#121417]"
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               {isPlaying ? 'Pause' : 'Play'}
@@ -2717,14 +2727,14 @@ export function MovementLab() {
               type="button"
               onClick={() => triggerSingleBeat()}
               disabled={crownPosition === 2 || powerReservePct <= 0}
-              className="rounded-md border border-[var(--wl-border)] px-2 py-1 text-xs text-[var(--wl-text)] disabled:opacity-40"
+              className="wl-tap-target rounded-md border border-[var(--wl-border)] px-2.5 py-1.5 text-xs text-[var(--wl-text)] disabled:opacity-40"
             >
               Step
             </button>
             <button
               type="button"
               onClick={toggleSound}
-              className={`rounded-md border p-1.5 ${
+              className={`wl-tap-target rounded-md border p-2 ${
                 soundEnabled
                   ? 'border-[var(--wl-accent)] text-[var(--wl-accent)]'
                   : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
@@ -2738,7 +2748,7 @@ export function MovementLab() {
           <button
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] px-2.5 py-1 text-xs font-medium text-[var(--wl-text)]"
+            className="wl-tap-target inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] px-3 py-1.5 text-xs font-medium text-[var(--wl-text)]"
           >
             Controls
             {drawerOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
@@ -2746,7 +2756,7 @@ export function MovementLab() {
         </div>
 
         {drawerOpen && (
-          <div className="wl-pop-in max-h-[45vh] overflow-y-auto border-t border-[var(--wl-border)] p-3">
+          <div className="wl-pop-in wl-scroll-pane max-h-[44svh] overflow-y-auto border-t border-[var(--wl-border)] p-3">
             {controlsBody}
           </div>
         )}

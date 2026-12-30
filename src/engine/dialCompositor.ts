@@ -14,6 +14,7 @@ import {
   type DialIndexStyle,
   type SilhouetteShape,
 } from '../data/partsCatalog'
+import type { CustomExteriorSpec } from '../types/exteriorGraph'
 
 export type LogoFoilTint =
   | 'original'
@@ -662,13 +663,403 @@ export function drawDialToCanvas(
 }
 
 /**
- * Pooled Three.js CanvasTexture manager preventing WebGL texture leaks.
+ * Renders any user-defined `CustomExteriorSpec` dial directly onto a normalized 2D canvas.
+ * Supports all 10 procedural textures, 6 index styles, 3h/6h date windows, and custom branding.
+ */
+export function drawCustomExteriorDial(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  spec: CustomExteriorSpec,
+  options: {
+    lumeMode: boolean
+    logoImage: HTMLImageElement | null
+    tintScratchCanvas?: HTMLCanvasElement
+  },
+): void {
+  const cx = size / 2
+  const cy = size / 2
+  const radius = size * 0.48
+  const { dial, indices, branding, case: cSpec } = spec
+  const shape: SilhouetteShape = cSpec.shape === 'brancard' ? 'rectangular' : 'round'
+  const aspectRatio =
+    cSpec.widthMm > 0 && cSpec.lugToLugMm > 0
+      ? Math.min(1, Math.max(0.68, cSpec.widthMm / cSpec.lugToLugMm))
+      : 0.78
+  const lightDial = isLightDial(dial.primaryHex)
+  const inkColor = indices.colorHex || (lightDial ? '#181A1F' : '#F2F4F7')
+  const lumeColor = options.lumeMode ? indices.lumeHex || '#A7F3D0' : '#F4F7FA'
+  const intensity = Math.max(0, Math.min(1, dial.patternIntensity))
+
+  ctx.clearRect(0, 0, size, size)
+  ctx.save()
+
+  // 1. Procedural Texture Fill
+  if (dial.texture === 'lacquer') {
+    const grad = ctx.createRadialGradient(cx, cy - size * 0.06, size * 0.02, cx, cy, size * 0.6)
+    grad.addColorStop(0, dial.secondaryHex)
+    grad.addColorStop(0.58, dial.primaryHex)
+    grad.addColorStop(1, '#0D0E12')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+  } else if (dial.texture === 'sunburst') {
+    const rad = ((dial.sunburstAngleDeg ?? 0) * Math.PI) / 180
+    const grad = ctx.createRadialGradient(cx, cy, size * 0.02, cx, cy, size * 0.62)
+    grad.addColorStop(0, dial.secondaryHex)
+    grad.addColorStop(0.55, dial.primaryHex)
+    grad.addColorStop(1, '#0B121C')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(rad)
+    const rayCount = 180
+    for (let i = 0; i < rayCount; i += 1) {
+      const a = (i / rayCount) * Math.PI * 2
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(Math.cos(a) * size * 0.72, Math.sin(a) * size * 0.72)
+      ctx.strokeStyle =
+        i % 2 === 0
+          ? `rgba(255,255,255,${0.03 + intensity * 0.07})`
+          : `rgba(0,0,0,${0.02 + intensity * 0.06})`
+      ctx.lineWidth = 2.2
+      ctx.stroke()
+    }
+    ctx.restore()
+  } else if (dial.texture === 'waves') {
+    const grad = ctx.createRadialGradient(cx, cy, size * 0.03, cx, cy, size * 0.62)
+    grad.addColorStop(0, dial.secondaryHex)
+    grad.addColorStop(0.6, dial.primaryHex)
+    grad.addColorStop(1, '#071326')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+
+    ctx.lineWidth = Math.max(2, size * 0.004)
+    for (let row = 0; row < 15; row += 1) {
+      const yBase = (row / 14) * size
+      ctx.beginPath()
+      for (let x = 0; x <= size; x += 14) {
+        const y =
+          yBase +
+          Math.sin((x / size) * Math.PI * 6 + (row % 2) * 0.7) * (8 + intensity * 10)
+        if (x === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.strokeStyle = `rgba(255,255,255,${0.05 + intensity * 0.12})`
+      ctx.stroke()
+    }
+  } else if (dial.texture === 'waffle') {
+    ctx.fillStyle = dial.primaryHex
+    ctx.fillRect(0, 0, size, size)
+    const step = Math.round(size / 26)
+    for (let y = 0; y < size; y += step) {
+      for (let x = 0; x < size; x += step) {
+        ctx.fillStyle = dial.secondaryHex
+        ctx.globalAlpha = 0.25 + intensity * 0.55
+        ctx.fillRect(x + 2, y + 2, step - 6, step - 6)
+        ctx.globalAlpha = 1
+        ctx.fillStyle = `rgba(255,255,255,${0.06 + intensity * 0.12})`
+        ctx.fillRect(x + 2, y + 2, step - 6, 2)
+        ctx.fillStyle = `rgba(0,0,0,${0.14 + intensity * 0.2})`
+        ctx.fillRect(x + step - 4, y + 2, 2, step - 4)
+      }
+    }
+  } else if (dial.texture === 'guilloche') {
+    ctx.fillStyle = dial.primaryHex
+    ctx.fillRect(0, 0, size, size)
+    const step = Math.round(size / 36)
+    for (let y = 0; y < size; y += step) {
+      for (let x = 0; x < size; x += step) {
+        ctx.beginPath()
+        ctx.moveTo(x + step / 2, y)
+        ctx.lineTo(x + step, y + step / 2)
+        ctx.lineTo(x + step / 2, y + step)
+        ctx.lineTo(x, y + step / 2)
+        ctx.closePath()
+        ctx.strokeStyle = `rgba(255,255,255,${0.08 + intensity * 0.16})`
+        ctx.lineWidth = 1.2
+        ctx.stroke()
+      }
+    }
+  } else if (dial.texture === 'frosted_drift') {
+    const grad = ctx.createRadialGradient(cx, cy, size * 0.05, cx, cy, size * 0.62)
+    grad.addColorStop(0, dial.secondaryHex)
+    grad.addColorStop(0.65, dial.primaryHex)
+    grad.addColorStop(1, dial.primaryHex)
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+    const strokes = Math.round(350 + intensity * 400)
+    for (let i = 0; i < strokes; i += 1) {
+      const rx = ((Math.sin(i * 17.31) * 43758.5453) % 1 + 1) % 1
+      const ry = ((Math.sin(i * 53.77) * 28411.17) % 1 + 1) % 1
+      const len = 9 + (i % 16)
+      const ang = (i % 12) * 0.52
+      ctx.beginPath()
+      ctx.moveTo(rx * size, ry * size)
+      ctx.lineTo(rx * size + Math.cos(ang) * len, ry * size + Math.sin(ang) * len)
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(15,23,42,0.12)'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    }
+  } else if (dial.texture === 'radial_vignette') {
+    const grad = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.54)
+    grad.addColorStop(0, dial.secondaryHex)
+    grad.addColorStop(0.55, dial.primaryHex)
+    grad.addColorStop(1, '#090B0E')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+  } else if (dial.texture === 'panda_subdials') {
+    ctx.fillStyle = dial.primaryHex
+    ctx.fillRect(0, 0, size, size)
+    const subR = size * 0.145
+    for (const [sx, sy] of [
+      [cx + size * 0.235, cy],
+      [cx, cy + size * 0.235],
+      [cx - size * 0.235, cy],
+    ]) {
+      ctx.beginPath()
+      ctx.arc(sx, sy, subR, 0, Math.PI * 2)
+      ctx.fillStyle = dial.secondaryHex
+      ctx.fill()
+      ctx.lineWidth = 3
+      ctx.strokeStyle = inkColor
+      ctx.stroke()
+    }
+  } else {
+    // matte_grain & open_heart base
+    const grad = ctx.createRadialGradient(cx, cy, size * 0.04, cx, cy, size * 0.6)
+    grad.addColorStop(0, dial.secondaryHex)
+    grad.addColorStop(0.75, dial.primaryHex)
+    grad.addColorStop(1, '#0D0F13')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+  }
+
+  if (options.lumeMode) {
+    ctx.fillStyle = 'rgba(6, 10, 18, 0.5)'
+    ctx.fillRect(0, 0, size, size)
+  }
+
+  // 2. Chapter Track & Indices
+  if (dial.showChapterTrack) {
+    if (shape === 'rectangular') {
+      const halfW = size * 0.42
+      const halfH = size * 0.435
+      ctx.strokeStyle = inkColor
+      ctx.lineWidth = 3
+      ctx.strokeRect(cx - halfW * 0.68, cy - halfH * 0.68, halfW * 1.36, halfH * 1.36)
+    } else {
+      for (let i = 0; i < 60; i += 1) {
+        const a = (i / 60) * Math.PI * 2 - Math.PI / 2
+        const isMaj = i % 5 === 0
+        const r1 = radius * (isMaj ? 0.89 : 0.925)
+        const r2 = radius * 0.975
+        ctx.beginPath()
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2)
+        ctx.strokeStyle = isMaj ? inkColor : `${inkColor}99`
+        ctx.lineWidth = isMaj ? 4 : 2
+        ctx.stroke()
+      }
+    }
+  }
+
+  if (indices.style !== 'sterile') {
+    const romans = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']
+    if (indices.style === 'sector') {
+      ctx.beginPath()
+      ctx.arc(cx, cy, radius * 0.66, 0, Math.PI * 2)
+      ctx.strokeStyle = inkColor
+      ctx.lineWidth = 3
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(cx - radius * 0.9, cy)
+      ctx.lineTo(cx + radius * 0.9, cy)
+      ctx.moveTo(cx, cy - radius * 0.9)
+      ctx.lineTo(cx, cy + radius * 0.9)
+      ctx.strokeStyle = `${inkColor}66`
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+
+    for (let h = 0; h < 12; h += 1) {
+      if (indices.dateWindow === '3h' && h === 3) continue
+      if (indices.dateWindow === '6h' && h === 6) continue
+      if (dial.texture === 'open_heart' && h === 6) continue
+
+      const a = (h / 12) * Math.PI * 2 - Math.PI / 2
+      let px = cx + Math.cos(a) * radius * 0.77
+      let py = cy + Math.sin(a) * radius * 0.77
+      if (shape === 'rectangular') {
+        const halfH = size * 0.435
+        const halfW = size * 0.42
+        const cos = Math.cos(a)
+        const sin = Math.sin(a)
+        const sR = Math.min(
+          halfW / Math.max(0.001, Math.abs(cos)),
+          halfH / Math.max(0.001, Math.abs(sin)),
+        )
+        px = cx + cos * sR * 0.86
+        py = cy + sin * sR * 0.86
+      }
+
+      const scale = Math.max(0.7, Math.min(1.3, indices.scale))
+      if (indices.style === 'dive_dot') {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.rotate(a + Math.PI / 2)
+        ctx.fillStyle = options.lumeMode || indices.lumeEnabled ? lumeColor : inkColor
+        ctx.strokeStyle = inkColor
+        ctx.lineWidth = 4
+        if (h === 0) {
+          ctx.beginPath()
+          ctx.moveTo(0, -28 * scale)
+          ctx.lineTo(22 * scale, 20 * scale)
+          ctx.lineTo(-22 * scale, 20 * scale)
+          ctx.closePath()
+          ctx.fill()
+          ctx.stroke()
+        } else if (h === 3 || h === 6 || h === 9) {
+          ctx.fillRect(-10 * scale, -26 * scale, 20 * scale, 52 * scale)
+          ctx.strokeRect(-10 * scale, -26 * scale, 20 * scale, 52 * scale)
+        } else {
+          ctx.beginPath()
+          ctx.arc(0, 0, 18 * scale, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+        }
+        ctx.restore()
+      } else if (indices.style === 'baton' || indices.style === 'sector') {
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.rotate(a + Math.PI / 2)
+        ctx.fillStyle = inkColor
+        const bw = (h === 0 ? 32 : 20) * scale
+        const bh = 66 * scale
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh)
+        if (indices.lumeEnabled) {
+          ctx.fillStyle = lumeColor
+          ctx.fillRect(-bw * 0.3, -bh * 0.4, bw * 0.6, bh * 0.8)
+        }
+        ctx.restore()
+      } else {
+        const label = indices.style === 'roman' ? romans[h] : String(h === 0 ? 12 : h)
+        ctx.save()
+        ctx.translate(px, py)
+        if (shape === 'rectangular') ctx.scale(1 / aspectRatio, 1)
+        if (indices.style === 'roman' && shape === 'rectangular') ctx.rotate(a + Math.PI / 2)
+        ctx.fillStyle = options.lumeMode && indices.lumeEnabled ? lumeColor : inkColor
+        ctx.font = `700 ${Math.round(size * 0.066 * scale)}px ${resolveFontFamily(indices.style === 'roman' ? 'serif' : 'sans')}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(label, 0, 0)
+        ctx.restore()
+      }
+    }
+  }
+
+  // 3. Date Window (3h or 6h)
+  if (indices.dateWindow !== 'none') {
+    const dx = indices.dateWindow === '3h' ? cx + size * 0.26 : cx
+    const dy = indices.dateWindow === '6h' ? cy + size * 0.265 : cy
+    const dw = size * 0.095
+    const dh = size * 0.075
+    ctx.fillStyle = '#F8FAFC'
+    ctx.fillRect(dx - dw / 2, dy - dh / 2, dw, dh)
+    ctx.strokeStyle = spec.case.accentMetalHex || '#C8A96A'
+    ctx.lineWidth = 4.5
+    ctx.strokeRect(dx - dw / 2, dy - dh / 2, dw, dh)
+    ctx.fillStyle = '#181A1F'
+    ctx.font = `700 ${Math.round(size * 0.044)}px ${resolveFontFamily('sans')}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('28', dx, dy + 1)
+  }
+
+  // 4. Uploaded PNG Logo
+  if (options.logoImage && options.logoImage.complete && options.logoImage.naturalWidth > 0) {
+    const maxDim = size * 0.19 * Math.max(0.6, Math.min(1.6, branding.size))
+    const aspect = options.logoImage.naturalWidth / options.logoImage.naturalHeight
+    const drawW = aspect >= 1 ? maxDim : maxDim * aspect
+    const drawH = aspect >= 1 ? maxDim / aspect : maxDim
+    const targetY = cy + (branding.yOffset / 100) * (size * 0.34) - size * 0.08
+    ctx.save()
+    ctx.drawImage(options.logoImage, cx - drawW / 2, targetY - drawH / 2, drawW, drawH)
+    ctx.restore()
+  }
+
+  // 5. Branding Text (with optional curved arc)
+  const l1 = branding.line1.trim()
+  const l2 = branding.line2.trim()
+  if (l1 || l2) {
+    const textY = cy + (branding.yOffset / 100) * (size * 0.34)
+    const fFamily = resolveFontFamily(branding.font)
+    const baseSize = Math.round(size * 0.036 * Math.max(0.6, Math.min(1.6, branding.size)))
+    const drawLine = (text: string, yPos: number, fSize: number) => {
+      if (!text) return
+      ctx.save()
+      ctx.fillStyle = branding.colorHex || inkColor
+      ctx.font = `600 ${fSize}px ${fFamily}`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      if (Math.abs(branding.arc) < 4) {
+        ctx.fillText(text, cx, yPos)
+      } else {
+        const sign = branding.arc > 0 ? 1 : -1
+        const arcR = size * (0.95 - (Math.abs(branding.arc) / 100) * 0.68)
+        const totalAngle = (ctx.measureText(text).width / arcR) * sign
+        let cursor = -totalAngle / 2
+        const originY = yPos + sign * arcR
+        for (const ch of text) {
+          const stepA = (ctx.measureText(ch).width / arcR) * sign
+          ctx.save()
+          ctx.translate(cx, originY)
+          ctx.rotate(cursor + stepA / 2)
+          ctx.translate(0, -sign * arcR)
+          ctx.fillText(ch, 0, 0)
+          ctx.restore()
+          cursor += stepA
+        }
+      }
+      ctx.restore()
+    }
+    drawLine(l1, textY, baseSize)
+    drawLine(l2, textY + baseSize * 1.25, Math.round(baseSize * 0.72))
+  }
+
+  // 6. Open-Heart 6h Cutout
+  if (dial.texture === 'open_heart' && shape === 'round') {
+    const hx = cx
+    const hy = cy + size * 0.295
+    const hr = size * 0.14
+    ctx.save()
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.beginPath()
+    ctx.arc(hx, hy, hr, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+    ctx.beginPath()
+    ctx.arc(hx, hy, hr, 0, Math.PI * 2)
+    ctx.strokeStyle = spec.case.accentMetalHex || '#C8A96A'
+    ctx.lineWidth = 6
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
+/**
+ * Pooled Three.js CanvasTexture manager preventing WebGL texture leaks
+ * and coalescing rapid slider updates to at most once per animation frame.
  */
 export class DialTexturePool {
   public readonly canvas: HTMLCanvasElement
   public readonly scratchCanvas: HTMLCanvasElement
   public readonly texture: THREE.CanvasTexture
   private ctx: CanvasRenderingContext2D | null
+  private rafId: number | null = null
+  private pendingDraw: (() => void) | null = null
 
   constructor(size = 1024) {
     this.canvas = document.createElement('canvas')
@@ -681,17 +1072,76 @@ export class DialTexturePool {
     this.texture.colorSpace = THREE.SRGBColorSpace
     this.texture.wrapS = THREE.ClampToEdgeWrapping
     this.texture.wrapT = THREE.ClampToEdgeWrapping
-    this.texture.anisotropy = 8
+    this.texture.anisotropy = size >= 1024 ? 8 : 4
     this.texture.needsUpdate = true
   }
 
-  public update(params: DialRenderParams): void {
+  public resize(size: number): void {
+    if (this.canvas.width === size && this.canvas.height === size) return
+    this.canvas.width = size
+    this.canvas.height = size
+    this.texture.anisotropy = size >= 1024 ? 8 : 4
+    this.texture.needsUpdate = true
+  }
+
+  private scheduleFlush(): void {
+    if (typeof window === 'undefined' || this.rafId !== null) return
+    this.rafId = window.requestAnimationFrame(() => {
+      this.rafId = null
+      const fn = this.pendingDraw
+      this.pendingDraw = null
+      if (fn) {
+        fn()
+        this.texture.needsUpdate = true
+      }
+    })
+  }
+
+  public updateSync(params: DialRenderParams): void {
     if (!this.ctx) return
     drawDialToCanvas(this.ctx, this.canvas.width, params, this.scratchCanvas)
     this.texture.needsUpdate = true
   }
 
+  public update(params: DialRenderParams): void {
+    if (!this.ctx) return
+    this.pendingDraw = () => {
+      if (!this.ctx) return
+      drawDialToCanvas(this.ctx, this.canvas.width, params, this.scratchCanvas)
+    }
+    this.scheduleFlush()
+  }
+
+  public updateExterior(
+    spec: CustomExteriorSpec,
+    options: { lumeMode: boolean; logoImage: HTMLImageElement | null },
+    sync = false,
+  ): void {
+    if (!this.ctx) return
+    if (sync) {
+      drawCustomExteriorDial(this.ctx, this.canvas.width, spec, {
+        ...options,
+        tintScratchCanvas: this.scratchCanvas,
+      })
+      this.texture.needsUpdate = true
+      return
+    }
+    this.pendingDraw = () => {
+      if (!this.ctx) return
+      drawCustomExteriorDial(this.ctx, this.canvas.width, spec, {
+        ...options,
+        tintScratchCanvas: this.scratchCanvas,
+      })
+    }
+    this.scheduleFlush()
+  }
+
   public dispose(): void {
+    if (this.rafId !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(this.rafId)
+      this.rafId = null
+    }
+    this.pendingDraw = null
     this.texture.dispose()
   }
 }

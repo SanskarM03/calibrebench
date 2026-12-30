@@ -24,6 +24,8 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Droplets,
   Eye,
@@ -174,7 +176,7 @@ function BenchCameraRig({
   focusHintStepId: string | null
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
-  const { camera } = useThree()
+  const { camera, invalidate } = useThree()
   const isAnimatingRef = useRef(false)
   const desiredPosRef = useRef(new THREE.Vector3(0, 27, 21))
   const desiredTargetRef = useRef(new THREE.Vector3(0, 1.4, 0))
@@ -195,7 +197,8 @@ function BenchCameraRig({
       desiredTargetRef.current.set(0, 1.4, 0)
     }
     isAnimatingRef.current = true
-  }, [cameraSide, focusHintStepId])
+    invalidate()
+  }, [cameraSide, focusHintStepId, invalidate])
 
   useFrame((_, delta) => {
     if (!isAnimatingRef.current || !controlsRef.current) return
@@ -203,6 +206,7 @@ function BenchCameraRig({
     camera.position.lerp(desiredPosRef.current, alpha)
     controlsRef.current.target.lerp(desiredTargetRef.current, alpha)
     controlsRef.current.update()
+    invalidate()
 
     if (
       camera.position.distanceTo(desiredPosRef.current) < 0.08 &&
@@ -415,6 +419,7 @@ function ToolActionActor() {
 function CaliberBenchScene() {
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const theme = useWatchStore((s) => s.theme)
+  const qualityMode = useWatchStore((s) => s.qualityMode)
   const materialMode = useWatchStore((s) => s.materialMode)
   const handFinish = useWatchStore((s) => s.handFinish)
   const crystalGlassVisible = useWatchStore((s) => s.crystalGlassVisible)
@@ -591,7 +596,7 @@ function CaliberBenchScene() {
         color={theme === 'dark' ? '#E6E8EC' : '#FFFFFF'}
       />
 
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={qualityMode === 'eco' ? 128 : 256} frames={1}>
         <Lightformer
           form="rect"
           intensity={isRealistic ? 2.8 : 1.5}
@@ -1751,10 +1756,12 @@ function BenchSchematic2D({ reason }: { reason: string }) {
 export function AssemblyBench() {
   const [rightTab, setRightTab] = useState<'tray' | 'diagnostics'>('tray')
   const [infoCardCollapsed, setInfoCardCollapsed] = useState(false)
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(true)
   const replayTimersRef = useRef<number[]>([])
 
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const setActiveCaliber = useWatchStore((s) => s.setActiveCaliber)
+  const theme = useWatchStore((s) => s.theme)
   const soundEnabled = useWatchStore((s) => s.soundEnabled)
   const materialMode = useWatchStore((s) => s.materialMode)
   const handFinish = useWatchStore((s) => s.handFinish)
@@ -1892,10 +1899,18 @@ export function AssemblyBench() {
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
       {/* Left / Center 65% Interactive 3D Assembly Bench Viewport */}
-      <div className="relative flex-[65] min-h-[360px] overflow-hidden bg-[var(--wl-bg)]">
+      <div className="relative flex-1 lg:flex-[65] min-h-[38svh] overflow-hidden bg-[var(--wl-bg)]">
         <WebGLViewportGuard
           cameraPosition={[0, 27, 21]}
           fov={38}
+          isAnimating={
+            assembly.benchRunning ||
+            chronoRunning ||
+            assembly.replayActive ||
+            assembly.buildMode === 'guided' ||
+            Boolean(assembly.lastSeatEvent)
+          }
+          invalidateToken={`${activeCaliberId}-${assembly.installedPartIds.length}-${assembly.oiledCheckpointIds.length}-${assembly.tightenedScrewIds.length}-${assembly.cameraSide}-${materialMode}-${handFinish}-${crystalGlassVisible}-${theme}`}
           renderFallback={(reason) => <BenchSchematic2D reason={reason} />}
         >
           <CaliberBenchScene />
@@ -2234,9 +2249,34 @@ export function AssemblyBench() {
         </div>
       </div>
 
-      {/* Right / Bottom Drawer 35% */}
-      <aside className="flex flex-[35] max-h-[48vh] lg:max-h-none flex-col border-t lg:border-t-0 lg:border-l border-[var(--wl-border)] bg-[var(--wl-surface)] min-h-0">
-        {/* Feedback Status Banner */}
+      {/* Right / Bottom Collapsible Drawer 35% */}
+      <aside
+        className={`wl-safe-bottom flex shrink-0 flex-col border-t lg:border-t-0 lg:border-l border-[var(--wl-border)] bg-[var(--wl-surface)] min-h-0 lg:flex-[35] ${
+          mobileSheetOpen ? 'max-h-[46svh] lg:max-h-none' : ''
+        }`}
+      >
+        {/* Mobile Collapsible Bench Drawer Bar */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-1.5 lg:hidden">
+          <div className="flex min-w-0 items-center gap-2 text-xs">
+            <span className="font-mono font-bold text-[var(--wl-accent)]">
+              {assembly.installedPartIds.length}/{calSteps.length}
+            </span>
+            <span className="truncate font-medium text-[var(--wl-text)]">
+              {nextGuidedStep ? `Next: ${nextGuidedStep.shortName}` : 'Assembly Complete'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen((v) => !v)}
+            className="wl-tap-target inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-text)]"
+          >
+            <span>Bench Drawer</span>
+            {mobileSheetOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        <div className={`${mobileSheetOpen ? 'flex wl-scroll-pane' : 'hidden lg:flex'} min-h-0 flex-1 flex-col`}>
+          {/* Feedback Status Banner */}
         <div
           key={assembly.feedback.nonce}
           className={`shrink-0 border-b border-[var(--wl-border)] px-3.5 py-2 text-xs ${
@@ -2668,6 +2708,7 @@ export function AssemblyBench() {
               )}
             </div>
           )}
+        </div>
         </div>
       </aside>
     </div>

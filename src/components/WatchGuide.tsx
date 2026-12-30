@@ -1355,20 +1355,33 @@ export function WatchGuide() {
                   Node Builder Guide &amp; Editable `.json` Blueprints
                 </h1>
                 <p className="max-w-2xl text-xs leading-relaxed text-[var(--wl-text-muted)]">
-                  Learn what each of the 6 color-coded wires carries, look up every one of the 13 horology nodes, troubleshoot `.json` recipes, or load editable blueprints directly into <strong className="text-[var(--wl-text)]">Build → Node Builder</strong>.
+                  Learn what each color-coded socket carries, look up the 13 movement nodes or the 11 exterior design nodes, troubleshoot `.json` recipes, or load editable blueprints directly into <strong className="text-[var(--wl-text)]">Build → Node Builder</strong> and <strong className="text-[var(--wl-text)]">Design → Exterior Nodes &amp; Code</strong>.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  useWatchStore.getState().setBuildSubMode('node_builder')
-                  useWatchStore.getState().setActiveTab('build')
-                }}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3.5 py-2 text-xs font-bold text-[#121417] hover:brightness-105"
-              >
-                <Play className="h-3.5 w-3.5" />
-                Open Node Builder
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    useWatchStore.getState().setBuildSubMode('node_builder')
+                    useWatchStore.getState().setActiveTab('build')
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3.5 py-2 text-xs font-bold text-[#121417] hover:brightness-105"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Open Movement Node Builder
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    useWatchStore.getState().setDesignSubMode('exterior_builder')
+                    useWatchStore.getState().setActiveTab('design')
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--wl-accent-tech)]/50 bg-[var(--wl-accent-tech)]/12 px-3.5 py-2 text-xs font-bold text-[var(--wl-accent-tech)] hover:bg-[var(--wl-accent-tech)]/20"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Open Exterior Nodes &amp; Code →
+                </button>
+              </div>
             </div>
 
             {/* 1. Signal Wire Legend */}
