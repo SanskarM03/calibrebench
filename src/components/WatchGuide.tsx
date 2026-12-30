@@ -59,7 +59,9 @@ import {
 import { SAMPLE_BLUEPRINTS } from '../data/sampleBlueprints'
 import { SOCKET_META, type NodeCategory } from '../types/nodeGraph'
 import { useWatchStore, type GuideSubTab } from '../store/watchStore'
+import { renderInlineCode } from '../utils/inlineCode'
 import { CaseCrossSectionSVG } from './CaseCrossSectionSVG'
+import { useIs2DFallback } from './WebGLViewportGuard'
 
 const GUIDE_STORAGE_KEY = 'calibrebench_guide_v1'
 
@@ -820,6 +822,8 @@ export function WatchGuide() {
   const [copiedBlueprintId, setCopiedBlueprintId] = useState<string | null>(null)
   const [copiedSchemaExample, setCopiedSchemaExample] = useState(false)
   const contentScrollRef = useRef<HTMLDivElement | null>(null)
+  const is2D = useIs2DFallback()
+  const viewDim = is2D ? '2D' : '3D'
 
   useEffect(() => {
     writeGuideProgress({
@@ -956,17 +960,21 @@ export function WatchGuide() {
     <div className="flex h-full min-h-0 flex-col bg-[var(--wl-bg)]">
       {/* Top Guide Navigation Sub-Bar */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface)] px-3 py-2 sm:px-5">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto">
+        <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto pr-2">
           {SUB_PILLS.map(({ id, label, icon: Icon }) => {
             const active = activeGuideSubTab === id
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setGuideSubTab(id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
+                aria-pressed={active}
+                onClick={(ev) => {
+                  ev.currentTarget.blur()
+                  setGuideSubTab(id)
+                }}
+                className={`wl-tab-pill inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                   active
-                    ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] font-semibold'
+                    ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)] font-semibold'
                     : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -1013,7 +1021,7 @@ export function WatchGuide() {
                       onClick={() => selectLessonAndScroll(lesson)}
                       className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs ${
                         active
-                          ? 'bg-[var(--wl-accent)]/15 font-semibold text-[var(--wl-accent)]'
+                          ? 'bg-[var(--wl-accent)]/15 font-semibold text-[var(--wl-accent-text)]'
                           : 'text-[var(--wl-text)] hover:bg-[var(--wl-surface-alt)]'
                       }`}
                     >
@@ -1037,7 +1045,7 @@ export function WatchGuide() {
                     ? 'Track 1 · Watchmaking'
                     : 'Track 2 · Custom Design'}
                 </span>
-                <span className="font-mono text-[11px] text-[var(--wl-accent)]">
+                <span className="font-mono text-[11px] text-[var(--wl-accent-text)]">
                   {trackCompletedCount}/{activeTrackLessons.length}
                 </span>
               </div>
@@ -1069,7 +1077,7 @@ export function WatchGuide() {
                     <div className="flex items-start justify-between gap-2">
                       <span
                         className={`font-semibold leading-snug ${
-                          active ? 'text-[var(--wl-accent)]' : 'text-[var(--wl-text)]'
+                          active ? 'text-[var(--wl-accent-text)]' : 'text-[var(--wl-text)]'
                         }`}
                       >
                         {String(lesson.order).padStart(2, '0')} · {lesson.title}
@@ -1134,16 +1142,16 @@ export function WatchGuide() {
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--wl-accent-tech)]">
                   In Plain English
                 </div>
-                {currentLesson.overview}
+                {renderInlineCode(currentLesson.overview)}
               </div>
 
               {/* Everyday Analogy Box */}
               <div className="rounded-xl border border-[var(--wl-accent)]/40 bg-[var(--wl-accent)]/10 p-3.5 text-xs leading-relaxed text-[var(--wl-text)]">
-                <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--wl-accent)]">
+                <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--wl-accent-text)]">
                   <Sparkles className="h-3.5 w-3.5" />
                   Everyday Analogy
                 </div>
-                {currentLesson.analogy}
+                {renderInlineCode(currentLesson.analogy)}
               </div>
 
               {/* How It Works Step-by-Step */}
@@ -1154,10 +1162,10 @@ export function WatchGuide() {
                 <ol className="space-y-2 text-xs leading-relaxed text-[var(--wl-text)] sm:text-[13px]">
                   {currentLesson.howItWorks.map((stepLine, idx) => (
                     <li key={idx} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--wl-accent)]/15 font-mono text-[10px] font-bold text-[var(--wl-accent)]">
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--wl-accent)]/18 font-mono text-[10px] font-bold text-[var(--wl-accent-text)]">
                         {idx + 1}
                       </span>
-                      <span>{stepLine}</span>
+                      <span>{renderInlineCode(stepLine.replace(/^\d+\.\s+/, ''))}</span>
                     </li>
                   ))}
                 </ol>
@@ -1172,7 +1180,7 @@ export function WatchGuide() {
                   {currentLesson.keyPoints.map((pt, idx) => (
                     <li key={idx} className="flex items-start gap-2.5">
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--wl-accent-tech)]" />
-                      <span>{pt}</span>
+                      <span>{renderInlineCode(pt)}</span>
                     </li>
                   ))}
                 </ul>
@@ -1187,7 +1195,7 @@ export function WatchGuide() {
                   >
                     <div className="text-[10px] text-[var(--wl-text-muted)]">{num.label}</div>
                     <div className="mt-0.5 font-mono text-[11px] font-semibold text-[var(--wl-accent-tech)]">
-                      {num.value}
+                      {renderInlineCode(num.value)}
                     </div>
                   </div>
                 ))}
@@ -1207,22 +1215,22 @@ export function WatchGuide() {
                     Watchmaker Bench Tip
                   </div>
                   <p className="leading-relaxed text-[var(--wl-text)]">
-                    {currentLesson.watchmakerTip}
+                    {renderInlineCode(currentLesson.watchmakerTip)}
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-amber-500/35 bg-amber-500/8 p-3.5 space-y-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-amber-400">
+                  <div className="flex items-center gap-1.5 font-semibold text-amber-500">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     Common Misconception
                   </div>
                   <p className="text-[var(--wl-text-muted)]">
                     <strong className="text-[var(--wl-text)]">Myth:</strong>{' '}
-                    {currentLesson.commonMisconception.myth}
+                    {renderInlineCode(currentLesson.commonMisconception.myth)}
                   </p>
                   <p className="text-[var(--wl-text)]">
                     <strong className="text-[#10B981]">Reality:</strong>{' '}
-                    {currentLesson.commonMisconception.reality}
+                    {renderInlineCode(currentLesson.commonMisconception.reality)}
                   </p>
                 </div>
               </div>
@@ -1237,9 +1245,9 @@ export function WatchGuide() {
                   <button
                     type="button"
                     onClick={() => jumpToGuideLink(currentLesson.deepLink!)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3 py-1.5 text-xs font-bold text-[#121417] hover:brightness-105"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3 py-1.5 text-xs font-bold text-[#111317] hover:brightness-105"
                   >
-                    <span>{currentLesson.deepLink.label}</span>
+                    <span>{currentLesson.deepLink.label.replace(/\b3D\b/g, viewDim)}</span>
                   </button>
                 </div>
               )}
@@ -1248,7 +1256,7 @@ export function WatchGuide() {
               {currentLesson.quizzes.length > 0 && (
                 <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent-text)]">
                       Self-Check Questions ({currentLesson.quizzes.length})
                     </div>
                   </div>
@@ -1259,7 +1267,7 @@ export function WatchGuide() {
                     return (
                       <div key={qKey} className="space-y-2 border-t border-[var(--wl-border)] pt-3 first:border-t-0 first:pt-0">
                         <p className="text-xs font-semibold text-[var(--wl-text)] sm:text-sm">
-                          {qIdx + 1}. {qItem.question}
+                          {qIdx + 1}. {renderInlineCode(qItem.question)}
                         </p>
                         <div className="grid grid-cols-1 gap-1.5">
                           {qItem.options.map((opt, idx) => {
@@ -1280,7 +1288,7 @@ export function WatchGuide() {
                                         : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] opacity-65'
                                 }`}
                               >
-                                {opt}
+                                {renderInlineCode(opt)}
                               </button>
                             )
                           })}
@@ -1288,7 +1296,7 @@ export function WatchGuide() {
                         {answered && (
                           <p className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-xs text-[var(--wl-text-muted)]">
                             <strong className="text-[var(--wl-text)]">Why:</strong>{' '}
-                            {qItem.explanation}
+                            {renderInlineCode(qItem.explanation)}
                           </p>
                         )}
                       </div>
@@ -1352,10 +1360,14 @@ export function WatchGuide() {
                   <span>VISUAL CALIBRE GRAPH HANDBOOK</span>
                 </div>
                 <h1 className="text-lg font-bold text-[var(--wl-text)] sm:text-xl">
-                  Node Builder Guide &amp; Editable `.json` Blueprints
+                  {renderInlineCode('Node Builder Guide & Editable `.json` Blueprints')}
                 </h1>
                 <p className="max-w-2xl text-xs leading-relaxed text-[var(--wl-text-muted)]">
-                  Learn what each color-coded socket carries, look up the 13 movement nodes or the 11 exterior design nodes, troubleshoot `.json` recipes, or load editable blueprints directly into <strong className="text-[var(--wl-text)]">Build → Node Builder</strong> and <strong className="text-[var(--wl-text)]">Design → Exterior Nodes &amp; Code</strong>.
+                  {renderInlineCode(
+                    'Learn what each colour-coded socket carries, look up the 13 movement nodes or the 11 exterior design nodes, edit `.json` recipes two-way, or load blueprints directly into',
+                  )}{' '}
+                  <strong className="text-[var(--wl-text)]">Build → Node Builder</strong> and{' '}
+                  <strong className="text-[var(--wl-text)]">Design → Exterior Nodes &amp; Code</strong>.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1365,7 +1377,7 @@ export function WatchGuide() {
                     useWatchStore.getState().setBuildSubMode('node_builder')
                     useWatchStore.getState().setActiveTab('build')
                   }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3.5 py-2 text-xs font-bold text-[#121417] hover:brightness-105"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--wl-accent)] px-3.5 py-2 text-xs font-bold text-[#111317] hover:brightness-105"
                 >
                   <Play className="h-3.5 w-3.5" />
                   Open Movement Node Builder
@@ -1386,8 +1398,8 @@ export function WatchGuide() {
 
             {/* 1. Signal Wire Legend */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
-                1. Socket &amp; Wire Signal Colors (Only Matching Colors Connect)
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent-text)]">
+                1. Socket &amp; Wire Signal Colours (Only Matching Colours Connect)
               </h2>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
                 {Object.values(SOCKET_META).map((sig) => (
@@ -1411,17 +1423,19 @@ export function WatchGuide() {
                       </span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
-                      {sig.type === 'torque'
-                        ? 'Mechanical rotational force straight from Mainspring Barrel -> Gear Stage driveIn.'
-                        : sig.type === 'electric'
-                          ? '1.55 V cell supply from Coin Battery -> Quartz IC & Stepper or Hybrid Chrono Deck powerIn.'
-                          : sig.type === 'rotation'
-                            ? 'Geared angular speed & winding flow between Winding Rotor, Gear Stages, or Regulator trainIn.'
-                            : sig.type === 'timebase'
-                              ? 'Regulated cadence leaving Balance, EM-Glide, Quartz IC, or Tourbillon -> Watch Output timebaseIn.'
-                              : sig.type === 'chrono'
-                                ? 'Optional stopwatch control bus from Hybrid Chrono Deck -> Watch Output chronoIn.'
-                                : 'Physical case geometry & dial/hand styling from Case Silhouette & Dial & Hands -> caseIn / dialIn.'}
+                      {renderInlineCode(
+                        sig.type === 'torque'
+                          ? 'Mechanical rotational force straight from Mainspring Barrel → `Gear Stage.driveIn`.'
+                          : sig.type === 'electric'
+                            ? '1.55 V cell supply from Coin Battery → `Quartz IC & Stepper` or `Hybrid Chrono Deck.powerIn`.'
+                            : sig.type === 'rotation'
+                              ? 'Geared angular speed & winding flow between Winding Rotor, Gear Stages, or Regulator `trainIn`.'
+                              : sig.type === 'timebase'
+                                ? 'Regulated cadence leaving Balance, EM-Glide, Quartz IC, or Tourbillon → `Watch Output.timebaseIn`.'
+                                : sig.type === 'chrono'
+                                  ? 'Optional stopwatch control bus from Hybrid Chrono Deck → `Watch Output.chronoIn`.'
+                                  : 'Physical case geometry & dial/hand styling from Case Silhouette & Dial & Hands → `caseIn` / `dialIn`.',
+                      )}
                     </p>
                   </div>
                 ))}
@@ -1431,11 +1445,15 @@ export function WatchGuide() {
             {/* 2. Ready-to-Use Editable Sample .json Blueprints */}
             <section className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent-tech)]">
-                  2. Editable `.json` Sample Blueprints (Static Under `/blueprints/*.json`)
+                <h2 className="text-xs font-bold tracking-wider text-[var(--wl-accent-tech)]">
+                  2. EDITABLE {renderInlineCode('`.json`')} SAMPLE BLUEPRINTS (STATIC UNDER{' '}
+                  <code className="normal-case rounded border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--wl-accent-tech)]">
+                    /blueprints/*.json
+                  </code>
+                  )
                 </h2>
                 <span className="text-[11px] text-[var(--wl-text-muted)]">
-                  Download, tweak teeth or dial colors in any text editor, and re-import via Upload JSON!
+                  Download, tweak teeth or dial colours in any text editor, and re-import via Upload JSON!
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
@@ -1549,9 +1567,9 @@ export function WatchGuide() {
                       {st.step}
                     </span>
                     <div className="space-y-0.5">
-                      <div className="font-semibold text-[var(--wl-text)]">{st.title}</div>
+                      <div className="font-semibold text-[var(--wl-text)]">{renderInlineCode(st.title)}</div>
                       <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
-                        {st.detail}
+                        {renderInlineCode(st.detail)}
                       </p>
                     </div>
                   </div>
@@ -1612,19 +1630,19 @@ export function WatchGuide() {
                     <div className="space-y-1 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2 text-[10.5px]">
                       <div>
                         <strong className="text-[var(--wl-text)]">Inputs:</strong>{' '}
-                        <span className="font-mono text-[var(--wl-text-muted)]">{node.inputsLabel}</span>
+                        <span className="font-mono text-[var(--wl-text-muted)]">{renderInlineCode(node.inputsLabel)}</span>
                       </div>
                       <div>
                         <strong className="text-[var(--wl-text)]">Outputs:</strong>{' '}
-                        <span className="font-mono text-[var(--wl-accent)]">{node.outputsLabel}</span>
+                        <span className="font-mono text-[var(--wl-accent-text)]">{renderInlineCode(node.outputsLabel)}</span>
                       </div>
                       <div>
                         <strong className="text-[var(--wl-text)]">Controls:</strong>{' '}
-                        <span className="text-[var(--wl-text-muted)]">{node.controlsSummary}</span>
+                        <span className="text-[var(--wl-text-muted)]">{renderInlineCode(node.controlsSummary)}</span>
                       </div>
                     </div>
                     <p className="text-[11px] text-[#10B981]">
-                      <strong>Tip:</strong> {node.pairingTip}
+                      <strong>Tip:</strong> {renderInlineCode(node.pairingTip)}
                     </p>
                   </div>
                 ))}
@@ -1635,8 +1653,8 @@ export function WatchGuide() {
             <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <div className="rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)] p-4 space-y-2.5 lg:col-span-5">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
-                    5. Editable `.json` Recipe Schema
+                  <h2 className="text-xs font-bold tracking-wider text-[var(--wl-accent-text)]">
+                    5. EDITABLE {renderInlineCode('`.json`')} RECIPE SCHEMA
                   </h2>
                   <button
                     type="button"
@@ -1676,9 +1694,9 @@ export function WatchGuide() {
                     <tbody className="divide-y divide-[var(--wl-border)]">
                       {JSON_TROUBLESHOOTING_TABLE.map((row) => (
                         <tr key={row.symptom}>
-                          <td className="py-2 pr-3 font-semibold text-[var(--wl-text)]">{row.symptom}</td>
-                          <td className="py-2 pr-3 text-[var(--wl-text-muted)]">{row.cause}</td>
-                          <td className="py-2 text-[#10B981]">{row.fix}</td>
+                          <td className="py-2 pr-3 font-semibold text-[var(--wl-text)]">{renderInlineCode(row.symptom)}</td>
+                          <td className="py-2 pr-3 text-[var(--wl-text-muted)]">{renderInlineCode(row.cause)}</td>
+                          <td className="py-2 text-[#10B981]">{renderInlineCode(row.fix)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1752,17 +1770,17 @@ export function WatchGuide() {
                       </span>
                       <h3 className="text-sm font-bold text-[var(--wl-text)]">{entry.term}</h3>
                       <p className="text-[11.5px] leading-relaxed text-[var(--wl-text)]">
-                        {entry.shortDef}
+                        {renderInlineCode(entry.shortDef)}
                       </p>
                       {entry.typicalRange && (
                         <div className="font-mono text-[10px] text-[var(--wl-accent-tech)]">
-                          Range: {entry.typicalRange}
+                          Range: {renderInlineCode(entry.typicalRange)}
                         </div>
                       )}
                       {entry.analogy && (
                         <p className="rounded-md bg-[var(--wl-surface-alt)] px-2 py-1.5 text-[10.5px] text-[var(--wl-text-muted)]">
-                          <strong className="text-[var(--wl-accent)]">Analogy:</strong>{' '}
-                          {entry.analogy}
+                          <strong className="text-[var(--wl-accent-text)]">Analogy:</strong>{' '}
+                          {renderInlineCode(entry.analogy)}
                         </p>
                       )}
                     </div>
@@ -1889,7 +1907,7 @@ export function WatchGuide() {
                 Model Scope &amp; Physics Transparency
               </h1>
               <p className="mt-1 text-xs text-[var(--wl-text-muted)]">
-                CalibreBench separates exact mathematical horology models from clean-room representative simplifications (`~`).
+                {renderInlineCode('CalibreBench separates exact mathematical horology models from clean-room representative simplifications (`~`).')}
               </p>
             </div>
 
@@ -1897,14 +1915,14 @@ export function WatchGuide() {
               <div className="rounded-xl border border-[#10B981]/40 bg-[var(--wl-surface)] p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#10B981]">
                   <CheckCircle2 className="h-4 w-4" />
-                  Modeled Faithfully
+                  MODELLED FAITHFULLY
                 </div>
                 <div className="space-y-3 text-xs">
                   {MODEL_SCOPE_DATA.faithfulPrinciples.map((item) => (
                     <div key={item.title} className="space-y-0.5">
-                      <div className="font-semibold text-[var(--wl-text)]">{item.title}</div>
+                      <div className="font-semibold text-[var(--wl-text)]">{renderInlineCode(item.title)}</div>
                       <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
-                        {item.detail}
+                        {renderInlineCode(item.detail)}
                       </p>
                     </div>
                   ))}
@@ -1912,16 +1930,16 @@ export function WatchGuide() {
               </div>
 
               <div className="rounded-xl border border-[var(--wl-accent)]/40 bg-[var(--wl-surface)] p-4 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--wl-accent)]">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--wl-accent-text)]">
                   <Info className="h-4 w-4" />
                   Representative Simulation Simplifications (~)
                 </div>
                 <div className="space-y-3 text-xs">
                   {MODEL_SCOPE_DATA.representativeSimplifications.map((item) => (
                     <div key={item.title} className="space-y-0.5">
-                      <div className="font-semibold text-[var(--wl-text)]">{item.title}</div>
+                      <div className="font-semibold text-[var(--wl-text)]">{renderInlineCode(item.title)}</div>
                       <p className="text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
-                        {item.detail}
+                        {renderInlineCode(item.detail)}
                       </p>
                     </div>
                   ))}

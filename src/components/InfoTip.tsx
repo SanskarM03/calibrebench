@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import { ArrowRight, HelpCircle, X } from 'lucide-react'
 import { findGlossaryEntry, GLOSSARY_CATEGORY_META } from '../data/glossary'
 import { useWatchStore } from '../store/watchStore'
+import { renderInlineCode } from '../utils/inlineCode'
 
 export function InfoTip({
   termId,
@@ -117,19 +118,19 @@ export function InfoTip({
             </div>
 
             <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--wl-text)]">
-              {entry.shortDef}
+              {renderInlineCode(entry.shortDef)}
             </p>
 
             {entry.typicalRange && (
               <p className="mt-1 font-mono text-[10px] text-[var(--wl-accent-tech)]">
-                Range: {entry.typicalRange}
+                Range: {renderInlineCode(entry.typicalRange)}
               </p>
             )}
 
             {entry.analogy && (
               <p className="mt-1.5 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1.5 text-[10.5px] leading-snug text-[var(--wl-text-muted)]">
-                <strong className="text-[var(--wl-accent)]">Analogy:</strong>{' '}
-                {entry.analogy}
+                <strong className="text-[var(--wl-accent-text)]">Analogy:</strong>{' '}
+                {renderInlineCode(entry.analogy)}
               </p>
             )}
 

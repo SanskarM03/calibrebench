@@ -478,9 +478,9 @@ export function evaluateExteriorGraph(
         severity: 'error',
         nodeId: dst.id,
         edgeId: edge.id,
-        title: `Incompatible Wire (${srcDef.title} -> ${dstDef.title})`,
+        title: `Incompatible Wire (${srcDef.title} → ${dstDef.title})`,
         detail: `${srcPort.label} (${srcPort.socketType}) cannot drive ${dstPort.label} (${dstPort.socketType}).`,
-        fixHint: `Reconnect ${dstDef.title} -> ${dstPort.label} to a matching ${dstPort.socketType} node.`,
+        fixHint: `Reconnect ${dstDef.title} → ${dstPort.label} to a matching ${dstPort.socketType} node.`,
       })
       elevateSeverity(nodeStatus, src.id, 'error')
       continue
@@ -583,7 +583,7 @@ export function evaluateExteriorGraph(
         severity: 'warning',
         nodeId: outNode.id,
         title: 'Case Input Unwired (Using Default 40 mm)',
-        detail: 'Connect a Case Builder node into Exterior Output -> Case to customize silhouette.',
+        detail: 'Connect a Case Builder node into Exterior Output → Case to customise silhouette.',
       })
     }
 
@@ -650,7 +650,7 @@ export function evaluateExteriorGraph(
         severity: 'warning',
         nodeId: outNode.id,
         title: 'Dial Surface Unwired (Using Default Cobalt)',
-        detail: 'Connect a Dial Surface node into Exterior Output -> Dial Surface.',
+        detail: 'Connect a Dial Surface node into Exterior Output → Dial Surface.',
       })
     }
 
@@ -745,17 +745,27 @@ export function evaluateExteriorGraph(
   const innerWidthMm = Number((spec.case.widthMm - (spec.case.shape === 'brancard' ? 4.4 : 8.2)).toFixed(1))
   const innerHeightMm = Number((spec.case.thicknessMm - (spec.case.thicknessMm < 8.0 ? 2.4 : 4.0) + spec.crystal.domeHeightMm * 0.4).toFixed(1))
   const neededStackMm = Number((movHeightMm + 0.4 + (spec.hands.showSeconds ? 1.45 : 0.9)).toFixed(2))
+  const fitsSlimRectProfile =
+    spec.case.shape === 'brancard' &&
+    spec.case.widthMm >= 25.0 &&
+    spec.case.thicknessMm >= 6.4
 
   const cavityOk = innerWidthMm >= movDiaMm + 0.4
   if (!cavityOk) {
     pushDiag({
       id: 'ext_cavity_fit',
-      severity: 'error',
+      severity: fitsSlimRectProfile ? 'warning' : 'error',
       nodeId: byId.get(doc.nodes.find((n) => n.kind === 'case_builder')?.id ?? '')?.id,
       fieldPath: 'case.widthMm',
-      title: 'Case Inner Cavity Too Narrow for Active Calibre',
-      detail: `Estimated cavity width (${innerWidthMm} mm) is narrower than ${customBlueprint?.name ?? cal.shortName} (${movDiaMm.toFixed(1)} mm).`,
-      fixHint: 'Increase case widthMm or switch Learn/Design calibre to Slim Quartz.',
+      title: fitsSlimRectProfile
+        ? 'Slim Rectangular Case (Requires CB-Q02 Quartz)'
+        : 'Case Inner Cavity Too Narrow for Active Calibre',
+      detail: fitsSlimRectProfile
+        ? `Cavity (${innerWidthMm} mm) validly houses Slim Rectangular Quartz (CB-Q02); active calibre ${customBlueprint?.name ?? cal.shortName} is Ø ${movDiaMm.toFixed(1)} mm.`
+        : `Estimated cavity width (${innerWidthMm} mm) is narrower than ${customBlueprint?.name ?? cal.shortName} (${movDiaMm.toFixed(1)} mm).`,
+      fixHint: fitsSlimRectProfile
+        ? 'Valid with Slim Rectangular Quartz, or widen Brancard case above 32 mm.'
+        : 'Increase case widthMm or switch Learn/Design calibre to Slim Quartz.',
     })
   }
 
@@ -763,11 +773,15 @@ export function evaluateExteriorGraph(
   if (!heightOk) {
     pushDiag({
       id: 'ext_stack_height',
-      severity: 'error',
+      severity: fitsSlimRectProfile ? 'warning' : 'error',
       nodeId: byId.get(doc.nodes.find((n) => n.kind === 'case_builder')?.id ?? '')?.id,
       fieldPath: 'case.thicknessMm',
-      title: 'Vertical Stack Overflow (Hands Touch Crystal)',
-      detail: `Calibre + dial + hands (~${neededStackMm} mm) exceeds inner ceiling (${innerHeightMm} mm).`,
+      title: fitsSlimRectProfile
+        ? 'Ultra-Slim Stack (Pairs With 2.6 mm Quartz Core)'
+        : 'Vertical Stack Overflow (Hands Touch Crystal)',
+      detail: fitsSlimRectProfile
+        ? `Inner ceiling (${innerHeightMm} mm) matches slim 2-hand quartz (~3.9 mm stack) rather than taller ${customBlueprint?.name ?? cal.shortName} (~${neededStackMm} mm).`
+        : `Calibre + dial + hands (~${neededStackMm} mm) exceeds inner ceiling (${innerHeightMm} mm).`,
       fixHint: 'Increase case thicknessMm or raise Crystal domeHeightMm.',
     })
   }

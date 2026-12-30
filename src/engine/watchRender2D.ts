@@ -835,10 +835,13 @@ export function exportCertificatePng(opts: {
     }
     ctx.stroke()
   } else {
-    const slopePx = Math.max(-0.22, Math.min(0.22, -telemetry.rateSecPerDay * 0.0085))
+    const clampedRate = Math.max(-45, Math.min(45, telemetry.rateSecPerDay))
+    const baseCenterY = sy + sh / 2 - (clampedRate / 45) * (sh * 0.34)
+    const slopeDy = -(clampedRate / 45) * (sh * 0.16)
     const gapPx = Math.min(34, telemetry.beatErrorMs * 12)
     for (let px = 12; px < sw - 12; px += 10) {
-      const baseY = sy + sh / 2 + (px - sw / 2) * slopePx
+      const frac = px / sw - 0.5
+      const baseY = Math.max(sy + 8, Math.min(sy + sh - 8, baseCenterY + frac * slopeDy))
       ctx.fillStyle = '#7CC4FA'
       ctx.fillRect(sx + px, baseY - gapPx / 2 - 1.5, 3, 3)
       ctx.fillStyle = '#E2BE72'
@@ -866,7 +869,7 @@ export function exportCertificatePng(opts: {
         ? [
             ['DAILY RATE', '~+0.3 s/d'],
             ['MONTHLY DRIFT', `~+${telemetry.monthlyRateSec} s/mo`],
-            ['TIMEBASE', '32,768 Hz -> 1 Hz'],
+            ['TIMEBASE', '32,768 Hz → 1 Hz'],
             ['BATTERY EST.', calSpec.reserveLabel],
           ]
         : [

@@ -50,6 +50,34 @@ export function detectCoarsePointer(): boolean {
   }
 }
 
+let runtimeWebGLFailed = false
+const fallbackListeners = new Set<() => void>()
+
+export function notifyWebGLFallback(): void {
+  if (runtimeWebGLFailed) return
+  runtimeWebGLFailed = true
+  fallbackListeners.forEach((fn) => fn())
+}
+
+export function isCurrently2DFallback(): boolean {
+  return runtimeWebGLFailed || detectForced2DMode() || !detectWebGLAvailability()
+}
+
+export function useIs2DFallback(): boolean {
+  const [is2D, setIs2D] = useState<boolean>(() => isCurrently2DFallback())
+
+  useEffect(() => {
+    const sync = () => setIs2D(isCurrently2DFallback())
+    fallbackListeners.add(sync)
+    sync()
+    return () => {
+      fallbackListeners.delete(sync)
+    }
+  }, [])
+
+  return is2D
+}
+
 interface ErrorBoundaryProps {
   fallback: ReactNode
   onError?: () => void
@@ -198,6 +226,7 @@ export function WebGLViewportGuard({
     onCanvasReady?.(gl.domElement)
     gl.domElement.addEventListener('webglcontextlost', (ev) => {
       ev.preventDefault()
+      notifyWebGLFallback()
       setWebglFailed(true)
     })
   }
@@ -205,7 +234,10 @@ export function WebGLViewportGuard({
   return (
     <div ref={hostRef} className="wl-touch-stage h-full w-full">
       <WebGLErrorBoundary
-        onError={() => setWebglFailed(true)}
+        onError={() => {
+          notifyWebGLFallback()
+          setWebglFailed(true)
+        }}
         fallback={renderFallback('WebGL initialization failed')}
       >
         <Canvas

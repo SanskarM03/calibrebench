@@ -122,7 +122,7 @@ export interface NodeConfigMap {
     bridgeColor: 'rhodium' | 'blackened' | 'rose_gold'
   }
   balance_hairspring: {
-    beatRateVph: BeatRateVph
+    beatRateVph: BeatRateVph | 18000
     hairspring: 'flat_steel' | 'black_silicon' | 'blue_overcoil'
     bridge: 'single_cock' | 'full_traversing'
   }
@@ -280,5 +280,72 @@ export interface GraphEvaluationResult {
     estimatedDiameterMm: number
     calculatedBeatLabel: string
     totalGearRatioLabel: string
+  }
+}
+
+export interface MovementRecipeSpec {
+  version: 1
+  name: string
+  template: string
+  winding: {
+    type: 'automatic' | 'manual'
+    rotorStyle?: 'stamped' | 'skeleton_22k' | 'offcenter_guilloche'
+    reversingType?: 'twin_pawl' | 'red_reversers'
+  } | null
+  power:
+    | {
+        kind: 'mainspring'
+        count: 1 | 2
+        reserveHours: number
+        barrelDiameterMm: number
+        finish: 'steel' | 'rose_gold' | 'brass'
+      }
+    | {
+        kind: 'battery'
+        chemistry: 'silver_oxide'
+        lifeYears: 3 | 5
+      }
+  gearStages: Array<{
+    driverTeeth: number
+    pinionTeeth: number
+    material: 'brass' | 'steel' | 'rose_gold'
+  }>
+  chronoDeck: {
+    pushers: 'start_stop_reset'
+    subCounters: 2 | 3
+  } | null
+  regulator:
+    | {
+        kind: 'mechanical'
+        escapementType: 'lever_15t' | 'dual_impulse_3tier' | 'hollow_lattice'
+        bridgeColor: 'rhodium' | 'blackened' | 'rose_gold'
+        beatRateVph: BeatRateVph | 18000
+        hairspring: 'flat_steel' | 'black_silicon' | 'blue_overcoil'
+        balanceBridge: 'single_cock' | 'full_traversing'
+        tourbillon: {
+          cagePeriodSec: 60 | 120
+          satellites: boolean
+        } | null
+      }
+    | {
+        kind: 'em_glide'
+        brakeMode: 'silent_0db'
+        glideSpeedRps: number
+      }
+    | {
+        kind: 'quartz_ic'
+        crystalHz: 32768
+        stepMode: '1hz_deadbeat' | '5bps_chrono'
+      }
+  case: {
+    caseId: CaseCatalogId
+    finish: CaseFinishId
+  }
+  dialHands: {
+    dialId: DialFinishId
+    indexStyle: DialIndexStyle
+    handShape: HandShapeId
+    handFinish: HandFinishId
+    showSecondsHand: boolean
   }
 }

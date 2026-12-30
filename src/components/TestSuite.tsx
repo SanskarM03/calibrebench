@@ -409,17 +409,21 @@ function TimegrapherScopeCanvas({
         ctx.textAlign = 'center'
         ctx.fillText('NO ACOUSTIC SIGNAL — MAINSPRING STOPPED OR BLOCKED', w / 2, h / 2 - 12)
       } else {
-        // Diagonal Timegrapher Dot-Trace: slope from rateSecPerDay, split from beatErrorMs
-        // Positive rate (+s/d) slopes upward from left to right (decreasing Y in canvas)
-        const slopeDyPerWidth = -(t.rateSecPerDay / 45) * (h * 0.34)
+        // Diagonal Timegrapher Dot-Trace centered cleanly at 0 s/d (h / 2)
+        // +s/d plots above/sloping upward from center; -s/d plots below/sloping downward (clamped ±45 s/d)
+        const clampedRate = Math.max(-45, Math.min(45, t.rateSecPerDay))
+        const baseCenterY = h / 2 - (clampedRate / 45) * (h * 0.36)
+        const slopeDy = -(clampedRate / 45) * (h * 0.14)
         const msToPx = 18
         const singleAligned = t.beatErrorMs <= 0.15
 
         for (let i = 0; i < samplesRef.current.length; i += 1) {
           const pt = samplesRef.current[i]
           const px = pt.xFrac * w
-          const rawOffsetY = (pt.xFrac - 0.5) * slopeDyPerWidth
-          const yCenter = h / 2 + (((rawOffsetY + h * 10) % (h * 0.84)) - h * 0.42)
+          const yCenter = Math.max(
+            12,
+            Math.min(h - 12, baseCenterY + (pt.xFrac - 0.5) * slopeDy),
+          )
           const spread = (t.beatErrorMs * msToPx) / 2
           const jitterPx = pt.jitter * 14
 
@@ -1012,16 +1016,19 @@ export function TestSuite() {
       ctx.textAlign = 'center'
       for (let mm = -50; mm <= 50; mm += 5) {
         const rx = w / 2 + mm * pxPerMm
-        if (rx < 18 || rx > w - 18) continue
+        if (rx < 14 || rx > w - 30) continue
         const major = mm % 10 === 0
         ctx.beginPath()
         ctx.moveTo(rx, tickTop)
         ctx.lineTo(rx, tickTop + (major ? 8 : 4))
         ctx.stroke()
-        if (major && Math.abs(mm) <= 40) {
+        if (major) {
           ctx.fillText(`${mm > 0 ? `+${mm}` : mm}`, rx, h - 9)
         }
       }
+      ctx.fillStyle = s.theme === 'dark' ? '#C8A96A' : '#7A540E'
+      ctx.textAlign = 'right'
+      ctx.fillText('mm', w - 6, h - 9)
 
       ctx.restore()
       rafId = window.requestAnimationFrame(drawFrame)
@@ -1183,10 +1190,14 @@ export function TestSuite() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setTestSubTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
+                aria-pressed={active}
+                onClick={(ev) => {
+                  ev.currentTarget.blur()
+                  setTestSubTab(id)
+                }}
+                className={`wl-tab-pill inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                   active
-                    ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] font-semibold'
+                    ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)] font-semibold'
                     : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -1200,7 +1211,7 @@ export function TestSuite() {
         {/* Active Built Watch Telemetry Context + Custom Node Build Badge + Sound Toggle */}
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           {bp && (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96A] bg-[#C8A96A]/15 px-2.5 py-0.5 font-semibold text-[var(--wl-accent)]">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A96A] bg-[#C8A96A]/15 px-2.5 py-0.5 font-semibold text-[var(--wl-accent-text)]">
               <Sparkles className="h-3 w-3" />
               <span>Custom Node Build: {bp.name}</span>
               <button
@@ -1379,9 +1390,9 @@ export function TestSuite() {
                   </div>
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-2.5">
-                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
-                      <span className="inline-flex items-center gap-1">
-                        {hasMechanicalEscapement ? 'BPH / Lift' : 'Crystal Ref'}
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--wl-text-muted)]">
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{hasMechanicalEscapement ? 'BPH / Lift' : 'Crystal Ref'}</span>
                         {hasMechanicalEscapement && <InfoTip termId="lift_angle" />}
                       </span>
                       {hasMechanicalEscapement && (
@@ -1396,7 +1407,7 @@ export function TestSuite() {
                                   : 21600,
                             )
                           }
-                          className="rounded border border-[var(--wl-border)] px-1 py-0.2 font-mono text-[9px] text-[var(--wl-accent-tech)] hover:border-[var(--wl-accent-tech)]"
+                          className="shrink-0 rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--wl-accent-tech)] hover:border-[var(--wl-accent-tech)]"
                         >
                           Swap
                         </button>
@@ -1407,7 +1418,7 @@ export function TestSuite() {
                         ? '32,768 Hz'
                         : `${(telemetry.beatRateVph / 1000).toFixed(1)}k`}
                       {hasMechanicalEscapement && (
-                        <span className="ml-1.5 text-xs text-[var(--wl-accent)]">
+                        <span className="ml-1.5 text-xs text-[var(--wl-accent-text)]">
                           /{timegrapher.liftAngleDeg}°
                         </span>
                       )}
@@ -1817,7 +1828,7 @@ export function TestSuite() {
                       ? `${calSpec.name} tracks crystal timekeeping (${calSpec.reserveLabel}) rather than mechanical mainspring unwinding.`
                       : calSpec.windingType === 'manual'
                         ? `${calSpec.shortName} is Manual-Wind Only (~${calSpec.powerReserveHours} h dual-barrel) — wrist motion adds 0% auto wind.`
-                        : `Nominal reserve: ${calSpec.reserveLabel}. Click hourly tiles below to test wrist-motion charging over ${simHorizon === 168 ? '7 days' : '48 hours'}.`}
+                        : `Nominal reserve: ${calSpec.reserveLabel.replace(/\s*reserve$/i, '')}. Click hourly tiles below to test wrist-motion charging over ${simHorizon === 168 ? '7 days' : '48 hours'}.`}
                   </p>
                 </div>
 
@@ -1929,7 +1940,23 @@ export function TestSuite() {
               )}
 
               {/* Dual-Metric SVG Chart (48h Mechanical Reserve + Amplitude OR 3-Year Quartz) */}
-              <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3">
+              <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-2">
+                {!powerSim.isQuartz && (
+                  <div className="flex flex-wrap items-center justify-end gap-4 text-[10.5px] font-medium">
+                    <span className="inline-flex items-center gap-1.5 text-[var(--wl-accent-text)]">
+                      <span className="inline-block h-0.5 w-4 rounded bg-[#C8A96A]" />
+                      Power Reserve (%)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[var(--wl-accent-tech)]">
+                      <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#7CC4FA]" />
+                      Amplitude (°)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[#E75B55]">
+                      <span className="inline-block h-3 w-0.5 bg-[#E75B55]" />
+                      Playhead
+                    </span>
+                  </div>
+                )}
                 {powerSim.isQuartz ? (
                   <svg viewBox="0 0 800 240" className="h-56 w-full">
                     <line x1="50" y1="200" x2="760" y2="200" stroke="var(--wl-border)" strokeWidth="1" />
@@ -2528,10 +2555,10 @@ export function TestSuite() {
                           ? `Ø ${caseItem.diameterMm} mm`
                           : `${caseItem.widthMm}×${caseItem.lengthMm} mm`}
                     </div>
-                    <div>Lug-to-Lug: {activeLugToLugMm} mm</div>
-                    <div>Thickness: {activeThicknessMm} mm</div>
-                    <div>
-                      Strap: {activeStrapWidthMm} mm / {activeLugWidthMm} mm lugs
+                    <div className="whitespace-nowrap">Lug-to-Lug: {activeLugToLugMm} mm</div>
+                    <div className="whitespace-nowrap">Thickness: {activeThicknessMm} mm</div>
+                    <div className="whitespace-nowrap">
+                      Strap: {activeStrapWidthMm} mm · Lugs: {activeLugWidthMm} mm
                     </div>
                   </div>
                 </div>
@@ -2615,16 +2642,16 @@ export function TestSuite() {
                     ref={certThumbCanvasRef}
                     className="h-[240px] w-[240px] rounded-md"
                   />
-                  <div className="mt-2 text-center font-mono text-[11px] text-[var(--wl-accent)]">
+                  <div className="mt-2 text-center font-mono text-[11px] font-semibold text-[var(--wl-accent-text)]">
                     ~${totalUsd} / ~₹{totalInr.toLocaleString('en-IN')}
                   </div>
                 </div>
 
-                {/* Aggregated 4-Phase Specification Grid */}
+                {/* Aggregated Specification Grid */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:col-span-8 text-xs">
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent)]">
-                      <Layers className="h-3.5 w-3.5" /> Build Bench Health (Phase 2)
+                    <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent-text)]">
+                      <Layers className="h-3.5 w-3.5" /> Build Bench Health (Assembly Bench)
                     </div>
                     <p className="text-[var(--wl-text-muted)]">
                       Calibre: <strong className="text-[var(--wl-text)]">{calSpec.shortName} ({formatJewels(calSpec.jewels)})</strong> · Steps:{' '}
@@ -2646,23 +2673,29 @@ export function TestSuite() {
 
                   <div className="rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-3 space-y-1.5">
                     <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent-tech)]">
-                      <Watch className="h-3.5 w-3.5" /> {ext ? 'Exterior Node Code (Phase 9)' : bp ? 'Custom Node Recipe (Phase 6)' : 'Custom Design & Fit (Phase 3)'}
+                      <Watch className="h-3.5 w-3.5" /> {ext ? 'Exterior Node Code (Design Studio)' : bp ? 'Custom Node Recipe (Node Builder)' : 'Custom Design & Fit (Design Studio)'}
                     </div>
                     <p className="text-[var(--wl-text-muted)]">
                       Calibre: <strong className="text-[var(--wl-text)]">{calSpec.name}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
                       Exterior: <strong className="text-[var(--wl-text)]">{ext ? `${ext.case.finish} · ${ext.case.shape}` : caseFinish.name}</strong> ·{' '}
-                      <strong className="text-[var(--wl-text)]">{activeStrapName}</strong>
+                      <strong className="text-[var(--wl-text)] whitespace-nowrap">{activeStrapName}</strong>
                     </p>
                     <p className="text-[var(--wl-text-muted)]">
                       {ext ? (
                         <>
-                          Specs: <strong className="text-[#7CC4FA]">{activeCaseWidthMm} mm · L2L {activeLugToLugMm} mm · {ext.crystal.style}</strong>
+                          Specs:{' '}
+                          <strong className="whitespace-nowrap text-[var(--wl-accent-tech)]">
+                            {activeCaseWidthMm} mm · L2L {activeLugToLugMm} mm · {ext.crystal.style}
+                          </strong>
                         </>
                       ) : bp ? (
                         <>
-                          Gear Stages: <strong className="text-[#10B981]">{bp.stages.length} ({bp.totalReductionRatio}:1 · Ø {bp.estimatedDiameterMm}×{bp.estimatedHeightMm} mm)</strong>
+                          Gear Stages:{' '}
+                          <strong className="whitespace-nowrap text-[#10B981]">
+                            {bp.stages.length} ({bp.totalReductionRatio}:1 · Ø {bp.estimatedDiameterMm}×{bp.estimatedHeightMm} mm)
+                          </strong>
                         </>
                       ) : (
                         <>

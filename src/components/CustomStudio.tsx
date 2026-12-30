@@ -115,7 +115,7 @@ import {
 } from './MovementParts3D'
 import { CaseCrossSectionSVG } from './CaseCrossSectionSVG'
 import { InfoTip } from './InfoTip'
-import { WebGLViewportGuard } from './WebGLViewportGuard'
+import { useIs2DFallback, WebGLViewportGuard } from './WebGLViewportGuard'
 
 const ExteriorBuilder = lazy(() => import('./ExteriorBuilder'))
 
@@ -1805,9 +1805,55 @@ function WatchDesign2D({
       ctx.translate(rect.width / 2, rect.height / 2)
       ctx.scale(scale, scale)
 
-      // Strap top & bottom
-      ctx.fillStyle = strap.primaryHex
-      ctx.fillRect(-strap.widthMm / 2, -32, strap.widthMm, 64)
+      // Rich Tapered Strap / Brushed Steel Bracelet top & bottom
+      const strapW = strap.widthMm
+      const tipW = Math.max(12, strapW - 2.2)
+      const isBracelet = strap.material === 'steel' || strap.material === 'five_link'
+      for (const dir of [-1, 1]) {
+        const y0 = dir * (caseItem.lugToLugMm * 0.44)
+        const y1 = dir * 32
+        ctx.beginPath()
+        ctx.moveTo(-strapW / 2, y0)
+        ctx.lineTo(strapW / 2, y0)
+        ctx.lineTo(tipW / 2, y1)
+        ctx.lineTo(-tipW / 2, y1)
+        ctx.closePath()
+        ctx.fillStyle = strap.primaryHex
+        ctx.fill()
+
+        if (isBracelet) {
+          ctx.fillStyle =
+            strap.material === 'five_link' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.14)'
+          if (strap.material === 'five_link') {
+            for (const f of [-0.14, 0, 0.14]) {
+              ctx.fillRect(strapW * f - strapW * 0.055, Math.min(y0, y1), strapW * 0.11, Math.abs(y1 - y0))
+            }
+          } else {
+            ctx.fillRect(-strapW * 0.15, Math.min(y0, y1), strapW * 0.3, Math.abs(y1 - y0))
+          }
+          ctx.strokeStyle = 'rgba(15, 20, 28, 0.34)'
+          ctx.lineWidth = 0.28
+          for (let s = 1; s <= 5; s += 1) {
+            const ly = y0 + dir * (s * 4.2)
+            if (Math.abs(ly) >= 31.5) continue
+            ctx.beginPath()
+            ctx.moveTo(-strapW / 2 + 0.5, ly)
+            ctx.lineTo(strapW / 2 - 0.5, ly)
+            ctx.stroke()
+          }
+        } else {
+          ctx.strokeStyle = strap.stitchHex
+          ctx.lineWidth = 0.28
+          ctx.setLineDash([0.85, 0.85])
+          for (const sx of [-1, 1]) {
+            ctx.beginPath()
+            ctx.moveTo(sx * (strapW / 2 - 1.15), y0 + dir * 1.1)
+            ctx.lineTo(sx * (tipW / 2 - 1.15), y1 - dir * 1.2)
+            ctx.stroke()
+          }
+          ctx.setLineDash([])
+        }
+      }
 
       if (caseItem.shape === 'round') {
         const r = (caseItem.diameterMm ?? 38) / 2
@@ -1991,6 +2037,8 @@ export function CustomStudio() {
   const design = useWatchStore((s) => s.design)
   const designSubMode = useWatchStore((s) => s.designSubMode)
   const setDesignSubMode = useWatchStore((s) => s.setDesignSubMode)
+  const is2D = useIs2DFallback()
+  const viewDim = is2D ? '2D' : '3D'
   const qualityMode = useWatchStore((s) => s.qualityMode)
   const isPlaying = useWatchStore((s) => s.isPlaying)
   const handFinish = useWatchStore((s) => s.handFinish)
@@ -2251,22 +2299,28 @@ export function CustomStudio() {
         <div className="inline-flex rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5">
           <button
             type="button"
-            onClick={() => setDesignSubMode('customizer')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+            onClick={(ev) => {
+              ev.currentTarget.blur()
+              setDesignSubMode('customizer')
+            }}
+            className={`wl-tab-pill inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
               designSubMode === 'customizer'
-                ? 'bg-[var(--wl-accent)] font-semibold text-[#121417] shadow-sm'
+                ? 'bg-[var(--wl-accent)] font-semibold text-[#111317] shadow-sm'
                 : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Quick Customizer</span>
+            <span>Quick Customiser</span>
           </button>
           <button
             type="button"
-            onClick={() => setDesignSubMode('exterior_builder')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+            onClick={(ev) => {
+              ev.currentTarget.blur()
+              setDesignSubMode('exterior_builder')
+            }}
+            className={`wl-tab-pill inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
               designSubMode === 'exterior_builder'
-                ? 'bg-[var(--wl-accent)] font-semibold text-[#121417] shadow-sm'
+                ? 'bg-[var(--wl-accent)] font-semibold text-[#111317] shadow-sm'
                 : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
             }`}
           >
@@ -2277,8 +2331,8 @@ export function CustomStudio() {
 
         <span className="hidden text-[11px] text-[var(--wl-text-muted)] md:inline">
           {designSubMode === 'customizer'
-            ? 'Catalog Customizer · Fit Validation, Signature Dial & Exhibition Caseback'
-            : 'Visual Exterior Node Graph & Live JSON Code · Procedural Case, Dial, Hands & Strap'}
+            ? 'Catalogue Customiser · Fit Validation, Signature Dial & Exhibition Caseback'
+            : `Visual Exterior Node Graph & Live JSON Code · Procedural ${viewDim} Case, Dial, Hands & Strap`}
         </span>
       </div>
 
@@ -2333,7 +2387,7 @@ export function CustomStudio() {
                   className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
                     chronoRunning
                       ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
-                      : 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                      : 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent-text)]'
                   }`}
                 >
                   2h: {chronoRunning ? 'Stop' : 'Start Chrono'}
@@ -2354,7 +2408,7 @@ export function CustomStudio() {
                   viewSide: design.viewSide === 'front' ? 'caseback' : 'front',
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--wl-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-accent)] transition hover:bg-[var(--wl-accent)]/25"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[var(--wl-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-accent-text)] transition hover:bg-[var(--wl-accent)]/25"
             >
               <FlipHorizontal2 className="h-3.5 w-3.5" />
               {design.viewSide === 'front' ? 'Front Dial' : 'Exhibition Caseback'}
@@ -2396,7 +2450,7 @@ export function CustomStudio() {
               aria-label="Toggle studio movement tick sound"
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
                 soundEnabled
-                  ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                  ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent-text)]'
                   : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
               }`}
             >
@@ -2427,7 +2481,7 @@ export function CustomStudio() {
         <div className="pointer-events-auto absolute bottom-3 left-3 right-3 rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/95 px-3 py-2 shadow-xl backdrop-blur">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[var(--wl-text)]">
-              <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--wl-accent)]">
+              <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--wl-accent-text)]">
                 {caseItem.shape === 'round'
                   ? `Ø ${caseItem.diameterMm} mm`
                   : `${caseItem.widthMm}×${caseItem.lengthMm} mm`}
@@ -2570,7 +2624,7 @@ export function CustomStudio() {
         {/* Mobile Sheet Toggle Bar */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-1.5 lg:hidden">
           <span className="truncate text-xs font-semibold text-[var(--wl-text)]">
-            Customize · {DESIGN_TABS.find((t) => t.id === activeStep)?.label}
+            Customise · {DESIGN_TABS.find((t) => t.id === activeStep)?.label}
           </span>
           <button
             type="button"
@@ -2584,7 +2638,7 @@ export function CustomStudio() {
 
         <div className={`${mobileSheetOpen ? 'flex wl-scroll-pane' : 'hidden lg:flex'} min-h-0 flex-1 flex-col`}>
           {/* Horizontal Stepper Bar */}
-        <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--wl-border)] px-2.5 py-2">
+        <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--wl-border)] px-2.5 py-2 pr-4">
           {DESIGN_TABS.map((tab) => {
             const sev = compatibility.conflictSteps[tab.id]
             const locked = tab.id === 'bezel' && bezelLocked
@@ -2594,10 +2648,14 @@ export function CustomStudio() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveStep(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                aria-pressed={active}
+                onClick={(ev) => {
+                  ev.currentTarget.blur()
+                  setActiveStep(tab.id)
+                }}
+                className={`wl-tab-pill inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium ${
                   active
-                    ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] font-semibold'
+                    ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)] font-semibold'
                     : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -2624,9 +2682,9 @@ export function CustomStudio() {
           })}
         </div>
 
-        {/* Utility Strip: Compatible Only + Presets + Randomize + Reset */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-[11px]">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[var(--wl-text)]">
+        {/* Utility Strip: Compatible Only + Compact Presets + Shuffle/Reset */}
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-[11px]">
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-medium text-[var(--wl-text)]">
             <input
               type="checkbox"
               checked={design.compatibleOnly}
@@ -2638,21 +2696,24 @@ export function CustomStudio() {
             Compatible Only
           </label>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-2">
             {DESIGN_PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 onClick={() => applyDesignPreset(preset.id)}
-                className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--wl-text-muted)] hover:border-[var(--wl-accent-tech)] hover:text-[var(--wl-text)]"
+                className="shrink-0 whitespace-nowrap rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--wl-text-muted)] hover:border-[var(--wl-accent-tech)] hover:text-[var(--wl-text)]"
               >
                 {preset.label}
               </button>
             ))}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={randomizeDesign}
-              title="Randomize coherent build"
+              title="Randomise coherent build"
               className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] p-1 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
             >
               <Shuffle className="h-3 w-3" />

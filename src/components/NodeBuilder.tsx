@@ -6,9 +6,9 @@
  * - Pan, zoom, Fit View, Auto-Arrange, right-click quick-add menu, & + Add Node palette
  * - Strict socket coloring & visual compatibility cues + broken red dashed wire diagnostics
  * - Animated SVG flow pulses along compiled upstream paths when running
- * - Real-time synchronized 3D watch/movement preview (split, focus-nodes, focus-3D + 2D fallback)
- * - Read-only compiled Blueprint code drawer, .json Import/Export, localStorage autosave,
- *   and 1-click "Send to Test Lab ->" handoff.
+ * - Real-time synchronized 3D/2D watch & movement preview (`Nodes + 3D`, `Code + 3D`, `Nodes + Code`, `3D Focus`)
+ * - Bidirectional declarative JSON Recipe Editor alongside full `.json` blueprint Import/Export,
+ *   localStorage autosave, calibre template sync, and 1-click "Send to Test Lab →" handoff.
  */
 
 import {
@@ -18,8 +18,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type WheelEvent as ReactWheelEvent,
 } from 'react'
 import {
@@ -39,9 +41,9 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   Search,
   Send,
-  Sparkles,
   Upload,
   Volume2,
   VolumeX,
@@ -51,11 +53,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import { findCaliber } from '../data/calibers'
 import {
   ADDABLE_NODE_KINDS,
   autoArrangeGraph,
   CATEGORY_LABELS,
   createNodeInstance,
+  createTemplateGraphForCaliber,
+  mapCaliberToNodeTemplateId,
   NODE_CATALOG,
   NODE_STARTER_TEMPLATES,
 } from '../data/nodeTemplates'
@@ -71,13 +76,20 @@ import {
   type HandShapeId,
 } from '../data/partsCatalog'
 import type { BeatRateVph } from '../engine/kinematics'
-import { evaluateNodeGraph, isPortCompatible } from '../engine/nodeGraphEvaluator'
+import {
+  applyMovementRecipeToGraph,
+  evaluateNodeGraph,
+  isPortCompatible,
+  serializeMovementRecipeCode,
+  validateMovementRecipeSpec,
+} from '../engine/nodeGraphEvaluator'
 import { tickAudioEngine } from '../engine/timegrapher'
 import { useWatchStore, type HandFinishId } from '../store/watchStore'
 import {
   SOCKET_META,
   type NodeCategory,
   type NodeConfigMap,
+  type NodeDiagnostic,
   type NodeGraphDocument,
   type NodeKind,
   type NodePortDef,
@@ -88,8 +100,10 @@ import {
 import { HAND_FINISH_OPTIONS } from './gearGeometry'
 import { InfoTip } from './InfoTip'
 import { NodePreview3D } from './NodePreview3D'
+import { useIs2DFallback } from './WebGLViewportGuard'
 
 const STORAGE_KEY = 'calibrebench_node_graph_v1'
+const NODE_USER_EDITED_KEY = 'calibrebench_node_graph_user_edited_v1'
 const NODE_WIDTH = 254
 
 const ALLOWED_CASE_IDS: CaseCatalogId[] = [
@@ -124,7 +138,7 @@ const ALLOWED_DIAL_IDS: DialFinishId[] = [
   'matte_black',
 ]
 
-type LayoutMode = 'split' | 'focus_nodes' | 'focus_3d'
+type MovementViewMode = 'nodes_3d' | 'code_3d' | 'nodes_code' | 'focus_3d'
 
 interface SocketPoint {
   x: number
@@ -139,11 +153,50 @@ interface WiringDraft {
   cursorY: number
 }
 
+function highlightMovementJsonLine(line: string, _idx: number, isDark: boolean): ReactNode {
+  const tokenRe =
+    /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|[{}\[\],:])/g
+  const parts: ReactNode[] = []
+  let last = 0
+  let m: RegExpExecArray | null
+  let ti = 0
+  while ((m = tokenRe.exec(line)) !== null) {
+    if (m.index > last) parts.push(line.slice(last, m.index))
+    const tok = m[0]
+    let cls = isDark ? 'text-slate-300' : 'text-slate-700'
+    if (tok.startsWith('"')) {
+      if (tok.endsWith(':')) {
+        cls = isDark ? 'text-[#7CC4FA]' : 'text-[#1D4ED8]'
+      } else {
+        cls = isDark ? 'text-[#A7F3D0]' : 'text-[#047857]'
+      }
+    } else if (tok === 'true' || tok === 'false') {
+      cls = isDark ? 'text-[#F472B6]' : 'text-[#9D174D]'
+    } else if (tok === 'null') {
+      cls = isDark ? 'text-slate-500' : 'text-slate-400'
+    } else if (/^-?\d/.test(tok)) {
+      cls = isDark ? 'text-[#E2BE72]' : 'text-[#9A6700]'
+    } else {
+      cls = isDark ? 'text-slate-400' : 'text-slate-500'
+    }
+    parts.push(
+      <span key={ti++} className={cls}>
+        {tok}
+      </span>,
+    )
+    last = m.index + tok.length
+  }
+  if (last < line.length) parts.push(line.slice(last))
+  return parts.length > 0 ? parts : ' '
+}
+
 function loadInitialGraph(): NodeGraphDocument {
+  const activeCalId = useWatchStore.getState().activeCaliberId
   if (typeof window !== 'undefined') {
     try {
+      const userEdited = window.localStorage.getItem(NODE_USER_EDITED_KEY) === '1'
       const raw = window.localStorage.getItem(STORAGE_KEY)
-      if (raw) {
+      if (userEdited && raw) {
         const parsed = JSON.parse(raw) as Partial<NodeGraphDocument>
         if (
           parsed &&
@@ -163,7 +216,7 @@ function loadInitialGraph(): NodeGraphDocument {
       // Ignore corrupt persisted node graph
     }
   }
-  return NODE_STARTER_TEMPLATES[0].create()
+  return createTemplateGraphForCaliber(activeCalId)
 }
 
 function socketKey(nodeId: string, direction: 'in' | 'out', portId: string): string {
@@ -183,6 +236,9 @@ function estimateSocketPos(
 
 export function NodeBuilder() {
   const theme = useWatchStore((s) => s.theme)
+  const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
+  const is2DFallback = useIs2DFallback()
+  const viewDim = is2DFallback ? '2D' : '3D'
   const soundEnabled = useWatchStore((s) => s.soundEnabled)
   const toggleSound = useWatchStore((s) => s.toggleSound)
   const chronoRunning = useWatchStore((s) => s.chronoRunning)
@@ -194,14 +250,14 @@ export function NodeBuilder() {
   const requestedNodeGraph = useWatchStore((s) => s.requestedNodeGraph)
 
   const [graph, setGraph] = useState<NodeGraphDocument>(() => loadInitialGraph())
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>('split')
+  const [viewMode, setViewMode] = useState<MovementViewMode>('nodes_3d')
   const [mobileStageMode, setMobileStageMode] = useState<'graph' | 'cards'>('graph')
   const [previewViewMode, setPreviewViewMode] = useState<'movement' | 'watch'>('movement')
   const [explodeAmount, setExplodeAmount] = useState(0)
   const [playing, setPlaying] = useState(true)
 
   const [pan, setPan] = useState({ x: 32, y: 36 })
-  const [zoom, setZoom] = useState(0.84)
+  const [zoom, setZoom] = useState(0.75)
 
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [nodeSearch, setNodeSearch] = useState('')
@@ -211,7 +267,6 @@ export function NodeBuilder() {
     worldX: number
     worldY: number
   } | null>(null)
-  const [blueprintOpen, setBlueprintOpen] = useState(false)
   const [diagExpanded, setDiagExpanded] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
@@ -224,10 +279,25 @@ export function NodeBuilder() {
   const canvasBoardRef = useRef<HTMLDivElement | null>(null)
   const worldRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const codeHighlightRef = useRef<HTMLPreElement | null>(null)
+  const codeGutterRef = useRef<HTMLDivElement | null>(null)
+  const codeTextareaRef = useRef<HTMLTextAreaElement | null>(null)
   const phaseRef = useRef(10 * 3600 + 10 * 60 + 32)
   const lastBeatCountRef = useRef(0)
   const lastQuartzSecRef = useRef(0)
   const lastHandledGraphNonceRef = useRef(0)
+  const userInteractedRef = useRef(false)
+  const prevCalIdRef = useRef(activeCaliberId)
+
+  const markNodeUserEdited = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(NODE_USER_EDITED_KEY, '1')
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [])
 
   const dragStateRef = useRef<
     | { kind: 'pan'; startX: number; startY: number; origPanX: number; origPanY: number }
@@ -237,6 +307,22 @@ export function NodeBuilder() {
   const tapWireOriginRef = useRef<{ x: number; y: number } | null>(null)
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStateRef = useRef<{ dist: number; midX: number; midY: number } | null>(null)
+
+  // Keep unmodified Node Builder synced to activeCaliberId without overwriting user custom graphs
+  useEffect(() => {
+    if (prevCalIdRef.current !== activeCaliberId) {
+      prevCalIdRef.current = activeCaliberId
+      const userEdited =
+        typeof window !== 'undefined' &&
+        window.localStorage.getItem(NODE_USER_EDITED_KEY) === '1'
+      if (!userEdited) {
+        userInteractedRef.current = false
+        setIsCodeDirty(false)
+        setCodeErrors([])
+        setGraph(createTemplateGraphForCaliber(activeCaliberId))
+      }
+    }
+  }, [activeCaliberId])
 
   // Auto-save graph cleanly to localStorage
   useEffect(() => {
@@ -266,6 +352,75 @@ export function NodeBuilder() {
 
   const evaluation = useMemo(() => evaluateNodeGraph(graph), [graph])
   const { previewSpec, blueprint, status, diagnostics, activeEdgeIds, brokenEdgeIds, nodeStatus, computedStages, metrics } = evaluation
+
+  const recipeJson = useMemo(() => serializeMovementRecipeCode(graph), [graph])
+  const [codeDraft, setCodeDraft] = useState<string>(recipeJson)
+  const [codeErrors, setCodeErrors] = useState<NodeDiagnostic[]>([])
+  const [isCodeDirty, setIsCodeDirty] = useState(false)
+  const [appliedToast, setAppliedToast] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isCodeDirty) {
+      setCodeDraft(recipeJson)
+      setCodeErrors([])
+    }
+  }, [recipeJson, isCodeDirty])
+
+  const tryApplyRecipeCode = useCallback(
+    (rawText: string, explicitClick = false): boolean => {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(rawText)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Syntax error'
+        const posMatch = /position (\d+)/i.exec(msg)
+        let lineHint = ''
+        if (posMatch) {
+          const ln = rawText.slice(0, Number(posMatch[1])).split('\n').length
+          lineHint = ` (line ${ln})`
+        }
+        setCodeErrors([
+          {
+            id: 'json_syntax',
+            severity: 'error',
+            title: `JSON Syntax Error${lineHint}`,
+            detail: msg,
+          },
+        ])
+        return false
+      }
+
+      const { spec: validated, diagnostics: valDiags } = validateMovementRecipeSpec(parsed)
+      const hardErrors = valDiags.filter((d) => d.severity === 'error')
+      if (!validated || hardErrors.length > 0) {
+        setCodeErrors(hardErrors)
+        return false
+      }
+
+      setCodeErrors([])
+      markNodeUserEdited()
+      setGraph((prev) => applyMovementRecipeToGraph(validated, prev))
+      setIsCodeDirty(false)
+      if (explicitClick) {
+        setAppliedToast(`Applied "${validated.name}" to nodes & ${viewDim} preview`)
+        window.setTimeout(() => setAppliedToast(null), 2200)
+      }
+      return true
+    },
+    [markNodeUserEdited, viewDim],
+  )
+
+  useEffect(() => {
+    if (!isCodeDirty) return
+    const t = window.setTimeout(() => {
+      tryApplyRecipeCode(codeDraft, false)
+    }, 350)
+    return () => window.clearTimeout(t)
+  }, [codeDraft, isCodeDirty, tryApplyRecipeCode])
+
+  const showNodesPane = viewMode === 'nodes_3d' || viewMode === 'nodes_code'
+  const showCodePane = viewMode === 'code_3d' || viewMode === 'nodes_code'
+  const showPreviewPane = viewMode === 'nodes_3d' || viewMode === 'code_3d' || viewMode === 'focus_3d'
 
   const activeEdgeSet = useMemo(() => new Set(activeEdgeIds), [activeEdgeIds])
   const brokenEdgeSet = useMemo(() => new Set(brokenEdgeIds), [brokenEdgeIds])
@@ -339,66 +494,46 @@ export function NodeBuilder() {
 
   useLayoutEffect(() => {
     measureSockets()
-  }, [graph.nodes, graph.edges, zoom, layoutMode, measureSockets])
+  }, [graph.nodes, graph.edges, zoom, viewMode, mobileStageMode, measureSockets])
 
-  // Load any externally dispatched blueprint (e.g. from Guide -> Node Guide) and fit view
-  useEffect(() => {
-    if (!requestedNodeGraph) return
-    if (requestedNodeGraph.nonce === lastHandledGraphNonceRef.current) return
-    lastHandledGraphNonceRef.current = requestedNodeGraph.nonce
-    setGraph(requestedNodeGraph.doc)
-    setSelectedNodeId(null)
-    setImportError(null)
-    window.setTimeout(() => {
-      const board = canvasBoardRef.current
-      const doc = requestedNodeGraph.doc
-      if (!board || doc.nodes.length === 0) return
-      const rect = board.getBoundingClientRect()
-      if (rect.width < 40 || rect.height < 40) return
-      let minX = Infinity
-      let minY = Infinity
-      let maxX = -Infinity
-      let maxY = -Infinity
-      for (const n of doc.nodes) {
-        minX = Math.min(minX, n.position.x)
-        minY = Math.min(minY, n.position.y)
-        maxX = Math.max(maxX, n.position.x + NODE_WIDTH)
-        maxY = Math.max(maxY, n.position.y + (n.collapsed ? 52 : 210))
-      }
-      const contentW = Math.max(300, maxX - minX + 80)
-      const contentH = Math.max(240, maxY - minY + 80)
-      const nextZoom = Math.max(
-        0.45,
-        Math.min(1.15, Math.min(rect.width / contentW, rect.height / contentH)),
-      )
-      setZoom(Number(nextZoom.toFixed(2)))
-      setPan({
-        x: rect.width / 2 - ((minX + maxX) / 2) * nextZoom,
-        y: rect.height / 2 - ((minY + maxY) / 2) * nextZoom,
-      })
-    }, 40)
-  }, [requestedNodeGraph])
-
-  // Fit View helper
+  // Fit View helper measuring actual rendered DOM node boxes with generous padding
   const handleFitView = useCallback(() => {
     const board = canvasBoardRef.current
+    const worldEl = worldRef.current
     if (!board || graph.nodes.length === 0) return
     const rect = board.getBoundingClientRect()
     if (rect.width < 40 || rect.height < 40) return
+
+    const domBoxes = new Map<string, { w: number; h: number }>()
+    if (worldEl) {
+      worldEl.querySelectorAll<HTMLElement>('[data-node-id]').forEach((el) => {
+        const nid = el.dataset.nodeId
+        if (nid) {
+          domBoxes.set(nid, {
+            w: el.offsetWidth || NODE_WIDTH,
+            h: el.offsetHeight || 210,
+          })
+        }
+      })
+    }
 
     let minX = Infinity
     let minY = Infinity
     let maxX = -Infinity
     let maxY = -Infinity
     for (const n of graph.nodes) {
+      const box = domBoxes.get(n.id)
+      const nw = box?.w ?? NODE_WIDTH
+      const nh = box?.h ?? (n.collapsed ? 52 : 210)
       minX = Math.min(minX, n.position.x)
       minY = Math.min(minY, n.position.y)
-      maxX = Math.max(maxX, n.position.x + NODE_WIDTH)
-      maxY = Math.max(maxY, n.position.y + (n.collapsed ? 52 : 210))
+      maxX = Math.max(maxX, n.position.x + nw)
+      maxY = Math.max(maxY, n.position.y + nh)
     }
-    const contentW = Math.max(300, maxX - minX + 80)
-    const contentH = Math.max(240, maxY - minY + 80)
-    const nextZoom = Math.max(0.45, Math.min(1.15, Math.min(rect.width / contentW, rect.height / contentH)))
+    const pad = 40
+    const contentW = Math.max(280, maxX - minX + pad * 2)
+    const contentH = Math.max(220, maxY - minY + pad * 2)
+    const nextZoom = Math.max(0.36, Math.min(1.1, Math.min(rect.width / contentW, rect.height / contentH)))
     const cx = (minX + maxX) / 2
     const cy = (minY + maxY) / 2
     setZoom(Number(nextZoom.toFixed(2)))
@@ -408,20 +543,95 @@ export function NodeBuilder() {
     })
   }, [graph.nodes])
 
+  // Auto-Fit cleanly on initial mount, layout changes, and container resize (without fighting user drag)
+  useEffect(() => {
+    const board = canvasBoardRef.current
+    if (!board || mobileStageMode === 'cards' || !showNodesPane) return
+    let raf1 = 0
+    let raf2 = 0
+    const scheduleAutoFit = () => {
+      if (userInteractedRef.current) return
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          handleFitView()
+        })
+      })
+    }
+    scheduleAutoFit()
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => scheduleAutoFit())
+        : null
+    ro?.observe(board)
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
+      ro?.disconnect()
+    }
+  }, [viewMode, mobileStageMode, showNodesPane, handleFitView])
+
+  // Load any externally dispatched blueprint (e.g. from Guide -> Node Guide) and fit view
+  useEffect(() => {
+    if (!requestedNodeGraph) return
+    if (requestedNodeGraph.nonce === lastHandledGraphNonceRef.current) return
+    lastHandledGraphNonceRef.current = requestedNodeGraph.nonce
+    userInteractedRef.current = false
+    markNodeUserEdited()
+    setIsCodeDirty(false)
+    setCodeErrors([])
+    setGraph(requestedNodeGraph.doc)
+    setSelectedNodeId(null)
+    setImportError(null)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
+  }, [requestedNodeGraph, markNodeUserEdited, handleFitView])
+
   const handleAutoArrange = () => {
+    userInteractedRef.current = false
+    markNodeUserEdited()
+    setIsCodeDirty(false)
     setGraph((prev) => ({
       ...prev,
       nodes: autoArrangeGraph(prev),
     }))
-    window.setTimeout(handleFitView, 25)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
   }
 
   const handleLoadTemplate = (templateId: string) => {
     const tpl = NODE_STARTER_TEMPLATES.find((t) => t.id === templateId)
     if (!tpl) return
+    userInteractedRef.current = false
+    markNodeUserEdited()
+    setIsCodeDirty(false)
+    setCodeErrors([])
     setGraph(tpl.create())
     setSelectedNodeId(null)
-    window.setTimeout(handleFitView, 30)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
+  }
+
+  const handleLoadActiveCaliberTemplate = () => {
+    userInteractedRef.current = false
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(NODE_USER_EDITED_KEY)
+      } catch {
+        // Ignore storage error
+      }
+    }
+    setIsCodeDirty(false)
+    setCodeErrors([])
+    setGraph(createTemplateGraphForCaliber(activeCaliberId))
+    setSelectedNodeId(null)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
   }
 
   const handleAddNode = (kind: NodeKind, worldPos?: { x: number; y: number }) => {
@@ -434,6 +644,8 @@ export function NodeBuilder() {
       : { x: 240, y: 120 }
 
     const node = createNodeInstance(kind, worldPos ?? fallbackPos)
+    markNodeUserEdited()
+    setIsCodeDirty(false)
     setGraph((prev) => ({
       ...prev,
       nodes: [...prev.nodes, node],
@@ -447,6 +659,8 @@ export function NodeBuilder() {
     nodeId: string,
     partial: Partial<NodeConfigMap[K]>,
   ) => {
+    markNodeUserEdited()
+    setIsCodeDirty(false)
     setGraph((prev) => ({
       ...prev,
       nodes: prev.nodes.map((n) =>
@@ -533,11 +747,14 @@ export function NodeBuilder() {
     const onMove = (ev: PointerEvent) => {
       const d = dragStateRef.current
       if (d?.kind === 'pan') {
+        userInteractedRef.current = true
         setPan({
           x: d.origPanX + (ev.clientX - d.startX),
           y: d.origPanY + (ev.clientY - d.startY),
         })
       } else if (d?.kind === 'node') {
+        userInteractedRef.current = true
+        markNodeUserEdited()
         const dx = (ev.clientX - d.startX) / zoom
         const dy = (ev.clientY - d.startY) / zoom
         setGraph((prev) => ({
@@ -620,6 +837,7 @@ export function NodeBuilder() {
       activePointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
     }
     if (activePointersRef.current.size === 2 && pinchStateRef.current) {
+      userInteractedRef.current = true
       const rect = canvasBoardRef.current?.getBoundingClientRect()
       if (!rect) return
       const pts = Array.from(activePointersRef.current.values())
@@ -646,8 +864,9 @@ export function NodeBuilder() {
   const handleBoardWheel = (ev: ReactWheelEvent<HTMLDivElement>) => {
     const rect = canvasBoardRef.current?.getBoundingClientRect()
     if (!rect) return
-    const nextZoom = Math.max(0.45, Math.min(1.6, zoom - ev.deltaY * 0.001))
+    const nextZoom = Math.max(0.36, Math.min(1.6, zoom - ev.deltaY * 0.001))
     if (Math.abs(nextZoom - zoom) < 0.001) return
+    userInteractedRef.current = true
     const mx = ev.clientX - rect.left
     const my = ev.clientY - rect.top
     const wx = (mx - pan.x) / zoom
@@ -725,7 +944,25 @@ export function NodeBuilder() {
       }
       const docObj = parsed as Record<string, unknown>
       if (!Array.isArray(docObj.nodes) || !Array.isArray(docObj.edges)) {
-        setImportError('Import failed: Missing required top-level "nodes" or "edges" arrays.')
+        // Check concise MovementRecipeSpec format before failing
+        const { spec: valRecipe, diagnostics: recipeDiags } = validateMovementRecipeSpec(parsed)
+        if (valRecipe && !recipeDiags.some((d) => d.severity === 'error')) {
+          userInteractedRef.current = false
+          markNodeUserEdited()
+          setIsCodeDirty(false)
+          setCodeErrors([])
+          setGraph((prev) => applyMovementRecipeToGraph(valRecipe, prev))
+          setSelectedNodeId(null)
+          setImportError(null)
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(handleFitView)
+          })
+          return
+        }
+        setImportError(
+          recipeDiags[0]?.detail ||
+            'Import failed: Expected a MovementRecipeSpec JSON or { nodes, edges } blueprint.',
+        )
         return
       }
 
@@ -815,16 +1052,16 @@ export function NodeBuilder() {
         const dstNode = nodeMap.get(dstId)
         if (!srcNode || !dstNode) {
           setImportError(
-            `Import failed: Edge "${String(rawEdge.id ?? i)}" references a missing node ("${srcId}" -> "${dstId}").`,
-          )
-          return
-        }
-        const srcPort = NODE_CATALOG[srcNode.kind].outputs.find((p) => p.id === srcPortId)
-        const dstPort = NODE_CATALOG[dstNode.kind].inputs.find((p) => p.id === dstPortId)
-        if (!srcPort || !dstPort) {
-          setImportError(
-            `Import failed: Invalid socket port on edge "${srcId}.${srcPortId} -> ${dstId}.${dstPortId}".`,
-          )
+          `Import failed: Edge "${String(rawEdge.id ?? i)}" references a missing node ("${srcId}" → "${dstId}").`,
+        )
+        return
+      }
+      const srcPort = NODE_CATALOG[srcNode.kind].outputs.find((p) => p.id === srcPortId)
+      const dstPort = NODE_CATALOG[dstNode.kind].inputs.find((p) => p.id === dstPortId)
+      if (!srcPort || !dstPort) {
+        setImportError(
+          `Import failed: Invalid socket port on edge "${srcId}.${srcPortId} → ${dstId}.${dstPortId}".`,
+        )
           return
         }
         importedEdges.push({
@@ -839,6 +1076,10 @@ export function NodeBuilder() {
         })
       }
 
+      userInteractedRef.current = false
+      markNodeUserEdited()
+      setIsCodeDirty(false)
+      setCodeErrors([])
       setGraph({
         version: 1,
         templateId:
@@ -850,18 +1091,26 @@ export function NodeBuilder() {
       })
       setSelectedNodeId(null)
       setImportError(null)
-      window.setTimeout(handleFitView, 35)
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(handleFitView)
+      })
     }
     reader.readAsText(file)
   }
 
-  const handleCopyBlueprint = async () => {
-    try {
-      await navigator.clipboard.writeText(evaluation.generatedCode)
-      setCopiedCode(true)
-      window.setTimeout(() => setCopiedCode(false), 2000)
-    } catch {
-      // Ignore sandboxed clipboard error
+  const handleCodeTabKey = (ev: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    if (ev.key === 'Tab') {
+      ev.preventDefault()
+      const el = ev.currentTarget
+      const start = el.selectionStart
+      const end = el.selectionEnd
+      const next = `${codeDraft.slice(0, start)}  ${codeDraft.slice(end)}`
+      setCodeDraft(next)
+      setIsCodeDirty(true)
+      window.requestAnimationFrame(() => {
+        el.selectionStart = start + 2
+        el.selectionEnd = start + 2
+      })
     }
   }
 
@@ -905,6 +1154,10 @@ export function NodeBuilder() {
   }
 
   const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes])
+  const codeLines = useMemo(() => codeDraft.split('\n'), [codeDraft])
+  const expectedCalTemplateId = mapCaliberToNodeTemplateId(activeCaliberId)
+  const activeCalMeta = findCaliber(activeCaliberId)
+  const differsFromActiveCaliber = graph.templateId !== expectedCalTemplateId
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--wl-bg)]">
@@ -975,7 +1228,17 @@ export function NodeBuilder() {
 
           <span className="mx-0.5 hidden h-4 w-px bg-[var(--wl-border)] sm:inline-block" />
 
-          <div className="flex max-w-[46vw] items-center gap-1 overflow-x-auto">
+          <div className="no-scrollbar flex max-w-[44vw] items-center gap-1 overflow-x-auto pr-2">
+            {differsFromActiveCaliber && (
+              <button
+                type="button"
+                onClick={handleLoadActiveCaliberTemplate}
+                title={`Load starter node graph matching active Learn/Assembly calibre (${activeCalMeta.shortName})`}
+                className="wl-tab-pill whitespace-nowrap rounded-md border border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/15 px-2 py-1 text-[10px] font-semibold text-[var(--wl-accent-text)] hover:brightness-105"
+              >
+                Load {activeCalMeta.shortName} Template
+              </button>
+            )}
             {NODE_STARTER_TEMPLATES.map((tpl) => {
               const active = graph.templateId === tpl.id
               return (
@@ -983,7 +1246,7 @@ export function NodeBuilder() {
                   key={tpl.id}
                   type="button"
                   onClick={() => handleLoadTemplate(tpl.id)}
-                  className={`whitespace-nowrap rounded-md border px-2 py-1 text-[10px] font-medium transition ${
+                  className={`wl-tab-pill whitespace-nowrap rounded-md border px-2 py-1 text-[10px] font-medium ${
                     active
                       ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)] font-semibold'
                       : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
@@ -996,40 +1259,46 @@ export function NodeBuilder() {
           </div>
         </div>
 
-        {/* Center/Right: Layout, Mobile Graph/Cards, Zoom, Blueprint, JSON & Send to Test Lab */}
+        {/* Center/Right: Layout, Mobile Graph/Cards, Zoom, Code, JSON & Send to Test Lab */}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <div className="inline-flex rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5 lg:hidden">
-            {(['graph', 'cards'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMobileStageMode(m)}
-                className={`rounded px-2 py-0.5 font-medium capitalize transition ${
-                  mobileStageMode === m
-                    ? 'bg-[var(--wl-accent-tech)] font-semibold text-[#121417]'
-                    : 'text-[var(--wl-text-muted)]'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+          {showNodesPane && (
+            <div className="inline-flex rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5 lg:hidden">
+              {([['graph', 'Graph'], ['cards', 'Card Stack']] as const).map(([m, lbl]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMobileStageMode(m)}
+                  className={`wl-tab-pill rounded px-2 py-0.5 font-medium ${
+                    mobileStageMode === m
+                      ? 'bg-[var(--wl-accent-tech)] font-semibold text-white'
+                      : 'text-[var(--wl-text-muted)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="inline-flex rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5">
             {(
               [
-                ['split', 'Split'],
-                ['focus_nodes', 'Focus Nodes'],
-                ['focus_3d', 'Focus 3D'],
-              ] as Array<[LayoutMode, string]>
+                ['nodes_3d', `Nodes + ${viewDim}`],
+                ['code_3d', `Code + ${viewDim}`],
+                ['nodes_code', 'Nodes + Code'],
+                ['focus_3d', `${viewDim} Focus`],
+              ] as Array<[MovementViewMode, string]>
             ).map(([m, label]) => (
               <button
                 key={m}
                 type="button"
-                onClick={() => setLayoutMode(m)}
-                className={`rounded px-2 py-0.5 font-medium transition ${
-                  layoutMode === m
-                    ? 'bg-[var(--wl-accent)] font-semibold text-[#121417]'
+                onClick={() => {
+                  userInteractedRef.current = false
+                  setViewMode(m)
+                }}
+                className={`wl-tab-pill rounded px-2 py-0.5 font-medium ${
+                  viewMode === m
+                    ? 'bg-[var(--wl-accent)] font-semibold text-[#111317]'
                     : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -1038,51 +1307,67 @@ export function NodeBuilder() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={handleAutoArrange}
-            title="Auto-Arrange left to right"
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]"
-          >
-            <Wand2 className="h-3 w-3 text-[var(--wl-accent-tech)]" />
-            <span className="hidden sm:inline">Auto-Arrange</span>
-          </button>
+          {showNodesPane && mobileStageMode === 'graph' && (
+            <>
+              <button
+                type="button"
+                onClick={handleAutoArrange}
+                title="Auto-Arrange left to right"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]"
+              >
+                <Wand2 className="h-3 w-3 text-[var(--wl-accent-tech)]" />
+                <span className="hidden xl:inline">Arrange</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleFitView}
-            title="Fit all nodes in view"
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]"
-          >
-            <Maximize2 className="h-3 w-3" />
-            <span className="hidden md:inline">Fit View</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => {
+                  userInteractedRef.current = false
+                  handleFitView()
+                }}
+                title="Fit all nodes in view"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent-tech)]"
+              >
+                <Maximize2 className="h-3 w-3" />
+                <span className="hidden md:inline">Fit View</span>
+              </button>
 
-          <div className="hidden items-center rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] sm:inline-flex">
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.45, Number((z - 0.1).toFixed(2))))}
-              className="px-1.5 py-1 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
-              aria-label="Zoom out"
-            >
-              <ZoomOut className="h-3 w-3" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom(1)}
-              className="px-1.5 py-1 font-mono text-[10px] text-[var(--wl-text)]"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))}
-              className="px-1.5 py-1 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
-              aria-label="Zoom in"
-            >
-              <ZoomIn className="h-3 w-3" />
-            </button>
-          </div>
+              <div className="hidden items-center rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] sm:inline-flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    userInteractedRef.current = true
+                    setZoom((z) => Math.max(0.36, Number((z - 0.1).toFixed(2))))
+                  }}
+                  className="px-1.5 py-1 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+                  aria-label="Zoom out"
+                >
+                  <ZoomOut className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    userInteractedRef.current = true
+                    setZoom(1)
+                  }}
+                  className="px-1.5 py-1 font-mono text-[10px] text-[var(--wl-text)]"
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    userInteractedRef.current = true
+                    setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))
+                  }}
+                  className="px-1.5 py-1 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+                  aria-label="Zoom in"
+                >
+                  <ZoomIn className="h-3 w-3" />
+                </button>
+              </div>
+            </>
+          )}
 
           <button
             type="button"
@@ -1091,26 +1376,13 @@ export function NodeBuilder() {
             className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-accent-tech)]/45 bg-[var(--wl-accent-tech)]/12 px-2 py-1 font-medium text-[var(--wl-accent-tech)] transition hover:brightness-110"
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Node Guide</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setBlueprintOpen((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-medium transition ${
-              blueprintOpen
-                ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)]'
-                : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text)]'
-            }`}
-          >
-            <Code2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Blueprint</span>
+            <span className="hidden xl:inline">Node Guide</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportGraphJson}
-            title="Export node graph recipe JSON"
+            title="Export node graph recipe .json"
             className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent)]"
           >
             <Download className="h-3 w-3" />
@@ -1119,7 +1391,7 @@ export function NodeBuilder() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Import node graph recipe JSON"
+            title="Import MovementRecipeSpec or { nodes, edges } .json"
             className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)] hover:border-[var(--wl-accent)]"
           >
             <Upload className="h-3 w-3" />
@@ -1155,7 +1427,7 @@ export function NodeBuilder() {
       {/* Main Split Workspace */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Left/Top: Dot-Grid Blender-Style Node Graph Canvas (or Mobile Card Stack) */}
-        {layoutMode !== 'focus_3d' && (
+        {showNodesPane && (
           <div
             ref={canvasBoardRef}
             onPointerDown={mobileStageMode === 'cards' ? undefined : handleBoardPointerDown}
@@ -1176,7 +1448,7 @@ export function NodeBuilder() {
               mobileStageMode === 'cards'
                 ? 'wl-scroll-pane overflow-y-auto p-3'
                 : 'wl-touch-stage overflow-hidden'
-            } ${layoutMode === 'focus_nodes' ? 'flex-1' : 'flex-[58]'}`}
+            } ${viewMode === 'nodes_code' ? 'flex-1 lg:flex-[52]' : 'flex-[58]'}`}
           >
             {/* Transformed World Space (or Vertical Mobile Card Stack) */}
             <div
@@ -1321,6 +1593,7 @@ export function NodeBuilder() {
                 return (
                   <div
                     key={node.id}
+                    data-node-id={node.id}
                     style={
                       mobileStageMode === 'cards'
                         ? undefined
@@ -1637,7 +1910,7 @@ export function NodeBuilder() {
                                 >
                                   <option value="stamped">Style: Stamped Ribbed</option>
                                   <option value="skeleton_22k">Style: Skeleton 22k</option>
-                                  <option value="offcenter_guilloche">Style: Off-Center Guilloché</option>
+                                  <option value="offcenter_guilloche">Style: Off-Centre Guilloché</option>
                                 </select>
                                 <select
                                   value={cfg.reversingType}
@@ -2041,7 +2314,7 @@ export function NodeBuilder() {
                                     }
                                     className="accent-[var(--wl-accent)]"
                                   />
-                                  Center Seconds Hand
+                                  Centre Seconds Hand
                                 </label>
                               </>
                             )
@@ -2146,7 +2419,7 @@ export function NodeBuilder() {
               </div>
             )}
 
-            {/* Top-Left Socket Color Legend */}
+            {/* Top-Left Socket Colour Legend */}
             <div className="pointer-events-auto absolute top-2.5 left-2.5 hidden flex-wrap gap-1.5 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/88 px-2 py-1 text-[9.5px] backdrop-blur xl:flex">
               {Object.values(SOCKET_META).map((s) => (
                 <span key={s.type} className="inline-flex items-center gap-1 text-[var(--wl-text-muted)]">
@@ -2238,11 +2511,145 @@ export function NodeBuilder() {
           </div>
         )}
 
-        {/* Right/Bottom: Live Synchronized 3D Watch/Movement Preview */}
-        {layoutMode !== 'focus_nodes' && (
+        {/* Declarative Editable Movement Code Editor (Two-Way Synced) */}
+        {showCodePane && (
+          <div
+            className={`flex min-h-[300px] flex-col border-t border-[var(--wl-border)] bg-[var(--wl-surface)] lg:border-t-0 ${
+              showNodesPane ? 'lg:border-l lg:flex-[48]' : 'lg:flex-[56]'
+            }`}
+          >
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-2 text-xs">
+              <div className="flex items-center gap-2">
+                <Code2 className="h-3.5 w-3.5 text-[var(--wl-accent-tech)]" />
+                <span className="font-bold text-[var(--wl-text)]">Movement Recipe JSON</span>
+                {codeErrors.length > 0 ? (
+                  <span className="rounded bg-[#E75B55]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#E75B55]">
+                    {codeErrors.length} Schema Error
+                  </span>
+                ) : (
+                  <span className="rounded bg-[#10B981]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#10B981]">
+                    Synced Two-Way
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      setCodeDraft(JSON.stringify(JSON.parse(codeDraft), null, 2))
+                    } catch {
+                      // Leave draft untouched on syntax error
+                    }
+                  }}
+                  className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-1 font-medium hover:border-[var(--wl-accent-tech)]"
+                >
+                  Format
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(codeDraft)
+                      setCopiedCode(true)
+                      window.setTimeout(() => setCopiedCode(false), 1800)
+                    } catch {
+                      // Ignore sandboxed clipboard error
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-1 font-medium"
+                >
+                  {copiedCode ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
+                  {copiedCode ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCodeDraft(serializeMovementRecipeCode(graph))
+                    setCodeErrors([])
+                    setIsCodeDirty(false)
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] px-2 py-1 font-medium"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => tryApplyRecipeCode(codeDraft, true)}
+                  className="rounded bg-[var(--wl-accent)] px-2.5 py-1 font-bold text-[#111317] hover:brightness-105"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+
+            {codeErrors.length > 0 && (
+              <div className="shrink-0 space-y-1 border-b border-[#E75B55]/40 bg-[#E75B55]/10 px-3 py-2 text-[11px] text-[#E75B55]">
+                {codeErrors.map((e) => (
+                  <div key={e.id}>
+                    <strong>{e.title}:</strong> {e.detail}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[var(--wl-bg)] font-mono text-[16px] leading-[1.5] md:text-[12px] md:leading-[1.55]">
+              <div
+                ref={codeGutterRef}
+                aria-hidden="true"
+                className="select-none overflow-hidden border-r border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2.5 py-3 text-right text-[16px] leading-[1.5] md:text-[12px] md:leading-[1.55] text-[var(--wl-text-muted)]"
+              >
+                {codeLines.map((_, idx) => (
+                  <div key={idx}>{idx + 1}</div>
+                ))}
+              </div>
+
+              <div className="relative min-w-0 flex-1 overflow-hidden">
+                <pre
+                  ref={codeHighlightRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 m-0 overflow-hidden whitespace-pre p-3 font-mono text-[16px] leading-[1.5] md:text-[12px] md:leading-[1.55]"
+                >
+                  {codeLines.map((line, idx) => (
+                    <div key={idx}>{highlightMovementJsonLine(line, idx, theme === 'dark')}</div>
+                  ))}
+                </pre>
+
+                <textarea
+                  ref={codeTextareaRef}
+                  value={codeDraft}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  onKeyDown={handleCodeTabKey}
+                  onScroll={(ev) => {
+                    if (codeHighlightRef.current) {
+                      codeHighlightRef.current.scrollTop = ev.currentTarget.scrollTop
+                      codeHighlightRef.current.scrollLeft = ev.currentTarget.scrollLeft
+                    }
+                    if (codeGutterRef.current) {
+                      codeGutterRef.current.scrollTop = ev.currentTarget.scrollTop
+                    }
+                  }}
+                  onChange={(ev) => {
+                    setCodeDraft(ev.target.value)
+                    setIsCodeDirty(true)
+                  }}
+                  className="wl-scroll-pane relative z-10 h-full w-full resize-none overflow-auto bg-transparent p-3 font-mono text-[16px] leading-[1.5] md:text-[12px] md:leading-[1.55] text-transparent caret-[var(--wl-accent)] outline-none selection:bg-[var(--wl-accent-tech)]/25"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Right/Bottom: Live Synchronized 3D/2D Watch/Movement Preview */}
+        {showPreviewPane && (
           <div
             className={`relative flex min-h-[300px] flex-col border-t border-[var(--wl-border)] bg-[var(--wl-bg)] lg:border-t-0 lg:border-l ${
-              layoutMode === 'focus_3d' ? 'flex-1' : 'flex-[42]'
+              viewMode === 'focus_3d' ? 'flex-1' : 'flex-[42]'
             }`}
           >
             {/* Top 3D Preview Floating Controls */}
@@ -2273,6 +2680,11 @@ export function NodeBuilder() {
               </div>
 
               <div className="pointer-events-auto flex items-center gap-1.5">
+                {appliedToast && (
+                  <span className="wl-pop-in rounded-full border border-[#10B981] bg-[var(--wl-surface)]/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#10B981] shadow">
+                    {appliedToast}
+                  </span>
+                )}
                 {previewSpec.hasChrono && (
                   <>
                     <button
@@ -2356,38 +2768,6 @@ export function NodeBuilder() {
                 <span className="text-[var(--wl-accent-tech)]">{metrics.calculatedBeatLabel}</span>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Read-Only Compiled Blueprint Drawer */}
-        {blueprintOpen && (
-          <div className="absolute top-3 right-3 bottom-3 z-30 flex w-80 max-w-[92vw] flex-col rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/95 shadow-2xl backdrop-blur">
-            <div className="flex items-center justify-between border-b border-[var(--wl-border)] px-3 py-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wl-text)]">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--wl-accent-tech)]" />
-                Compiled Blueprint (Read-Only)
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={handleCopyBlueprint}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-0.5 text-[10px] text-[var(--wl-text)] hover:border-[var(--wl-accent)]"
-                >
-                  {copiedCode ? <Check className="h-3 w-3 text-[#10B981]" /> : <Copy className="h-3 w-3" />}
-                  {copiedCode ? 'Copied' : 'Copy'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBlueprintOpen(false)}
-                  className="rounded p-1 text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-            <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[10.5px] leading-relaxed text-[var(--wl-accent-tech)]">
-              {evaluation.generatedCode}
-            </pre>
           </div>
         )}
       </div>

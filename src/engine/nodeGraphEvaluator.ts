@@ -8,19 +8,30 @@
  *   a typed `CustomWatchBlueprint` + read-only declarative DSL/JSON blueprint text.
  */
 
-import { NODE_CATALOG } from '../data/nodeTemplates'
+import { autoArrangeGraph, createNodeInstance, NODE_CATALOG } from '../data/nodeTemplates'
 import {
+  CASE_CATALOG,
+  CASE_FINISH_OPTIONS,
+  DIAL_CATALOG,
   findCase,
   findDial,
   findHandShape,
+  HAND_SHAPE_CATALOG,
+  type CaseCatalogId,
+  type CaseFinishId,
+  type DialFinishId,
+  type DialIndexStyle,
+  type HandShapeId,
   type StrapCatalogId,
 } from '../data/partsCatalog'
 import type { BeatRateVph } from './kinematics'
+import type { HandFinishId } from '../store/watchStore'
 import type {
   ComputedGearStage,
   CustomWatchBlueprint,
   DiagnosticSeverity,
   GraphEvaluationResult,
+  MovementRecipeSpec,
   NodeConfigMap,
   NodeDiagnostic,
   NodeGraphDocument,
@@ -675,7 +686,7 @@ export function evaluateNodeGraph(doc: NodeGraphDocument): GraphEvaluationResult
       : engineType === 'meca_quartz'
         ? '1 Hz + 5 bps Chrono'
         : engineType === 'quartz'
-          ? '32,768 Hz -> 1 Hz'
+          ? '32,768 Hz → 1 Hz'
           : `${beatRateVph.toLocaleString()} vph (${frequencyHz.toFixed(frequencyHz % 1 === 0 ? 0 : 1)} Hz)`
 
   const generatedCode = buildBlueprintCodeText({
@@ -922,7 +933,7 @@ function buildBlueprintCodeText(opts: {
         : 'manual_or_none',
       gearStages: opts.stages.map((s) => ({
         stage: s.index + 1,
-        mesh: `${s.driverTeeth}T -> ${s.pinionTeeth}L`,
+        mesh: `${s.driverTeeth}T → ${s.pinionTeeth}L`,
         ratio: `${s.stageRatio}:1`,
         cumulative: `${s.cumulativeRatio}:1`,
         rpmAt1x: s.rpmAt1x,
@@ -943,4 +954,670 @@ function buildBlueprintCodeText(opts: {
     },
   }
   return JSON.stringify(recipe, null, 2)
+}
+
+const VALID_CASE_IDS = new Set(CASE_CATALOG.map((c) => c.id))
+const VALID_CASE_FINISHES = new Set(CASE_FINISH_OPTIONS.map((f) => f.id))
+const VALID_DIAL_IDS = new Set(DIAL_CATALOG.map((d) => d.id))
+const VALID_INDEX_STYLES = new Set<DialIndexStyle>(['baton', 'roman', 'arabic', 'sterile'])
+const VALID_HAND_SHAPES = new Set(HAND_SHAPE_CATALOG.map((h) => h.id))
+const VALID_HAND_FINISHES = new Set<HandFinishId>([
+  'rhodium_lume',
+  'blued_steel',
+  'gilt_gold',
+  'coral_tip',
+  'rose_gold',
+  'obsidian_lume',
+])
+const VALID_BEAT_RATES = new Set([18000, 21600, 25200, 28800])
+
+/**
+ * Extracts a concise, bidirectional `MovementRecipeSpec` directly from a live `NodeGraphDocument`.
+ */
+export function extractMovementRecipeSpec(doc: NodeGraphDocument): MovementRecipeSpec {
+  const byKind = <K extends NodeKind>(k: K) =>
+    doc.nodes.filter((n): n is WatchNode<K> => n.kind === k)
+
+  const outNode = byKind('watch_output')[0]
+  const rotorNode = byKind('winding_rotor')[0]
+  const barrelNode = byKind('mainspring_barrel')[0]
+  const batteryNode = byKind('coin_battery')[0]
+  const gearNodes = byKind('gear_stage')
+  const chronoNode = byKind('hybrid_chrono_deck')[0]
+  const escNode = byKind('mechanical_escapement')[0]
+  const balNode = byKind('balance_hairspring')[0]
+  const tourbNode = byKind('orbital_tourbillon_cage')[0]
+  const emNode = byKind('em_glide_regulator')[0]
+  const qtzNode = byKind('quartz_ic_stepper')[0]
+  const caseNode = byKind('case_silhouette')[0]
+  const dialNode = byKind('dial_and_hands')[0]
+
+  const isQuartz = Boolean(qtzNode || (batteryNode && !barrelNode))
+  const isEMGlide = Boolean(emNode)
+
+  const power: MovementRecipeSpec['power'] = isQuartz
+    ? {
+        kind: 'battery',
+        chemistry: batteryNode?.config.chemistry ?? 'silver_oxide',
+        lifeYears: batteryNode?.config.lifeYears === 3 ? 3 : 5,
+      }
+    : {
+        kind: 'mainspring',
+        count: barrelNode?.config.count ?? 1,
+        reserveHours: barrelNode?.config.reserveHours ?? 41,
+        barrelDiameterMm: barrelNode?.config.barrelDiameterMm ?? 10.8,
+        finish: barrelNode?.config.finish ?? 'steel',
+      }
+
+  const regulator: MovementRecipeSpec['regulator'] = isEMGlide
+    ? {
+        kind: 'em_glide',
+        brakeMode: emNode?.config.brakeMode ?? 'silent_0db',
+        glideSpeedRps: emNode?.config.glideSpeedRps ?? 8,
+      }
+    : isQuartz
+      ? {
+          kind: 'quartz_ic',
+          crystalHz: qtzNode?.config.crystalHz ?? 32768,
+          stepMode: qtzNode?.config.stepMode ?? (chronoNode ? '5bps_chrono' : '1hz_deadbeat'),
+        }
+      : {
+          kind: 'mechanical',
+          escapementType: escNode?.config.escapementType ?? 'lever_15t',
+          bridgeColor: escNode?.config.bridgeColor ?? 'rhodium',
+          beatRateVph: balNode?.config.beatRateVph ?? 21600,
+          hairspring: balNode?.config.hairspring ?? 'flat_steel',
+          balanceBridge: balNode?.config.bridge ?? 'single_cock',
+          tourbillon: tourbNode
+            ? {
+                cagePeriodSec: tourbNode.config.cagePeriodSec,
+                satellites: tourbNode.config.carrySatellites,
+              }
+            : null,
+        }
+
+  return {
+    version: 1,
+    name: outNode?.config.label ?? 'Custom CB Build',
+    template: doc.templateId || 'custom',
+    winding: isQuartz
+      ? null
+      : rotorNode
+        ? {
+            type: 'automatic',
+            rotorStyle: rotorNode.config.style,
+            reversingType: rotorNode.config.reversingType,
+          }
+        : { type: 'manual' },
+    power,
+    gearStages: gearNodes.map((g) => ({
+      driverTeeth: g.config.driverTeeth,
+      pinionTeeth: g.config.pinionTeeth,
+      material: g.config.material,
+    })),
+    chronoDeck: chronoNode
+      ? {
+          pushers: chronoNode.config.pushers,
+          subCounters: chronoNode.config.subCounters,
+        }
+      : null,
+    regulator,
+    case: {
+      caseId: caseNode?.config.caseId ?? 'case_field_40',
+      finish: caseNode?.config.finish ?? 'silver_brushed',
+    },
+    dialHands: {
+      dialId: dialNode?.config.dialId ?? 'sunburst_blue',
+      indexStyle: dialNode?.config.indexStyle ?? 'baton',
+      handShape: dialNode?.config.handShape ?? 'sword',
+      handFinish: dialNode?.config.handFinish ?? 'rhodium_lume',
+      showSecondsHand: dialNode?.config.showSecondsHand ?? true,
+    },
+  }
+}
+
+export function serializeMovementRecipeCode(doc: NodeGraphDocument): string {
+  return JSON.stringify(extractMovementRecipeSpec(doc), null, 2)
+}
+
+/**
+ * Validates raw parsed JSON into a strongly typed `MovementRecipeSpec` with pinpointed field diagnostics.
+ */
+export function validateMovementRecipeSpec(raw: unknown): {
+  spec: MovementRecipeSpec | null
+  diagnostics: NodeDiagnostic[]
+} {
+  const diags: NodeDiagnostic[] = []
+  const err = (field: string, detail: string) => {
+    diags.push({
+      id: `recipe_${field}_${diags.length}`,
+      severity: 'error',
+      title: field,
+      detail: `${field}: ${detail}`,
+    })
+  }
+
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    err('root', 'Expected a JSON MovementRecipeSpec object.')
+    return { spec: null, diagnostics: diags }
+  }
+  const obj = raw as Record<string, unknown>
+
+  const name =
+    typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim().slice(0, 48) : 'Custom CB Build'
+  const template =
+    typeof obj.template === 'string' && obj.template.trim() ? obj.template.trim() : 'custom_code'
+
+  // Validate Power
+  let power: MovementRecipeSpec['power'] = {
+    kind: 'mainspring',
+    count: 1,
+    reserveHours: 41,
+    barrelDiameterMm: 10.8,
+    finish: 'steel',
+  }
+  if (!obj.power || typeof obj.power !== 'object') {
+    err('power', 'Missing required "power" block ("mainspring" or "battery").')
+  } else {
+    const p = obj.power as Record<string, unknown>
+    if (p.kind === 'battery') {
+      const life = p.lifeYears
+      if (life !== 3 && life !== 5) {
+        err('power.lifeYears', `${String(life)} invalid — expected 3 or 5 years.`)
+      }
+      power = {
+        kind: 'battery',
+        chemistry: 'silver_oxide',
+        lifeYears: life === 3 ? 3 : 5,
+      }
+    } else if (p.kind === 'mainspring') {
+      const count = p.count
+      const res = Number(p.reserveHours)
+      const dia = Number(p.barrelDiameterMm)
+      const fin = p.finish
+      if (count !== 1 && count !== 2) {
+        err('power.count', `${String(count)} invalid — expected 1 or 2 barrels.`)
+      }
+      if (!Number.isFinite(res) || res < 24 || res > 200) {
+        err('power.reserveHours', `${String(p.reserveHours)} out of valid range (24–200 h).`)
+      }
+      if (!Number.isFinite(dia) || dia < 8.0 || dia > 15.0) {
+        err('power.barrelDiameterMm', `${String(p.barrelDiameterMm)} out of valid range (8.0–15.0 mm).`)
+      }
+      if (fin !== 'steel' && fin !== 'rose_gold' && fin !== 'brass') {
+        err('power.finish', `"${String(fin)}" invalid — expected "steel", "rose_gold", or "brass".`)
+      }
+      power = {
+        kind: 'mainspring',
+        count: count === 2 ? 2 : 1,
+        reserveHours: Number.isFinite(res) ? res : 41,
+        barrelDiameterMm: Number.isFinite(dia) ? dia : 10.8,
+        finish: fin === 'rose_gold' ? 'rose_gold' : fin === 'brass' ? 'brass' : 'steel',
+      }
+    } else {
+      err('power.kind', `"${String(p.kind)}" invalid — expected "mainspring" or "battery".`)
+    }
+  }
+
+  // Validate Gear Stages
+  const gearStages: MovementRecipeSpec['gearStages'] = []
+  if (!Array.isArray(obj.gearStages)) {
+    err('gearStages', 'Expected an array of gear stages (0–4 entries).')
+  } else {
+    if (obj.gearStages.length > 4) {
+      err('gearStages', `${obj.gearStages.length} stages exceeds maximum of 4 gear stages.`)
+    }
+    obj.gearStages.slice(0, 4).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') {
+        err(`gearStages[${idx}]`, 'Expected { driverTeeth, pinionTeeth, material }.')
+        return
+      }
+      const g = item as Record<string, unknown>
+      const driver = Number(g.driverTeeth)
+      const pinion = Number(g.pinionTeeth)
+      const mat = g.material
+      if (!Number.isFinite(driver) || driver < 24 || driver > 96) {
+        err(
+          `gearStages[${idx}].driverTeeth`,
+          driver > 96
+            ? `${driver} exceeds max 96`
+            : `${String(g.driverTeeth)} out of valid range (24–96)`,
+        )
+      }
+      if (!Number.isFinite(pinion) || pinion < 6 || pinion > 16) {
+        err(
+          `gearStages[${idx}].pinionTeeth`,
+          pinion > 16
+            ? `${pinion} exceeds max 16`
+            : `${String(g.pinionTeeth)} out of valid range (6–16)`,
+        )
+      }
+      if (mat !== 'brass' && mat !== 'steel' && mat !== 'rose_gold') {
+        err(
+          `gearStages[${idx}].material`,
+          `"${String(mat)}" invalid — expected "brass", "steel", or "rose_gold".`,
+        )
+      }
+      gearStages.push({
+        driverTeeth: Math.round(Number.isFinite(driver) ? driver : 72),
+        pinionTeeth: Math.round(Number.isFinite(pinion) ? pinion : 12),
+        material: mat === 'steel' || mat === 'rose_gold' ? mat : 'brass',
+      })
+    })
+  }
+
+  // Validate Winding & Chrono
+  let winding: MovementRecipeSpec['winding'] = null
+  if (obj.winding && typeof obj.winding === 'object') {
+    const w = obj.winding as Record<string, unknown>
+    if (w.type === 'automatic') {
+      const style =
+        w.rotorStyle === 'skeleton_22k' || w.rotorStyle === 'offcenter_guilloche'
+          ? w.rotorStyle
+          : 'stamped'
+      const rev = w.reversingType === 'red_reversers' ? 'red_reversers' : 'twin_pawl'
+      winding = { type: 'automatic', rotorStyle: style, reversingType: rev }
+    } else if (w.type === 'manual') {
+      winding = { type: 'manual' }
+    } else {
+      err('winding.type', `"${String(w.type)}" invalid — expected "automatic" or "manual".`)
+    }
+  }
+
+  let chronoDeck: MovementRecipeSpec['chronoDeck'] = null
+  if (obj.chronoDeck && typeof obj.chronoDeck === 'object') {
+    const cd = obj.chronoDeck as Record<string, unknown>
+    const sc = cd.subCounters === 2 ? 2 : 3
+    if (cd.subCounters !== 2 && cd.subCounters !== 3) {
+      err('chronoDeck.subCounters', `${String(cd.subCounters)} invalid — expected 2 or 3.`)
+    }
+    chronoDeck = { pushers: 'start_stop_reset', subCounters: sc }
+  }
+
+  // Validate Regulator
+  let regulator: MovementRecipeSpec['regulator'] = {
+    kind: 'mechanical',
+    escapementType: 'lever_15t',
+    bridgeColor: 'rhodium',
+    beatRateVph: 21600,
+    hairspring: 'flat_steel',
+    balanceBridge: 'single_cock',
+    tourbillon: null,
+  }
+  if (!obj.regulator || typeof obj.regulator !== 'object') {
+    err('regulator', 'Missing required "regulator" block.')
+  } else {
+    const r = obj.regulator as Record<string, unknown>
+    if (r.kind === 'em_glide') {
+      const rps = Number(r.glideSpeedRps ?? 8)
+      if (!Number.isFinite(rps) || rps < 4 || rps > 16) {
+        err('regulator.glideSpeedRps', `${String(r.glideSpeedRps)} out of range (4–16 rps).`)
+      }
+      regulator = {
+        kind: 'em_glide',
+        brakeMode: 'silent_0db',
+        glideSpeedRps: Number.isFinite(rps) ? rps : 8,
+      }
+    } else if (r.kind === 'quartz_ic') {
+      const sm = r.stepMode === '5bps_chrono' ? '5bps_chrono' : '1hz_deadbeat'
+      if (r.stepMode !== '1hz_deadbeat' && r.stepMode !== '5bps_chrono') {
+        err('regulator.stepMode', `"${String(r.stepMode)}" invalid — expected "1hz_deadbeat" or "5bps_chrono".`)
+      }
+      regulator = {
+        kind: 'quartz_ic',
+        crystalHz: 32768,
+        stepMode: sm,
+      }
+    } else if (r.kind === 'mechanical') {
+      const esc =
+        r.escapementType === 'dual_impulse_3tier' || r.escapementType === 'hollow_lattice'
+          ? r.escapementType
+          : 'lever_15t'
+      if (
+        r.escapementType !== 'lever_15t' &&
+        r.escapementType !== 'dual_impulse_3tier' &&
+        r.escapementType !== 'hollow_lattice'
+      ) {
+        err('regulator.escapementType', `"${String(r.escapementType)}" is not a supported escapement.`)
+      }
+      const bCol =
+        r.bridgeColor === 'blackened' || r.bridgeColor === 'rose_gold' ? r.bridgeColor : 'rhodium'
+      const vphNum = Number(r.beatRateVph)
+      if (!VALID_BEAT_RATES.has(vphNum)) {
+        err('regulator.beatRateVph', `${String(r.beatRateVph)} invalid — expected 18000, 21600, 25200, or 28800.`)
+      }
+      const hs =
+        r.hairspring === 'black_silicon' || r.hairspring === 'blue_overcoil'
+          ? r.hairspring
+          : 'flat_steel'
+      const bb = r.balanceBridge === 'full_traversing' ? 'full_traversing' : 'single_cock'
+      let tourb: { cagePeriodSec: 60 | 120; satellites: boolean } | null = null
+      if (r.tourbillon && typeof r.tourbillon === 'object') {
+        const t = r.tourbillon as Record<string, unknown>
+        const cp = Number(t.cagePeriodSec ?? 60)
+        if (cp !== 60 && cp !== 120) {
+          err('regulator.tourbillon.cagePeriodSec', `${String(t.cagePeriodSec)} invalid — expected 60 or 120 s.`)
+        }
+        tourb = { cagePeriodSec: cp === 120 ? 120 : 60, satellites: Boolean(t.satellites) }
+      }
+      regulator = {
+        kind: 'mechanical',
+        escapementType: esc,
+        bridgeColor: bCol,
+        beatRateVph: (VALID_BEAT_RATES.has(vphNum) ? vphNum : 21600) as BeatRateVph | 18000,
+        hairspring: hs,
+        balanceBridge: bb,
+        tourbillon: tourb,
+      }
+    } else {
+      err('regulator.kind', `"${String(r.kind)}" invalid — expected "mechanical", "em_glide", or "quartz_ic".`)
+    }
+  }
+
+  // Validate Case & Dial/Hands
+  let caseId: CaseCatalogId = 'case_field_40'
+  let caseFinish: CaseFinishId = 'silver_brushed'
+  if (obj.case && typeof obj.case === 'object') {
+    const c = obj.case as Record<string, unknown>
+    if (typeof c.caseId === 'string' && VALID_CASE_IDS.has(c.caseId as CaseCatalogId)) {
+      caseId = c.caseId as CaseCatalogId
+    } else {
+      err('case.caseId', `"${String(c.caseId)}" is not a recognised CalibreBench caseId.`)
+    }
+    if (typeof c.finish === 'string' && VALID_CASE_FINISHES.has(c.finish as CaseFinishId)) {
+      caseFinish = c.finish as CaseFinishId
+    } else {
+      err('case.finish', `"${String(c.finish)}" is not a recognised metal finish.`)
+    }
+  } else {
+    err('case', 'Missing required "case" object.')
+  }
+
+  let dialHands: MovementRecipeSpec['dialHands'] = {
+    dialId: 'sunburst_blue',
+    indexStyle: 'baton',
+    handShape: 'sword',
+    handFinish: 'rhodium_lume',
+    showSecondsHand: true,
+  }
+  if (obj.dialHands && typeof obj.dialHands === 'object') {
+    const dh = obj.dialHands as Record<string, unknown>
+    const dId = typeof dh.dialId === 'string' && VALID_DIAL_IDS.has(dh.dialId as DialFinishId)
+      ? (dh.dialId as DialFinishId)
+      : 'sunburst_blue'
+    if (typeof dh.dialId !== 'string' || !VALID_DIAL_IDS.has(dh.dialId as DialFinishId)) {
+      err('dialHands.dialId', `"${String(dh.dialId)}" is not a recognised dialId.`)
+    }
+    const iStyle = VALID_INDEX_STYLES.has(dh.indexStyle as DialIndexStyle)
+      ? (dh.indexStyle as DialIndexStyle)
+      : 'baton'
+    const hShape = typeof dh.handShape === 'string' && VALID_HAND_SHAPES.has(dh.handShape as HandShapeId)
+      ? (dh.handShape as HandShapeId)
+      : 'sword'
+    const hFin = typeof dh.handFinish === 'string' && VALID_HAND_FINISHES.has(dh.handFinish as HandFinishId)
+      ? (dh.handFinish as HandFinishId)
+      : 'rhodium_lume'
+    dialHands = {
+      dialId: dId,
+      indexStyle: iStyle,
+      handShape: hShape,
+      handFinish: hFin,
+      showSecondsHand: dh.showSecondsHand !== false,
+    }
+  } else {
+    err('dialHands', 'Missing required "dialHands" object.')
+  }
+
+  if (diags.length > 0) {
+    return { spec: null, diagnostics: diags }
+  }
+
+  return {
+    spec: {
+      version: 1,
+      name,
+      template,
+      winding,
+      power,
+      gearStages,
+      chronoDeck,
+      regulator,
+      case: { caseId, finish: caseFinish },
+      dialHands,
+    },
+    diagnostics: [],
+  }
+}
+
+/**
+ * Rebuilds/updates a full `NodeGraphDocument` from a validated `MovementRecipeSpec`.
+ * Preserves positions whenever topology is unchanged; auto-arranges cleanly otherwise.
+ */
+export function applyMovementRecipeToGraph(
+  recipe: MovementRecipeSpec,
+  currentDoc?: NodeGraphDocument,
+): NodeGraphDocument {
+  const nodes: WatchNode[] = []
+  const edges: WatchEdge[] = []
+  const edge = (sId: string, sp: string, dId: string, dp: string) => {
+    edges.push({
+      id: `edge_${sId}_${sp}__${dId}_${dp}`,
+      sourceNodeId: sId,
+      sourcePortId: sp,
+      targetNodeId: dId,
+      targetPortId: dp,
+    })
+  }
+
+  const outNode = createNodeInstance('watch_output', { x: 1480, y: 150 }, { label: recipe.name }, 'out_1')
+  const caseNode = createNodeInstance(
+    'case_silhouette',
+    { x: 640, y: 310 },
+    { caseId: recipe.case.caseId, finish: recipe.case.finish },
+    'case_1',
+  )
+  const dialNode = createNodeInstance(
+    'dial_and_hands',
+    { x: 960, y: 310 },
+    {
+      dialId: recipe.dialHands.dialId,
+      indexStyle: recipe.dialHands.indexStyle,
+      handShape: recipe.dialHands.handShape,
+      handFinish: recipe.dialHands.handFinish,
+      showSecondsHand: recipe.dialHands.showSecondsHand,
+    },
+    'dial_1',
+  )
+  edge('case_1', 'exteriorOut', 'out_1', 'caseIn')
+  edge('dial_1', 'exteriorOut', 'out_1', 'dialIn')
+
+  let powerOutNodeId = ''
+  let powerOutPortId = ''
+
+  if (recipe.power.kind === 'battery') {
+    const bat = createNodeInstance(
+      'coin_battery',
+      { x: 40, y: 40 },
+      { chemistry: recipe.power.chemistry, lifeYears: recipe.power.lifeYears },
+      'bat_1',
+    )
+    nodes.push(bat)
+    powerOutNodeId = 'bat_1'
+    powerOutPortId = 'electricOut'
+  } else {
+    if (recipe.winding?.type === 'automatic') {
+      const rot = createNodeInstance(
+        'winding_rotor',
+        { x: 40, y: 40 },
+        {
+          style: recipe.winding.rotorStyle ?? 'stamped',
+          reversingType: recipe.winding.reversingType ?? 'twin_pawl',
+        },
+        'rotor_1',
+      )
+      nodes.push(rot)
+      edge('rotor_1', 'windOut', 'barrel_1', 'windIn')
+    }
+    const bar = createNodeInstance(
+      'mainspring_barrel',
+      { x: 320, y: 40 },
+      {
+        count: recipe.power.count,
+        reserveHours: recipe.power.reserveHours,
+        barrelDiameterMm: recipe.power.barrelDiameterMm,
+        finish: recipe.power.finish,
+      },
+      'barrel_1',
+    )
+    nodes.push(bar)
+    powerOutNodeId = 'barrel_1'
+    powerOutPortId = 'torqueOut'
+  }
+
+  let trainEndNodeId = powerOutNodeId
+  let trainEndPortId = powerOutPortId
+
+  // If battery + gear stages + chronoDeck, stages drive chronoDeck while battery feeds quartz_ic + chronoDeck
+  const stagesForMainTimebase = recipe.power.kind === 'mainspring'
+  if (stagesForMainTimebase) {
+    recipe.gearStages.forEach((st, idx) => {
+      const gid = `gear_${idx + 1}`
+      nodes.push(
+        createNodeInstance(
+          'gear_stage',
+          { x: 600 + idx * 270, y: 30 },
+          { driverTeeth: st.driverTeeth, pinionTeeth: st.pinionTeeth, material: st.material },
+          gid,
+        ),
+      )
+      edge(trainEndNodeId, trainEndPortId, gid, 'driveIn')
+      trainEndNodeId = gid
+      trainEndPortId = 'driveOut'
+    })
+  } else {
+    // Electronic power: still build gear stages if present (for hybrid chrono deck!)
+    recipe.gearStages.forEach((st, idx) => {
+      const gid = `gear_${idx + 1}`
+      nodes.push(
+        createNodeInstance(
+          'gear_stage',
+          { x: 340 + idx * 270, y: 210 },
+          { driverTeeth: st.driverTeeth, pinionTeeth: st.pinionTeeth, material: st.material },
+          gid,
+        ),
+      )
+      if (idx > 0) {
+        edge(`gear_${idx}`, 'driveOut', gid, 'driveIn')
+      }
+    })
+  }
+
+  if (recipe.chronoDeck) {
+    const chr = createNodeInstance(
+      'hybrid_chrono_deck',
+      { x: 660, y: 210 },
+      { pushers: recipe.chronoDeck.pushers, subCounters: recipe.chronoDeck.subCounters },
+      'chr_1',
+    )
+    nodes.push(chr)
+    if (recipe.power.kind === 'battery') {
+      edge('bat_1', 'electricOut', 'chr_1', 'powerIn')
+    }
+    if (recipe.gearStages.length > 0) {
+      edge(`gear_${recipe.gearStages.length}`, 'driveOut', 'chr_1', 'trainIn')
+    }
+    edge('chr_1', 'chronoOut', 'out_1', 'chronoIn')
+  }
+
+  if (recipe.regulator.kind === 'quartz_ic') {
+    const qtz = createNodeInstance(
+      'quartz_ic_stepper',
+      { x: 340, y: 30 },
+      { crystalHz: 32768, stepMode: recipe.regulator.stepMode },
+      'qtz_1',
+    )
+    nodes.push(qtz)
+    if (recipe.power.kind === 'battery') {
+      edge('bat_1', 'electricOut', 'qtz_1', 'electricIn')
+    }
+    edge('qtz_1', 'timebaseOut', 'out_1', 'timebaseIn')
+  } else if (recipe.regulator.kind === 'em_glide') {
+    const em = createNodeInstance(
+      'em_glide_regulator',
+      { x: 1020, y: 30 },
+      { brakeMode: 'silent_0db', glideSpeedRps: recipe.regulator.glideSpeedRps },
+      'em_1',
+    )
+    nodes.push(em)
+    edge(trainEndNodeId, trainEndPortId, 'em_1', 'trainIn')
+    edge('em_1', 'timebaseOut', 'out_1', 'timebaseIn')
+  } else {
+    const esc = createNodeInstance(
+      'mechanical_escapement',
+      { x: 1040, y: 30 },
+      {
+        escapementType: recipe.regulator.escapementType,
+        bridgeColor: recipe.regulator.bridgeColor,
+      },
+      'esc_1',
+    )
+    const bal = createNodeInstance(
+      'balance_hairspring',
+      { x: 1320, y: 30 },
+      {
+        beatRateVph: recipe.regulator.beatRateVph,
+        hairspring: recipe.regulator.hairspring,
+        bridge: recipe.regulator.balanceBridge,
+      },
+      'bal_1',
+    )
+    nodes.push(esc, bal)
+    edge(trainEndNodeId, trainEndPortId, 'esc_1', 'trainIn')
+    edge('esc_1', 'pulseOut', 'bal_1', 'impulseIn')
+    if (recipe.regulator.tourbillon) {
+      const tourb = createNodeInstance(
+        'orbital_tourbillon_cage',
+        { x: 1600, y: 30 },
+        {
+          cagePeriodSec: recipe.regulator.tourbillon.cagePeriodSec,
+          carrySatellites: recipe.regulator.tourbillon.satellites,
+        },
+        'tourb_1',
+      )
+      nodes.push(tourb)
+      edge('bal_1', 'timebaseOut', 'tourb_1', 'timebaseIn')
+      edge('tourb_1', 'timebaseOut', 'out_1', 'timebaseIn')
+    } else {
+      edge('bal_1', 'timebaseOut', 'out_1', 'timebaseIn')
+    }
+  }
+
+  nodes.push(caseNode, dialNode, outNode)
+
+  const oldIds = currentDoc ? currentDoc.nodes.map((n) => n.id).join('|') : ''
+  const newIds = nodes.map((n) => n.id).join('|')
+  const baseDoc: NodeGraphDocument = {
+    version: 1,
+    templateId: recipe.template || currentDoc?.templateId || 'custom',
+    nodes,
+    edges,
+  }
+
+  if (currentDoc && oldIds === newIds) {
+    const prevPosMap = new Map(currentDoc.nodes.map((n) => [n.id, n.position]))
+    const prevColMap = new Map(currentDoc.nodes.map((n) => [n.id, Boolean(n.collapsed)]))
+    return {
+      ...baseDoc,
+      nodes: baseDoc.nodes.map((n) => ({
+        ...n,
+        position: prevPosMap.get(n.id) ?? n.position,
+        collapsed: prevColMap.get(n.id) ?? n.collapsed,
+      })),
+    }
+  }
+
+  return {
+    ...baseDoc,
+    nodes: autoArrangeGraph(baseDoc),
+  }
 }

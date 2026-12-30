@@ -20,6 +20,7 @@ import {
   type CalibreBenchMode,
   type QualityMode,
 } from './store/watchStore'
+import { useIs2DFallback } from './components/WebGLViewportGuard'
 import { initRangeSliderSync } from './utils/sliderSync'
 
 const WatchGuide = lazy(() => import('./components/WatchGuide'))
@@ -43,9 +44,9 @@ const NAV_TABS: Array<{
 
 const QUALITY_ORDER: QualityMode[] = ['auto', 'eco', 'high']
 const QUALITY_LABEL: Record<QualityMode, string> = {
-  auto: 'Auto',
-  eco: 'Eco',
-  high: 'High',
+  auto: 'Perf: Auto',
+  eco: 'Perf: Eco',
+  high: 'Perf: High',
 }
 
 function TabLoadingFallback() {
@@ -71,6 +72,8 @@ export function App() {
   const openGuideSection = useWatchStore((s) => s.openGuideSection)
   const toggleTheme = useWatchStore((s) => s.toggleTheme)
   const setQualityMode = useWatchStore((s) => s.setQualityMode)
+  const is2D = useIs2DFallback()
+  const viewDim = is2D ? '2D' : '3D'
 
   const activeCal = findCaliber(activeCaliberId)
   const headerContextLabel =
@@ -166,11 +169,14 @@ export function App() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
-                className={`wl-tap-target inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
+                onClick={(ev) => {
+                  ev.currentTarget.blur()
+                  setActiveTab(id)
+                }}
+                className={`wl-tab-pill wl-tap-target inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                   active
-                    ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent)] ring-1 ring-[var(--wl-accent)]/50'
-                    : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
+                    ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)] font-semibold'
+                    : 'border-transparent text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -190,11 +196,13 @@ export function App() {
           <button
             type="button"
             onClick={cycleQualityMode}
-            title={`3D Quality Mode: ${QUALITY_LABEL[qualityMode]} (click to cycle Auto / Eco / High)`}
-            aria-label={`Cycle 3D quality mode, current ${QUALITY_LABEL[qualityMode]}`}
+            title={`${viewDim} Render Quality: ${QUALITY_LABEL[qualityMode]} (click to cycle Perf: Auto / Perf: Eco / Perf: High)`}
+            aria-label={`Cycle ${viewDim} performance quality, current ${QUALITY_LABEL[qualityMode]}`}
             className={`wl-tap-target inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
               qualityMode === 'eco'
-                ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-400'
+                ? theme === 'dark'
+                  ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-400'
+                  : 'border-emerald-600/45 bg-emerald-500/12 text-emerald-700'
                 : qualityMode === 'high'
                   ? 'border-[var(--wl-accent-tech)]/45 bg-[var(--wl-accent-tech)]/12 text-[var(--wl-accent-tech)]'
                   : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'

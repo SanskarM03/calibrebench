@@ -69,7 +69,7 @@ import {
   WorkbenchGrounding,
 } from './MovementParts3D'
 import { InfoTip } from './InfoTip'
-import { WebGLViewportGuard } from './WebGLViewportGuard'
+import { useIs2DFallback, WebGLViewportGuard } from './WebGLViewportGuard'
 
 interface SubsystemPreset {
   id: FocusSubsystem
@@ -1794,9 +1794,9 @@ function formatPartTelemetry(
     case 'reserve_diff':
       return 'Tracks ~72h mainspring torque diff'
     default:
-      if (isQuartz) return '32,768 Hz -> 1 Hz (1.55 V Ag₂O)'
+      if (isQuartz) return '32,768 Hz → 1 Hz (1.55 V Ag₂O)'
       if (isHybrid) return '1 Hz Time · 5 bps Chrono'
-      if (isEmGlide) return '8 rps silent EM-Glide · 0 dB'
+      if (isEmGlide) return '8 rev/s (480 rpm) silent EM-Glide · 0 dB'
       return `${pose.frequencyHz} Hz / ${pose.beatsPerSecond} bps`
   }
 }
@@ -1854,6 +1854,9 @@ export function MovementLab() {
   const guideDismissedWelcome = useWatchStore((s) => s.guideDismissedWelcome)
   const dismissGuideWelcome = useWatchStore((s) => s.dismissGuideWelcome)
   const openGuideLesson = useWatchStore((s) => s.openGuideLesson)
+  const is2D = useIs2DFallback()
+  const viewDim = is2D ? '2D' : '3D'
+  const calStripRef = useRef<HTMLDivElement | null>(null)
 
   const activeCal = useMemo(() => findCaliber(activeCaliberId), [activeCaliberId])
 
@@ -1984,7 +1987,7 @@ export function MovementLab() {
           <span className="font-semibold text-[var(--wl-text)]">
             {activeCal.name}
           </span>
-          <span className="rounded bg-[var(--wl-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wl-accent)]">
+          <span className="rounded bg-[var(--wl-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--wl-accent-text)]">
             {activeCal.specName}
           </span>
         </div>
@@ -2009,7 +2012,7 @@ export function MovementLab() {
             aria-label="Toggle mechanical tick audio"
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition ${
               soundEnabled
-                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent-text)]'
                 : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
             }`}
           >
@@ -2123,7 +2126,7 @@ export function MovementLab() {
           </div>
           <div className="rounded border border-[var(--wl-border)] bg-[var(--wl-surface)] p-2 font-mono text-[10px] text-[var(--wl-text)] flex items-center justify-between">
             <span>32,768 Hz Crystal</span>
-            <span className="text-[var(--wl-accent)]">÷2¹⁵</span>
+            <span className="text-[var(--wl-accent-text)]">÷2¹⁵</span>
             <span className="text-[var(--wl-accent-tech)]">1 Hz Stepper Pulse</span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--wl-border)]">
@@ -2152,7 +2155,7 @@ export function MovementLab() {
               className={`rounded-md border px-2 py-1.5 text-[11px] font-semibold transition ${
                 chronoRunning
                   ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400'
-                  : 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                  : 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent-text)]'
               }`}
             >
               2h: {chronoRunning ? 'Stop Chrono' : 'Start Chrono'}
@@ -2238,7 +2241,7 @@ export function MovementLab() {
               onMouseLeave={stopContinuousWind}
               onTouchStart={startContinuousWind}
               onTouchEnd={stopContinuousWind}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--wl-accent)]/60 bg-[var(--wl-accent)]/15 px-2.5 py-1.5 font-medium text-[var(--wl-accent)] transition hover:bg-[var(--wl-accent)]/25 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--wl-accent)]/60 bg-[var(--wl-accent)]/15 px-2.5 py-1.5 font-medium text-[var(--wl-accent-text)] transition hover:bg-[var(--wl-accent)]/25 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Wrench className="h-3.5 w-3.5" />
               Wind Mainspring
@@ -2380,27 +2383,26 @@ export function MovementLab() {
         <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-[10px] text-[var(--wl-text-muted)]">
           <Sparkles className="h-3 w-3" /> Visual & Beat Rate
           <InfoTip termId="vph" />
-          {activeCal.engineType === 'mechanical' && <InfoTip termId="lift_angle" />}
         </span>
 
         <div className="grid grid-cols-2 gap-1">
           <button
             type="button"
             onClick={() => setMaterialMode('educational')}
-            className={`rounded-md border py-1.5 text-[11px] font-medium transition ${
+            className={`wl-tab-pill rounded-md border py-1.5 text-[11px] font-medium ${
               materialMode === 'educational'
-                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)] font-semibold'
                 : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
             }`}
           >
-            Educational Colors
+            Educational Colours
           </button>
           <button
             type="button"
             onClick={() => setMaterialMode('realistic')}
-            className={`rounded-md border py-1.5 text-[11px] font-medium transition ${
+            className={`wl-tab-pill rounded-md border py-1.5 text-[11px] font-medium ${
               materialMode === 'realistic'
-                ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)] font-semibold'
                 : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
             }`}
           >
@@ -2449,8 +2451,8 @@ export function MovementLab() {
             {activeCal.engineType === 'spring_drive'
               ? 'Frequency: 32,768 Hz Triple-Mode EM · 8 rps Glide (0 dB Silent)'
               : activeCal.engineType === 'meca_quartz'
-                ? 'Frequency: 32,768 Hz -> 1 Hz Time + 5 bps Chrono'
-                : 'Frequency: 32,768 Hz -> 1 Hz Stepper Rotor'}
+                ? 'Frequency: 32,768 Hz → 1 Hz Time + 5 bps Chrono'
+                : 'Frequency: 32,768 Hz → 1 Hz Stepper Rotor'}
           </div>
         )}
 
@@ -2546,46 +2548,74 @@ export function MovementLab() {
             <MovementCutawayScene />
           </WebGLViewportGuard>
 
-          {/* Top-Left Caliber Switcher & Live Spec Pill */}
+          {/* Top-Left Calibre Switcher & Live Spec Pill */}
           <div className="pointer-events-auto absolute top-3 left-3 right-3 z-10 flex flex-col gap-1.5">
-            <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-md backdrop-blur self-start">
-              {SHOWCASE_CALIBERS.map((cal) => {
-                const active = cal.id === activeCaliberId
-                return (
-                  <button
-                    key={cal.id}
-                    type="button"
-                    onClick={() => setActiveCaliber(cal.id)}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                      active
-                        ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
-                        : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
-                    }`}
-                  >
-                    <span>{cal.shortName}</span>
-                    <span
-                      className={`rounded px-1 py-0.2 font-mono text-[8.5px] uppercase tracking-wider ${
+            <div className="relative flex max-w-full items-center gap-1 self-start rounded-xl border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-md backdrop-blur">
+              <button
+                type="button"
+                aria-label="Scroll calibres left"
+                onClick={() => calStripRef.current?.scrollBy({ left: -180, behavior: 'smooth' })}
+                className="hidden sm:inline-flex shrink-0 items-center justify-center rounded-md px-1 py-1 text-xs font-bold text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]"
+              >
+                ‹
+              </button>
+              <div
+                ref={calStripRef}
+                className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto pr-4"
+              >
+                {SHOWCASE_CALIBERS.map((cal) => {
+                  const active = cal.id === activeCaliberId
+                  return (
+                    <button
+                      key={cal.id}
+                      type="button"
+                      onClick={(ev) => {
+                        ev.currentTarget.blur()
+                        setActiveCaliber(cal.id)
+                      }}
+                      className={`wl-tab-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium ${
                         active
-                          ? 'bg-[#121417]/20 text-[#121417]'
-                          : cal.categoryTag === 'QUARTZ'
-                            ? 'bg-emerald-500/15 text-emerald-400'
-                            : cal.categoryTag === 'HYBRID'
-                              ? 'bg-sky-500/15 text-sky-400'
-                              : 'bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)]'
+                          ? 'bg-[var(--wl-accent)] text-[#111317] font-semibold'
+                          : 'text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]'
                       }`}
                     >
-                      {cal.categoryTag}
-                    </span>
-                  </button>
-                )
-              })}
+                      <span>{cal.shortName}</span>
+                      <span
+                        className={`rounded px-1 py-0.2 font-mono text-[8.5px] uppercase tracking-wider ${
+                          active
+                            ? 'bg-[#111317]/15 text-[#111317]'
+                            : cal.categoryTag === 'QUARTZ'
+                              ? theme === 'dark'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'bg-emerald-500/15 text-emerald-800'
+                              : cal.categoryTag === 'HYBRID'
+                                ? theme === 'dark'
+                                  ? 'bg-sky-500/15 text-sky-400'
+                                  : 'bg-sky-500/15 text-sky-800'
+                                : 'bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)]'
+                        }`}
+                      >
+                        {cal.categoryTag}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                aria-label="Scroll calibres right"
+                onClick={() => calStripRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
+                className="hidden sm:inline-flex shrink-0 items-center justify-center rounded-md px-1 py-1 text-xs font-bold text-[var(--wl-text-muted)] hover:bg-[var(--wl-surface-alt)] hover:text-[var(--wl-text)]"
+              >
+                ›
+              </button>
             </div>
 
             <div
               title={`${activeCal.name} (Ø ${activeCal.diameterMm ?? 27.4} × H ${activeCal.heightMm} mm, ${activeCal.jewels} jewels); gear ratios & positional curves are representative horological models (~).`}
               className="flex flex-wrap items-center gap-2 self-start rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/90 px-3 py-1 text-[11px] backdrop-blur"
             >
-              <span className="font-semibold text-[var(--wl-accent)]">
+              <span className="font-semibold text-[var(--wl-accent-text)]">
                 {activeCal.shortName}
               </span>
               <span className="text-[var(--wl-text-muted)]">·</span>
@@ -2600,7 +2630,7 @@ export function MovementLab() {
               <span className="inline-flex items-center gap-1 font-mono text-[var(--wl-accent-tech)]">
                 <span>
                   {activeCal.engineType === 'quartz'
-                    ? '32,768 Hz -> 1 Hz'
+                    ? '32,768 Hz → 1 Hz'
                     : activeCal.engineType === 'meca_quartz'
                       ? '1 Hz Time + 5 bps Chrono'
                       : activeCal.engineType === 'spring_drive'
@@ -2618,7 +2648,7 @@ export function MovementLab() {
               {(assemblyInstalledCount > 0 || regulationSaved) && activeCal.isMechanical && (
                 <>
                   <span className="text-[var(--wl-text-muted)]">·</span>
-                  <span className="font-mono text-[var(--wl-accent)]">
+                  <span className="font-mono text-[var(--wl-accent-text)]">
                     {regulationSaved ? 'Reg' : 'Bench'} {movementHealth.simulatedAmplitudeDeg}° /{' '}
                     {movementHealth.simulatedRateSecPerDay >= 0 ? '+' : ''}
                     {movementHealth.simulatedRateSecPerDay} s/d ·{' '}
@@ -2634,15 +2664,18 @@ export function MovementLab() {
           </div>
 
           {/* Bottom-Center Calibre-Aware Subsystem Focus Bar */}
-          <div className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[95%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow-lg backdrop-blur">
+          <div className="no-scrollbar pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[95%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 pr-3 shadow-lg backdrop-blur">
             {activeSubsystemTabs.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
-                onClick={() => handleSubsystemFocusClick(preset.id)}
-                className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                onClick={(ev) => {
+                  ev.currentTarget.blur()
+                  handleSubsystemFocusClick(preset.id)
+                }}
+                className={`wl-tab-pill whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium ${
                   focusSubsystem === preset.id
-                    ? 'bg-[var(--wl-accent)] text-[#121417] font-semibold'
+                    ? 'bg-[var(--wl-accent)] text-[#111317] font-semibold'
                     : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -2653,7 +2686,7 @@ export function MovementLab() {
 
         {/* Selected Part Inspector Callout Card */}
         {selectedMeta && (
-          <div className="wl-pop-in pointer-events-auto absolute bottom-14 left-3 z-10 w-[275px] max-w-[calc(100%-1.5rem)] rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/95 p-3 shadow-xl backdrop-blur">
+          <div className="wl-pop-in pointer-events-auto absolute bottom-14 left-3 z-10 w-[290px] max-w-[calc(100%-1.5rem)] rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/95 p-3 shadow-xl backdrop-blur">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span
@@ -2681,12 +2714,14 @@ export function MovementLab() {
             <p className="mt-2 text-[11px] leading-relaxed text-[var(--wl-text-muted)]">
               {selectedMeta.role}
             </p>
-            <div className="mt-2 flex items-center justify-between border-t border-[var(--wl-border)] pt-1.5 font-mono text-[10px] text-[var(--wl-accent-tech)]">
-              <span className="inline-flex items-center gap-1">
-                <Gauge className="h-3 w-3" />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--wl-border)] pt-1.5 font-mono text-[10px] text-[var(--wl-accent-tech)]">
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
+                <Gauge className="h-3 w-3 shrink-0" />
                 Live Telemetry
               </span>
-              <span>{formatPartTelemetry(selectedMeta.id, livePose, beatRateVph, activeCaliberId)}</span>
+              <span className="whitespace-nowrap">
+                {formatPartTelemetry(selectedMeta.id, livePose, beatRateVph, activeCaliberId)}
+              </span>
             </div>
           </div>
         )}
@@ -2694,18 +2729,18 @@ export function MovementLab() {
       </div>
 
       {/* Desktop Workbench Sidebar */}
-      <aside className="hidden lg:flex lg:w-[340px] xl:w-[360px] shrink-0 flex-col border-l border-[var(--wl-border)] bg-[var(--wl-surface)] overflow-y-auto p-3.5">
+      <aside className="hidden lg:flex lg:w-[340px] xl:w-[360px] shrink-0 flex-col border-l border-[var(--wl-border)] bg-[var(--wl-surface)] overflow-y-auto p-3.5 pb-6">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-[var(--wl-text)]">
               Movement Workbench
             </h2>
             <p className="text-[11px] text-[var(--wl-text-muted)]">
-              Click any 3D part to inspect ratios & live speed
+              Click any {viewDim} part to inspect ratios &amp; live speed
             </p>
           </div>
-          <span className="rounded bg-[var(--wl-surface-alt)] px-2 py-0.5 font-mono text-[10px] text-[var(--wl-accent)]">
-            {theme === 'dark' ? 'STUDIO' : 'TECH'}
+          <span className="rounded bg-[var(--wl-surface-alt)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--wl-accent-text)]">
+            STUDIO
           </span>
         </div>
         {controlsBody}
@@ -2736,7 +2771,7 @@ export function MovementLab() {
               onClick={toggleSound}
               className={`wl-tap-target rounded-md border p-2 ${
                 soundEnabled
-                  ? 'border-[var(--wl-accent)] text-[var(--wl-accent)]'
+                  ? 'border-[var(--wl-accent)] text-[var(--wl-accent-text)]'
                   : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
               }`}
               aria-label="Toggle sound"
@@ -2756,7 +2791,7 @@ export function MovementLab() {
         </div>
 
         {drawerOpen && (
-          <div className="wl-pop-in wl-scroll-pane max-h-[44svh] overflow-y-auto border-t border-[var(--wl-border)] p-3">
+          <div className="wl-pop-in wl-scroll-pane max-h-[44svh] overflow-y-auto border-t border-[var(--wl-border)] p-3 pb-6">
             {controlsBody}
           </div>
         )}

@@ -7,6 +7,7 @@
 import { Layers, Workflow } from 'lucide-react'
 import { AssemblyBench } from './AssemblyBench'
 import { NodeBuilder } from './NodeBuilder'
+import { useIs2DFallback } from './WebGLViewportGuard'
 import { useWatchStore, type BuildSubMode } from '../store/watchStore'
 
 const BUILD_MODES: Array<{ id: BuildSubMode; label: string; icon: typeof Layers }> = [
@@ -17,6 +18,8 @@ const BUILD_MODES: Array<{ id: BuildSubMode; label: string; icon: typeof Layers 
 export function BuildWorkspace() {
   const buildSubMode = useWatchStore((s) => s.buildSubMode)
   const setBuildSubMode = useWatchStore((s) => s.setBuildSubMode)
+  const is2D = useIs2DFallback()
+  const viewDim = is2D ? '2D' : '3D'
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--wl-bg)]">
@@ -29,10 +32,13 @@ export function BuildWorkspace() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setBuildSubMode(id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                onClick={(ev) => {
+                  ev.currentTarget.blur()
+                  setBuildSubMode(id)
+                }}
+                className={`wl-tab-pill inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
                   active
-                    ? 'bg-[var(--wl-accent)] font-semibold text-[#121417] shadow-sm'
+                    ? 'bg-[var(--wl-accent)] font-semibold text-[#111317] shadow-sm'
                     : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -46,7 +52,7 @@ export function BuildWorkspace() {
         <span className="hidden text-[11px] text-[var(--wl-text-muted)] md:inline">
           {buildSubMode === 'assembly'
             ? 'Guided · Bench · Expert sub-assembly, lubrication & fault diagnostics'
-            : 'Visual Horology Node Graph · Live 3D compilation & Test Lab export'}
+            : `Visual Horology Node Graph · Live ${viewDim} compilation & Test Lab export`}
         </span>
       </div>
 

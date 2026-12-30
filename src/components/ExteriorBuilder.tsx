@@ -55,12 +55,14 @@ import {
 } from 'lucide-react'
 import {
   autoArrangeExteriorGraph,
+  buildExteriorGraphFromDesign,
   createExteriorNodeInstance,
   EXTERIOR_ADDABLE_KINDS,
   EXTERIOR_CATEGORY_LABELS,
   EXTERIOR_NODE_CATALOG,
   EXTERIOR_STARTER_TEMPLATES,
 } from '../data/exteriorTemplates'
+import { useIs2DFallback } from './WebGLViewportGuard'
 import { DialTexturePool } from '../engine/dialCompositor'
 import {
   applyExteriorSpecToGraph,
@@ -101,6 +103,7 @@ import {
 import { CustomExteriorViewport } from './CustomExteriorMesh'
 
 const EXT_STORAGE_KEY = 'calibrebench_exterior_graph_v1'
+const EXT_USER_EDITED_KEY = 'calibrebench_exterior_user_edited_v1'
 const EXT_NODE_WIDTH = 252
 
 type ExteriorViewMode = 'nodes_3d' | 'code_3d' | 'nodes_code' | 'focus_3d'
@@ -136,8 +139,9 @@ function estimateExtSocketPos(
 function loadInitialExteriorGraph(): ExteriorGraphDocument {
   if (typeof window !== 'undefined') {
     try {
+      const userEdited = window.localStorage.getItem(EXT_USER_EDITED_KEY) === '1'
       const raw = window.localStorage.getItem(EXT_STORAGE_KEY)
-      if (raw) {
+      if (userEdited && raw) {
         const parsed = JSON.parse(raw) as Partial<ExteriorGraphDocument>
         if (
           parsed &&
@@ -154,10 +158,14 @@ function loadInitialExteriorGraph(): ExteriorGraphDocument {
         }
       }
     } catch {
-      // Fallback cleanly to default starter
+      // Fallback cleanly to active Quick Customiser build
     }
   }
-  return EXTERIOR_STARTER_TEMPLATES[0].create()
+  const st = useWatchStore.getState()
+  return buildExteriorGraphFromDesign({
+    design: st.design,
+    handFinish: st.handFinish,
+  })
 }
 
 /**
@@ -206,6 +214,8 @@ function highlightJsonLine(line: string, lineIdx: number, isDark: boolean): Reac
 
 export function ExteriorBuilder() {
   const theme = useWatchStore((s) => s.theme)
+  const is2DFallback = useIs2DFallback()
+  const viewDim = is2DFallback ? '2D' : '3D'
   const qualityMode = useWatchStore((s) => s.qualityMode)
   const activeCaliberId = useWatchStore((s) => s.activeCaliberId)
   const customBlueprint = useWatchStore((s) => s.customBlueprint)
@@ -273,6 +283,16 @@ export function ExteriorBuilder() {
     | { kind: 'node'; nodeId: string; startX: number; startY: number; origX: number; origY: number }
     | null
   >(null)
+  const userInteractedRef = useRef(false)
+  const markExteriorUserEdited = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(EXT_USER_EDITED_KEY, '1')
+      } catch {
+        // Ignore storage denials
+      }
+    }
+  }, [])
   const tapWireOriginRef = useRef<{ x: number; y: number } | null>(null)
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
   const pinchStateRef = useRef<{ dist: number; midX: number; midY: number } | null>(null)
@@ -379,14 +399,15 @@ export function ExteriorBuilder() {
     }
 
     setCodeErrors([])
+    markExteriorUserEdited()
     setGraph((prev) => applyExteriorSpecToGraph(prev, validatedSpec))
     setIsCodeDirty(false)
     if (explicitClick) {
-      setAppliedToast(`Applied "${validatedSpec.name}" to nodes & 3D preview`)
+      setAppliedToast(`Applied "${validatedSpec.name}" to nodes & ${viewDim} preview`)
       window.setTimeout(() => setAppliedToast(null), 2200)
     }
     return true
-  }, [])
+  }, [markExteriorUserEdited, viewDim])
 
   // Debounced auto-apply (~350 ms) while editing valid JSON in Code Editor
   useEffect(() => {
@@ -422,22 +443,41 @@ export function ExteriorBuilder() {
 
   const handleFitView = useCallback(() => {
     const board = canvasBoardRef.current
+    const worldEl = worldRef.current
     if (!board || graph.nodes.length === 0) return
     const rect = board.getBoundingClientRect()
     if (rect.width < 40 || rect.height < 40) return
+
+    const domHeights = new Map<string, { w: number; h: number }>()
+    if (worldEl) {
+      worldEl.querySelectorAll<HTMLElement>('[data-ext-node-id]').forEach((el) => {
+        const nid = el.dataset.extNodeId
+        if (nid) {
+          domHeights.set(nid, {
+            w: el.offsetWidth || EXT_NODE_WIDTH,
+            h: el.offsetHeight || 220,
+          })
+        }
+      })
+    }
+
     let minX = Infinity
     let minY = Infinity
     let maxX = -Infinity
     let maxY = -Infinity
     for (const n of graph.nodes) {
+      const dims = domHeights.get(n.id)
+      const nw = dims?.w ?? EXT_NODE_WIDTH
+      const nh = dims?.h ?? (n.collapsed ? 54 : 230)
       minX = Math.min(minX, n.position.x)
       minY = Math.min(minY, n.position.y)
-      maxX = Math.max(maxX, n.position.x + EXT_NODE_WIDTH)
-      maxY = Math.max(maxY, n.position.y + (n.collapsed ? 54 : 230))
+      maxX = Math.max(maxX, n.position.x + nw)
+      maxY = Math.max(maxY, n.position.y + nh)
     }
-    const contentW = Math.max(320, maxX - minX + 70)
-    const contentH = Math.max(240, maxY - minY + 70)
-    const nextZoom = Math.max(0.42, Math.min(1.1, Math.min(rect.width / contentW, rect.height / contentH)))
+    const pad = 40
+    const contentW = Math.max(280, maxX - minX + pad * 2)
+    const contentH = Math.max(200, maxY - minY + pad * 2)
+    const nextZoom = Math.max(0.36, Math.min(1.05, Math.min(rect.width / contentW, rect.height / contentH)))
     setZoom(Number(nextZoom.toFixed(2)))
     setPan({
       x: rect.width / 2 - ((minX + maxX) / 2) * nextZoom,
@@ -445,22 +485,87 @@ export function ExteriorBuilder() {
     })
   }, [graph.nodes])
 
+  // Auto-Fit cleanly on initial mount, template switches, layout changes, and container resize
+  useEffect(() => {
+    const board = canvasBoardRef.current
+    if (!board || mobileStageMode === 'cards' || viewMode === 'code_3d' || viewMode === 'focus_3d') {
+      return
+    }
+    let raf1 = 0
+    let raf2 = 0
+    const scheduleAutoFit = () => {
+      if (userInteractedRef.current) return
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          handleFitView()
+        })
+      })
+    }
+    scheduleAutoFit()
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => scheduleAutoFit())
+        : null
+    ro?.observe(board)
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
+      ro?.disconnect()
+    }
+  }, [viewMode, mobileStageMode, handleFitView])
+
   const handleAutoArrange = () => {
+    userInteractedRef.current = false
+    markExteriorUserEdited()
     setGraph((prev) => ({
       ...prev,
       nodes: autoArrangeExteriorGraph(prev),
     }))
-    window.setTimeout(handleFitView, 25)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
   }
 
   const handleLoadTemplate = (templateId: string) => {
     const tpl = EXTERIOR_STARTER_TEMPLATES.find((t) => t.id === templateId)
     if (!tpl) return
+    userInteractedRef.current = false
+    markExteriorUserEdited()
     setIsCodeDirty(false)
     setCodeErrors([])
     setGraph(tpl.create())
     setSelectedNodeId(null)
-    window.setTimeout(handleFitView, 35)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
+  }
+
+  const handleSyncFromQuickCustomiser = () => {
+    const st = useWatchStore.getState()
+    userInteractedRef.current = false
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(EXT_USER_EDITED_KEY)
+      } catch {
+        // Ignore storage denials
+      }
+    }
+    setIsCodeDirty(false)
+    setCodeErrors([])
+    setGraph(
+      buildExteriorGraphFromDesign({
+        design: st.design,
+        handFinish: st.handFinish,
+      }),
+    )
+    setSelectedNodeId(null)
+    setAppliedToast('Synced from Quick Customiser')
+    window.setTimeout(() => setAppliedToast(null), 2000)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(handleFitView)
+    })
   }
 
   const handleAddNode = (kind: ExteriorNodeKind, worldPos?: { x: number; y: number }) => {
@@ -472,6 +577,7 @@ export function ExteriorBuilder() {
         }
       : { x: 240, y: 120 }
     const inst = createExteriorNodeInstance(kind, worldPos ?? fallback)
+    markExteriorUserEdited()
     setIsCodeDirty(false)
     setGraph((prev) => ({ ...prev, nodes: [...prev.nodes, inst] }))
     setSelectedNodeId(inst.id)
@@ -483,6 +589,7 @@ export function ExteriorBuilder() {
     nodeId: string,
     partial: Partial<ExteriorNodeConfigMap[K]>,
   ) => {
+    markExteriorUserEdited()
     setIsCodeDirty(false)
     setGraph((prev) => ({
       ...prev,
@@ -563,11 +670,14 @@ export function ExteriorBuilder() {
     const onMove = (ev: PointerEvent) => {
       const d = dragStateRef.current
       if (d?.kind === 'pan') {
+        userInteractedRef.current = true
         setPan({
           x: d.origPanX + (ev.clientX - d.startX),
           y: d.origPanY + (ev.clientY - d.startY),
         })
       } else if (d?.kind === 'node') {
+        userInteractedRef.current = true
+        markExteriorUserEdited()
         const dx = (ev.clientX - d.startX) / zoom
         const dy = (ev.clientY - d.startY) / zoom
         setGraph((prev) => ({
@@ -646,6 +756,7 @@ export function ExteriorBuilder() {
       activePointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
     }
     if (activePointersRef.current.size === 2 && pinchStateRef.current) {
+      userInteractedRef.current = true
       const rect = canvasBoardRef.current?.getBoundingClientRect()
       if (!rect) return
       const pts = Array.from(activePointersRef.current.values())
@@ -672,6 +783,7 @@ export function ExteriorBuilder() {
     if (!rect) return
     const nextZoom = Math.max(0.42, Math.min(1.6, zoom - ev.deltaY * 0.001))
     if (Math.abs(nextZoom - zoom) < 0.001) return
+    userInteractedRef.current = true
     const mx = ev.clientX - rect.left
     const my = ev.clientY - rect.top
     const wx = (mx - pan.x) / zoom
@@ -928,14 +1040,26 @@ export function ExteriorBuilder() {
             </div>
           )}
 
-          {/* Starter Exterior Templates */}
-          <div className="wl-scroll-row flex max-w-[44vw] items-center gap-1 overflow-x-auto">
+          {/* Starter Exterior Templates + Quick Customiser Sync */}
+          <div className="no-scrollbar flex max-w-[44vw] items-center gap-1 overflow-x-auto pr-2">
+            <button
+              type="button"
+              onClick={handleSyncFromQuickCustomiser}
+              title="Sync live case, dial, bezel, hands, and strap from Quick Customiser"
+              className={`wl-tab-pill whitespace-nowrap rounded-md border px-2 py-1 text-[10px] font-semibold ${
+                graph.templateId === 'quick_customiser_sync'
+                  ? 'border-[var(--wl-accent-text)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)]'
+                  : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+              }`}
+            >
+              Sync Quick Customiser
+            </button>
             {EXTERIOR_STARTER_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => handleLoadTemplate(tpl.id)}
-                className={`whitespace-nowrap rounded-md border px-2 py-1 text-[10px] font-medium transition ${
+                className={`wl-tab-pill whitespace-nowrap rounded-md border px-2 py-1 text-[10px] font-medium ${
                   graph.templateId === tpl.id
                     ? 'border-[var(--wl-accent-tech)] bg-[var(--wl-accent-tech)]/15 text-[var(--wl-accent-tech)] font-semibold'
                     : 'border-[var(--wl-border)] bg-[var(--wl-surface-alt)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
@@ -956,9 +1080,9 @@ export function ExteriorBuilder() {
                   key={m}
                   type="button"
                   onClick={() => setMobileStageMode(m)}
-                  className={`rounded px-2 py-0.5 font-medium capitalize ${
+                  className={`wl-tab-pill rounded px-2 py-0.5 font-medium capitalize ${
                     mobileStageMode === m
-                      ? 'bg-[var(--wl-accent-tech)] font-semibold text-[#121417]'
+                      ? 'bg-[var(--wl-accent-tech)] font-semibold text-white'
                       : 'text-[var(--wl-text-muted)]'
                   }`}
                 >
@@ -971,19 +1095,22 @@ export function ExteriorBuilder() {
           <div className="inline-flex rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] p-0.5">
             {(
               [
-                ['nodes_3d', 'Nodes + 3D'],
-                ['code_3d', 'Code + 3D'],
+                ['nodes_3d', `Nodes + ${viewDim}`],
+                ['code_3d', `Code + ${viewDim}`],
                 ['nodes_code', 'Nodes + Code'],
-                ['focus_3d', '3D Focus'],
+                ['focus_3d', `${viewDim} Focus`],
               ] as Array<[ExteriorViewMode, string]>
             ).map(([m, lbl]) => (
               <button
                 key={m}
                 type="button"
-                onClick={() => setViewMode(m)}
-                className={`rounded px-2 py-0.5 font-medium transition ${
+                onClick={() => {
+                  userInteractedRef.current = false
+                  setViewMode(m)
+                }}
+                className={`wl-tab-pill rounded px-2 py-0.5 font-medium ${
                   viewMode === m
-                    ? 'bg-[var(--wl-accent)] font-semibold text-[#121417]'
+                    ? 'bg-[var(--wl-accent)] font-semibold text-[#111317]'
                     : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                 }`}
               >
@@ -1005,7 +1132,10 @@ export function ExteriorBuilder() {
               </button>
               <button
                 type="button"
-                onClick={handleFitView}
+                onClick={() => {
+                  userInteractedRef.current = false
+                  handleFitView()
+                }}
                 title="Fit nodes cleanly"
                 className="inline-flex items-center gap-1 rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-2 py-1 font-medium text-[var(--wl-text)]"
               >
@@ -1014,7 +1144,10 @@ export function ExteriorBuilder() {
               <div className="hidden items-center rounded-md border border-[var(--wl-border)] bg-[var(--wl-surface-alt)] sm:inline-flex">
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.max(0.42, Number((z - 0.1).toFixed(2))))}
+                  onClick={() => {
+                    userInteractedRef.current = true
+                    setZoom((z) => Math.max(0.36, Number((z - 0.1).toFixed(2))))
+                  }}
                   className="px-1.5 py-1 text-[var(--wl-text-muted)]"
                   aria-label="Zoom out exterior graph"
                 >
@@ -1025,7 +1158,10 @@ export function ExteriorBuilder() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))}
+                  onClick={() => {
+                    userInteractedRef.current = true
+                    setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))
+                  }}
                   className="px-1.5 py-1 text-[var(--wl-text-muted)]"
                   aria-label="Zoom in exterior graph"
                 >
@@ -1218,6 +1354,7 @@ export function ExteriorBuilder() {
                 return (
                   <div
                     key={node.id}
+                    data-ext-node-id={node.id}
                     style={
                       mobileStageMode === 'cards'
                         ? undefined
@@ -1919,7 +2056,7 @@ export function ExteriorBuilder() {
                                   <span>{spec.case.widthMm}×{spec.case.lugToLugMm}mm</span>
                                   <span>H {spec.case.thicknessMm}mm</span>
                                   <span>Cavity {fitSummary.estimatedInnerWidthMm}mm</span>
-                                  <span className="text-[var(--wl-accent)]">~${fitSummary.estimatedUsd}</span>
+                                  <span className="text-[var(--wl-accent-text)]">~${fitSummary.estimatedUsd}</span>
                                 </div>
                                 <div
                                   className={`rounded px-2 py-1 font-mono font-semibold ${
@@ -1979,7 +2116,7 @@ export function ExteriorBuilder() {
               </div>
             )}
 
-            {/* Socket Wire Color Legend */}
+            {/* Socket Wire Colour Legend */}
             <div className="pointer-events-none absolute top-2.5 left-2.5 hidden flex-wrap gap-1.5 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/88 px-2 py-1 text-[9.5px] backdrop-blur xl:flex">
               {Object.values(EXTERIOR_SOCKET_META).map((s) => (
                 <span key={s.type} className="inline-flex items-center gap-1 text-[var(--wl-text-muted)]">
@@ -2208,7 +2345,7 @@ export function ExteriorBuilder() {
                 <button
                   type="button"
                   onClick={() => setPreviewViewSide((s) => (s === 'front' ? 'caseback' : 'front'))}
-                  className="inline-flex items-center gap-1 rounded bg-[var(--wl-accent)]/15 px-2 py-1 font-semibold text-[var(--wl-accent)]"
+                  className="inline-flex items-center gap-1 rounded bg-[var(--wl-accent)]/15 px-2 py-1 font-semibold text-[var(--wl-accent-text)]"
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
                   {previewViewSide === 'front' ? 'Front Dial' : 'Caseback'}
@@ -2238,7 +2375,7 @@ export function ExteriorBuilder() {
                   onClick={toggleSound}
                   aria-label="Toggle sound"
                   className={`inline-flex items-center gap-1 rounded border px-2 py-1 ${
-                    soundEnabled ? 'border-[var(--wl-accent)] text-[var(--wl-accent)]' : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
+                    soundEnabled ? 'border-[var(--wl-accent)] text-[var(--wl-accent-text)]' : 'border-[var(--wl-border)] text-[var(--wl-text-muted)]'
                   }`}
                 >
                   {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -2278,7 +2415,7 @@ export function ExteriorBuilder() {
               <span>
                 {spec.case.shape.toUpperCase()} · {spec.case.widthMm}×{spec.case.lugToLugMm} mm · H {spec.case.thicknessMm} mm
               </span>
-              <span className="text-[var(--wl-accent)]">
+              <span className="font-mono text-[var(--wl-accent-text)]">
                 Lugs {spec.case.lugWidthMm} mm · ~${fitSummary.estimatedUsd}
               </span>
             </div>

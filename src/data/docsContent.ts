@@ -90,10 +90,10 @@ export const DOC_LESSONS: DocLesson[] = [
     overview:
       'Whether a timepiece costs very little or takes months of atelier handwork, every watch solves the same physics challenge: store safe compact energy, multiply speed cleanly, slice time into steady beats, and display hours, minutes, and seconds reliably for years.',
     howItWorks: [
-      '1. Energy enters through a wound coiled spring inside the Mainspring Barrel (or a tiny ~1.55 V silver-oxide battery cell).',
-      '2. Because a spring drum turns slowly (~0.17 rev/hr), a Going Train steps that rotation up ~4,000+ times.',
-      '3. At the top of the train, the Escapement and Balance Wheel (or a 32,768 Hz quartz crystal) release one tiny beat per fraction of a second.',
-      '4. Along the middle of the train, shafts poke upward behind the dial to drive the Motion Work and sweeping hands.',
+      'Energy enters through a wound coiled spring inside the Mainspring Barrel (or a tiny ~1.55 V silver-oxide battery cell).',
+      'Because a spring drum turns slowly (~0.17 rev/hr), a Going Train steps that rotation up ~4,000+ times.',
+      'At the top of the train, the Escapement and Balance Wheel (or a 32,768 Hz quartz crystal) release one tiny beat per fraction of a second.',
+      'Along the middle of the train, shafts poke upward behind the dial to drive the Motion Work and sweeping hands.',
     ],
     keyPoints: [
       'Energy Source: Coiled mainspring drum (~41–160 h) or 1.55 V silver-oxide coin battery (~3–5 yr).',
@@ -105,7 +105,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'Barrel Turns (Full)', value: '~6.8 turns (~41 h std)' },
       { label: 'Train Step-Up', value: '~1 : 4,320 overall' },
       { label: 'Standard Cadence', value: '21,600–28,800 vph' },
-      { label: 'Motion Work Ratio', value: '12 : 1 (Min -> Hour)' },
+      { label: 'Motion Work Ratio', value: '12 : 1 (Min → Hour)' },
     ],
     watchmakerTip:
       'When inspecting an unfamiliar movement, trace torque starting from the largest toothed drum (barrel) straight toward the fastest oscillating part (balance wheel or coil).',
@@ -139,7 +139,7 @@ export const DOC_LESSONS: DocLesson[] = [
           'Balance Staff & Cap Jewel',
         ],
         correctIndex: 1,
-        explanation: 'The dial-side Motion Work reduces the 1 rev/hr Center Wheel / Cannon Pinion cleanly 12:1 to rotate the Hour Wheel once every 12 hours.',
+        explanation: 'The dial-side Motion Work reduces the 1 rev/hr Centre Wheel / Cannon Pinion cleanly 12:1 to rotate the Hour Wheel once every 12 hours.',
       },
     ],
   },
@@ -218,19 +218,19 @@ export const DOC_LESSONS: DocLesson[] = [
     overview:
       'Watch gear trains work in reverse compared to heavy car transmissions: instead of gearing down to gain muscle, watches step rotation sharply UPWARD so a drum turning once every six hours drives an escape wheel humming dozens of turns per minute.',
     howItWorks: [
-      'Barrel -> Center Pinion (6:1 rep.): The 72-tooth barrel drives a 12-leaf Center Pinion, forcing the Center Wheel to turn exactly 1 revolution per hour.',
-      'Center -> Third -> Fourth Wheel (60:1): A 64T Center Wheel drives an 8L Third Pinion (8×), whose 60T Third Wheel drives an 8L Fourth Pinion (7.5×). Because 8 × 7.5 = 60, the Fourth Wheel rotates precisely once per minute (1 RPM) for the seconds hand!',
-      'Fourth -> Escape Pinion (~12:1 at 3 Hz): Finally, an 84T Fourth Wheel accelerates a 7L Escape Pinion straight up to 12 RPM.',
-      'Cannon Pinion Friction Fit: Behind the dial, the hollow Cannon Pinion rides snugly over the Center shaft so setting the hands in Pos 2 lets you turn hands freely without stripping train teeth.',
+      'Barrel → Centre Pinion (6:1 rep.): The 72-tooth barrel drives a 12-leaf Centre Pinion, forcing the Centre Wheel to turn exactly 1 revolution per hour.',
+      'Centre → Third → Fourth Wheel (60:1): A 64T Centre Wheel drives an 8L Third Pinion (8×), whose 60T Third Wheel drives an 8L Fourth Pinion (7.5×). Because 8 × 7.5 = 60, the Fourth Wheel rotates precisely once per minute (1 RPM) for the seconds hand!',
+      'Fourth → Escape Pinion (~12:1 at 3 Hz): Finally, an 84T Fourth Wheel accelerates a 7L Escape Pinion straight up to 12 RPM.',
+      'Cannon Pinion Friction Fit: Behind the dial, the hollow Cannon Pinion rides snugly over the Centre shaft so setting the hands in Pos 2 lets you turn hands freely without stripping train teeth.',
     ],
     keyPoints: [
       'Epicycloidal Tooth Profiles: Watch gear teeth use rounded ogive tips to roll smoothly with minimal sliding friction.',
-      'Tapping Exact Time Units: Every stage ratio isn’t random—their product is chosen carefully so Center = 1 rev/hr and Fourth = 1 rev/min.',
-      'Motion Work Reduction (12:1): Dial-side 12L Cannon Pinion -> 36T Minute Wheel (3:1) + 10L Minute Pinion -> 40T Hour Wheel (4:1) = 12:1.',
+      'Tapping Exact Time Units: Every stage ratio isn’t random—their product is chosen carefully so Centre = 1 rev/hr and Fourth = 1 rev/min.',
+      'Motion Work Reduction (12:1): Dial-side 12L Cannon Pinion → 36T Minute Wheel (3:1) + 10L Minute Pinion → 40T Hour Wheel (4:1) = 12:1.',
       'Tradeoff: Multiplying speed ~4,320× means torque reaching the escape teeth is tiny (~1/4,320th of barrel force), which is why tiny dust specks can stall a dry watch.',
     ],
     typicalNumbers: [
-      { label: 'Center Wheel Speed', value: '1 rev / hour' },
+      { label: 'Centre Wheel Speed', value: '1 rev / hour' },
       { label: 'Fourth (Seconds) Speed', value: '1 RPM (60 sec/rev)' },
       { label: 'Escape Speed (3 Hz)', value: '12 RPM (~12° / beat)' },
       { label: 'Torque Attenuation', value: '~4,300× lighter at escape' },
@@ -258,12 +258,12 @@ export const DOC_LESSONS: DocLesson[] = [
       {
         question: 'Why can the Fourth Wheel directly carry a sweep seconds hand in standard calibres?',
         options: [
-          'Its gear ratio against the Center Wheel is 60:1, giving exactly 1 revolution per minute',
+          'Its gear ratio against the Centre Wheel is 60:1, giving exactly 1 revolution per minute',
           'It connects straight to the automatic rotor shaft',
           'It turns once every 12 hours just like the Hour Wheel',
         ],
         correctIndex: 0,
-        explanation: 'Center (1 rev/hr) multiplied through Third & Fourth wheels by 8 × 7.5 = 60 yields 60 rev/hr = 1 RPM on the Fourth Wheel.',
+        explanation: 'Centre (1 rev/hr) multiplied through Third & Fourth wheels by 8 × 7.5 = 60 yields 60 rev/hr = 1 RPM on the Fourth Wheel.',
       },
     ],
   },
@@ -276,16 +276,16 @@ export const DOC_LESSONS: DocLesson[] = [
     estMinutes: 4,
     analogy: 'Think of pushing someone on a swing: you only nudge them briefly at the bottom of the arc while the rest of the swing glides smoothly on momentum.',
     overview:
-      'The escapement and balance wheel form a watch’s mechanical metronome. While the heavy balance swings under hairspring tension, the Y-shaped pallet fork intercepts each escape tooth cleanly, unlocking and imparting a microscopic kick right at dead center.',
+      'The escapement and balance wheel form a watch’s mechanical metronome. While the heavy balance swings under hairspring tension, the Y-shaped pallet fork intercepts each escape tooth cleanly, unlocking and imparting a microscopic kick right at dead centre.',
     howItWorks: [
-      '1. Lock: An escape wheel tooth rests stationary against either the entry or exit ruby stone of the pallet fork, holding the entire gear train still.',
-      '2. Unlock: Swinging back through center, the balance’s ruby impulse roller pin enters the fork slot and knocks the fork sideways (~11°), sliding the stone clear of the escape tooth.',
-      '3. Impulse: Freed under mainspring pressure, the escape tooth slides rapidly across the angled impulse plane of the ruby pallet, kicking the fork—and therefore the balance wheel—forward.',
-      '4. Draw & Re-Lock: The next tooth slams gently against the opposite pallet stone (giving the audible "tick" or "tock"), resting until the balance swings back from the other direction.',
+      'Lock: An escape wheel tooth rests stationary against either the entry or exit ruby stone of the pallet fork, holding the entire gear train still.',
+      'Unlock: Swinging back through centre, the balance’s ruby impulse roller pin enters the fork slot and knocks the fork sideways (~11°), sliding the stone clear of the escape tooth.',
+      'Impulse: Freed under mainspring pressure, the escape tooth slides rapidly across the angled impulse plane of the ruby pallet, kicking the fork—and therefore the balance wheel—forward.',
+      'Draw & Re-Lock: The next tooth slams gently against the opposite pallet stone (giving the audible "tick" or "tock"), resting until the balance swings back from the other direction.',
     ],
     keyPoints: [
       'Frequency Formula: 1 Hz = 1 full cycle = 2 beats (Tick + Tock). So `vph = Hz × 2 × 3,600` (e.g. 3 Hz = 6 bps = 21,600 vph).',
-      'Lift Angle (~50°–52°): The brief center window where the roller pin engages the pallet fork; outside those ~52°, the balance swings completely free.',
+      'Lift Angle (~50°–52°): The brief centre window where the roller pin engages the pallet fork; outside those ~52°, the balance swings completely free.',
       'Smoothness vs. Power: 28,800 vph (4 Hz / 8 bps) looks notably smoother than 21,600 vph (3 Hz / 6 bps) while consuming slightly more mainspring energy.',
       'Banking Safety: Tiny vertical pins beside the fork neck stop the pallet lever from swinging too far out of reach.',
     ],
@@ -296,7 +296,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'CB-288 / CB-33U', value: '28,800 vph (4.0 Hz · 8 bps)' },
     ],
     watchmakerTip:
-      'In Slow-Mo inside the `Learn` tab, drop speed down to `0.1×` and click Escapement—you will clearly see the pallet fork rock ONLY as the balance crosses dead center!',
+      'In Slow-Mo inside the `Learn` tab, drop speed down to `0.1×` and click Escapement—you will clearly see the pallet fork rock ONLY as the balance crosses dead centre!',
     commonMisconception: {
       myth: 'The audible "tick" comes from gear teeth clashing together in the middle of the watch.',
       reality: 'Every tick sound is specifically the escape wheel tooth dropping onto and impulse-sliding across the synthetic ruby pallet stones.',
@@ -319,7 +319,7 @@ export const DOC_LESSONS: DocLesson[] = [
         question: 'During a ~270° peak balance swing, when does the pallet fork actively transfer energy into the balance wheel?',
         options: [
           'Continuously across the entire 270° turnaround',
-          'Only inside the ~52° Lift Angle arc centered near dead zero',
+          'Only inside the ~52° Lift Angle arc centred near dead zero',
           'Only when the crown is pulled to Pos 2',
         ],
         correctIndex: 1,
@@ -341,10 +341,10 @@ export const DOC_LESSONS: DocLesson[] = [
       'Pure Mechanical: Coiled mainspring drives gears into a rocking lever/dual-impulse/lattice escapement governed by an oscillating hairspring balance.',
       'Stepper Quartz (CB-Q10 / CB-Q02): A 1.55 V cell keeps a tiny vacuum-sealed tuning-fork quartz crystal vibrating at 32,768 Hz; a 15-stage CMOS divider cuts that to 1 Hz to flip a 2-pole rotor 180° once every second.',
       'Hybrid Mechanical Chrono (CB-HC5): Combines a crisp 1 Hz quartz base for everyday timekeeping with an independent 5 bps motor coupled to mechanical steel heart-cam levers—yielding dead-instant (<0.02 s) mechanical reset!',
-      'Triple-Mode EM-Glide (CB-EG72): Powered by a 72 h mainspring with zero battery—yet drops the escapement for a spinning 8 rps Glide Wheel slowed silently by ~25 nW electromagnetic eddy braking clocked to a quartz chip.',
+      'Triple-Mode EM-Glide (CB-EG72): Powered by a 72 h mainspring with zero battery—yet drops the escapement for a spinning 8 rev/s (480 rpm) Glide Wheel slowed silently by ~25 nW electromagnetic eddy braking clocked to a quartz chip (0 ticks/bps).',
     ],
     keyPoints: [
-      'Accuracy Hierarchy (~rep.): Standard Auto (-20/+40 s/d) -> Chronometer Lab (-2/+2 to +5 s/d) -> Quartz (~±15 s/month) -> EM-Glide (~±1 s/day!).',
+      'Accuracy Hierarchy (~rep.): Standard Auto (-20/+40 s/d) → Chronometer Lab (-2/+2 to +5 s/d) → Quartz (~±15 s/month) → EM-Glide (~±1 s/day!).',
       'Sweep Feel: Standard mechanicals tick 6–8 times/sec; quartz jumps cleanly once/sec; EM-Glide glides with zero ticks and 0 dB silence.',
       'Specialized Mechanicals: Dual-Barrel Dual-Impulse (CB-252) & Hollow-Lattice Raised Overcoil (CB-288) cut sliding drag; Ultra-Thin (CB-33U) compresses trains down to 3.30 mm.',
       'All three technologies coexist inside CalibreBench’s `Learn`, `Build`, `Node Builder`, `Design`, and `Test` workspaces.',
@@ -434,7 +434,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'Tourbillon Cage Speed', value: '1 RPM (60 sec/rev)' },
     ],
     watchmakerTip:
-      'In `Build -> Expert Mode`, test skipping oil on the balance cap jewel or dropping Heavy Oiler B onto the exit pallet stone—then switch straight to `Test -> Timegrapher` to watch real amplitude collapse!',
+      'In `Build → Expert Mode`, test skipping oil on the balance cap jewel or dropping Heavy Oiler B onto the exit pallet stone—then switch straight to `Test → Timegrapher` to watch real amplitude collapse!',
     commonMisconception: {
       myth: 'More jewels automatically mean a luxury-grade movement.',
       reality: 'Every useful jewel solves a specific pivot or pallet sliding point (~17 for manual wind, ~21–32 for autos); only ornamental/unpinned extras don’t add reliability.',
@@ -482,7 +482,7 @@ export const DOC_LESSONS: DocLesson[] = [
     howItWorks: [
       'Rate (s/d): Compares measured tick frequency against an atomic crystal reference. Flat horizontal dots mean ~0 s/d; climbing up means running fast (+s/d); drifting downward means slow (-s/d).',
       'Amplitude (°): Measures peak swing angle by listening carefully to the tiny time interval between Lock and Unlock clicks—scaled by your entered Lift Angle.',
-      'Beat Error (ms): Compares spacing between Tick->Tock versus Tock->Tick. When centered (≤ 0.2 ms), both streams overlap into one crisp dot trace; high beat error splits the plot into two parallel lines!',
+      'Beat Error (ms): Compares spacing between Tick → Tock versus Tock → Tick. When centred (≤ 0.2 ms), both streams overlap into one crisp dot trace; high beat error splits the plot into two parallel lines!',
       'Wait for Stable Settling: Give each rotated position ~10–15 seconds to damp transient wobble before recording positional readings.',
     ],
     keyPoints: [
@@ -498,7 +498,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'Chronometer Target Range', value: '-2/+2 to 0/+5 s/d' },
     ],
     watchmakerTip:
-      'Whenever Beat Error exceeds ~0.8 ms, toggle Audio ON in `Test -> Timegrapher` and slide the Beat Error Stud Carrier—you can actually hear the limp turn into an even metronome!',
+      'Whenever Beat Error exceeds ~0.8 ms, toggle Audio ON in `Test → Timegrapher` and slide the Beat Error Stud Carrier—you can actually hear the limp turn into an even metronome!',
     commonMisconception: {
       myth: 'Raising the Lift Angle setting on a timegrapher speeds up a sluggish watch.',
       reality: 'Changing Lift Angle on the analyzer changes ONLY the mathematical Amplitude conversion on screen—it never touches any part inside the watch.',
@@ -543,10 +543,10 @@ export const DOC_LESSONS: DocLesson[] = [
     overview:
       'Closing a freshly serviced watch with a +18 s/d fast bias or skewed beat error throws away its precision potential. Watchmakers adjust two tiny levers on top of the balance cock (or rim inertia nuts) and log six standardized test angles.',
     howItWorks: [
-      '1. Fix Health First: Never try regulating away dry oil or sticky hairsprings! Confirm healthy Dial-Up amplitude (>240°) and clean single trace before tweaking pins.',
-      '2. Center Beat Error First (Stud Carrier): Turn the outer hairspring stud holder first so Tick and Tock intervals agree within ≤ 0.2 ms.',
-      '3. Trim Active Length (Index Arm): Nudging the Rate Regulator arm toward `+` shortens the active swinging coil length slightly to run faster; toward `−` lengthens active coils to slow down. (Free-sprung calibres like CB-252/CB-288 use rim screws instead!)',
-      '4. Run Six Positions (DU, DD, CU, CD, CL, CR): Gravity tugs sideways on pivots differently in vertical tilts. Watch the Max − Min `Delta`: ≤ ~5 s/d indicates chronometer equilibrium; ≤ ~10 s/d is healthy everyday mechanical stability.',
+      'Fix Health First: Never try regulating away dry oil or sticky hairsprings! Confirm healthy Dial-Up amplitude (>240°) and clean single trace before tweaking pins.',
+      'Centre Beat Error First (Stud Carrier): Turn the outer hairspring stud holder first so Tick and Tock intervals agree within ≤ 0.2 ms.',
+      'Trim Active Length (Index Arm): Nudging the Rate Regulator arm toward `+` shortens the active swinging coil length slightly to run faster; toward `−` lengthens active coils to slow down. (Free-sprung calibres like CB-252/CB-288 use rim screws instead!)',
+      'Run Six Positions (DU, DD, CU, CD, CL, CR): Gravity tugs sideways on pivots differently in vertical tilts. Watch the Max − Min `Delta`: ≤ ~5 s/d indicates chronometer equilibrium; ≤ ~10 s/d is healthy everyday mechanical stability.',
     ],
     keyPoints: [
       'Order Always Matters: Set Beat Error (`0.0–0.2 ms`) BEFORE trimming daily Rate (`s/d`), because moving the stud slightly shifts regulator zero.',
@@ -561,7 +561,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'Daily Auto 6-Pos Delta', value: '≤ ~10 s/d healthy' },
     ],
     watchmakerTip:
-      'Use `Test -> Timegrapher`’s **Run 6-Pos Diagnostic** button after intentionally creating a dry jewel fault in `Build -> Expert`—you will see vertical Crown positions plummet by ~40° while horizontal DU barely drops!',
+      'Use `Test → Timegrapher`’s **Run 6-Pos Diagnostic** button after intentionally creating a dry jewel fault in `Build → Expert`—you will see vertical Crown positions plummet by ~40° while horizontal DU barely drops!',
     commonMisconception: {
       myth: 'Dial Up (`DU`) on a desk tells you the exact seconds a watch will gain or lose on your wrist.',
       reality: 'Only testing vertical crown tilts (`CU/CD/CL/CR`) exposes positional delta and worn pivots; wrist wear mixes horizontal and vertical orientations all day.',
@@ -576,18 +576,18 @@ export const DOC_LESSONS: DocLesson[] = [
       {
         question: 'In standard Timegrapher regulation, which adjustment should you dial in FIRST?',
         options: [
-          'Center Beat Error toward 0.0 ms with the Stud Carrier, then trim daily Rate with the Index Arm',
+          'Centre Beat Error toward 0.0 ms with the Stud Carrier, then trim daily Rate with the Index Arm',
           'Max out the Lift Angle to 60° first',
           'Adjust Rate to +45 s/d before checking vertical positions',
         ],
         correctIndex: 0,
-        explanation: 'Centering Beat Error establishes symmetric hairspring oscillation first, preventing rate drift when finishing regulation.',
+        explanation: 'Centring Beat Error establishes symmetric hairspring oscillation first, preventing rate drift when finishing regulation.',
       },
       {
         question: 'What does a 6-Position Delta (`Max - Min`) under ~5 s/d tell a watchmaker?',
         options: [
           'The battery coin cell is running low',
-          'Poise, lubrication, and hairspring centering stay tightly consistent across horizontal and vertical wrist angles',
+          'Poise, lubrication, and hairspring centring stay tightly consistent across horizontal and vertical wrist angles',
           'The case gaskets need silicone grease',
         ],
         correctIndex: 1,
@@ -608,16 +608,16 @@ export const DOC_LESSONS: DocLesson[] = [
     estMinutes: 3,
     analogy: 'Think of a custom watch like a precision layered sandwich sealed inside an armored ring—every ring, dial, and hand post stacks into fractions of a millimeter.',
     overview:
-      'Custom watch assembly works modularly because compatible cases, dials, chapter rings, crystals, and hands share millimeter footprints. Knowing each exterior layer prevents guesswork when browsing component catalogs.',
+      'Custom watch assembly works modularly because compatible cases, dials, chapter rings, crystals, and hands share millimeter footprints. Knowing each exterior layer prevents guesswork when browsing component catalogues.',
     howItWorks: [
       'Mid-Case & Bezel: Forms the armored outer shell holding crystal above, screw caseback below, and movement inside a machined cavity.',
       'Rehaut / Chapter Ring: Lines the vertical wall inside the bezel just outside the dial, giving minute hashes and safe space above rotating hand tips.',
-      'Dial & Hands: Flat circular or rectangular face snapped onto movement spacer rings, leaving center bores clear for layered Hour, Minute, and Seconds collets.',
+      'Dial & Hands: Flat circular or rectangular face snapped onto movement spacer rings, leaving centre bores clear for layered Hour, Minute, and Seconds collets.',
       'Lugs, Spring Bars & Strap: Outer corner horns connected via telescoping spring bars tuned cleanly to `19 mm`, `20 mm`, or `22 mm` strap widths.',
     ],
     keyPoints: [
       'Click any part label below in the interactive diagram to inspect Case, Bezel, Crystal, Rehaut, Dial, Hands, Crown/Stem, Spring Bars, Lugs, and Strap.',
-      'Standardized CB-Series round footprints center around Ø 28.5 mm dials & 20 mm lugs for broad interchangeability.',
+      'Standardised CB-Series round footprints centre around Ø 28.5 mm dials & 20 mm lugs for broad interchangeability.',
       'Rectangular Brancard dress watches swap round rotating bezels for stepped architectural rails (`Brancards`) and ultra-slim quartz cores.',
     ],
     typicalNumbers: [
@@ -674,7 +674,7 @@ export const DOC_LESSONS: DocLesson[] = [
       'Turning OFF `Compatible Only` in `Design` lets you deliberately break these 5 rules to inspect real 3D ghost collisions!',
       'Crown Stem Offset (`~1.8–2.4 mm`) must also line up vertically with the case’s drilled crown tube hole.',
       'Date Windows match calibre date wheels (sterile minimal or open-heart dials stay cleaner with Date OFF).',
-      'Every error rule is summarized cleanly under `Guide -> Cheat Sheets -> 5-Rule Fit Math`.',
+      'Every error rule is summarised cleanly under `Guide → Cheat Sheets → 5-Rule Fit Math`.',
     ],
     typicalNumbers: [
       { label: 'CB-Std Hand Bores', value: '1.50 / 0.89 / 0.21 mm (~rep.)' },
@@ -780,17 +780,17 @@ export const DOC_LESSONS: DocLesson[] = [
     estMinutes: 3,
     analogy: 'Think of a dial like a tiny poster behind spinning needles—high light/dark contrast makes checking the time effortless in half a glance.',
     overview:
-      'A custom dial only shines when hands read cleanly against its background texture and personal logos sit neatly centered inside safe optical rings without crowding hour markers.',
+      'A custom dial only shines when hands read cleanly against its background texture and personal logos sit neatly centred inside safe optical rings without crowding hour markers.',
     howItWorks: [
       'Value Contrast Pairs Light & Dark: Bright metallic silver, white lume, or gold hands contrast vividly over Oxblood Lacquer or Sunburst Blue; Heat-Blued Steel hands slice boldly across Porcelain White or Champagne Satin.',
-      'Concentric Safe Zones: Outer indices eat up the outer ~25% of radius, while the center hand hub occupies the inner ~16% circle. Your sweet spot for marks sits neatly around 12 o’clock (`~18%–72%` clear field).',
+      'Concentric Safe Zones: Outer indices eat up the outer ~25% of radius, while the centre hand hub occupies the inner ~16% circle. Your sweet spot for marks sits neatly around 12 o’clock (`~18%–72%` clear field).',
       'Date Window Symmetry: 3 o’clock date boxes replace the 3h baton neatly; turning Date OFF preserves full radial balance on sterile or Open-Heart builds.',
       'Dial Cutouts (Open-Heart): Placing a chamfered window near 9 o’clock showcases the spinning balance wheel directly on the wrist.',
     ],
     keyPoints: [
       'Pair bright `Rhodium + Lume` or `Coral Tip` hands with dark dials (`Matte Black`, `Wave Blue`, `Oxblood`).',
       'Pair `Blued Steel` or `Obsidian` hands with pale dials (`Porcelain Enamel`, `Frosted Drift`, `Champagne`).',
-      'Upload transparent crisp white/gold/dark PNG logos in `Design -> Signature` with Safe-Zone rings toggled ON to align flawlessly.',
+      'Upload transparent crisp white/gold/dark PNG logos in `Design → Signature` with Safe-Zone rings toggled ON to align flawlessly.',
       'Toggle `Lume Glow` in `Design` to preview twilight legibility before committing to thin dress hands.',
     ],
     typicalNumbers: [
@@ -800,7 +800,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'Date Magnifier Power', value: '~2.5× lens at 3h' },
     ],
     watchmakerTip:
-      'Switch ON `Safe-Zone Guides` inside `Design -> Signature`—the translucent blueprint rings show exact inner hand-boss and outer baton boundaries around your uploaded PNG.',
+      'Switch ON `Safe-Zone Guides` inside `Design → Signature`—the translucent blueprint rings show exact inner hand-boss and outer baton boundaries around your uploaded PNG.',
     commonMisconception: {
       myth: 'Tone-on-tone gold hands on bright champagne dials always look subtle and legible.',
       reality: 'Under dim indoor light or flat overhead reflections, identical-value hands vanish into shiny dials—always ensure contrast or faceted dark bevels.',
@@ -816,11 +816,11 @@ export const DOC_LESSONS: DocLesson[] = [
         question: 'Where should a custom crest PNG stay to avoid clashing with either the spinning center hand cap or outer baton indices?',
         options: [
           'Between ~18% and ~72% of dial radius, ideally clear of the 3h date window',
-          'Directly over the center pinion post at 0% radius',
+          'Directly over the centre pinion post at 0% radius',
           'Stretched across the outer ~95% rehaut edge',
         ],
         correctIndex: 0,
-        explanation: 'Staying inside ~18%–72% radius keeps marks clear of the center hand boss while leaving outer hour markers legible.',
+        explanation: 'Staying inside ~18%–72% radius keeps marks clear of the centre hand boss while leaving outer hour markers legible.',
       },
     ],
   },
@@ -838,7 +838,7 @@ export const DOC_LESSONS: DocLesson[] = [
       'Measure Flat Top Span: Because human wrists are ovals rather than circles, usable flat top wrist width averages roughly `~0.345 × Circumference` (e.g., `165 mm` wrist ≈ `~56.9 mm` top span).',
       'Compare Against Lug-to-Lug (L2L): Keeping L2L near `~75%–92%` of top span hugs your wrist cleanly with zero airborne lug overhang.',
       'Rectangular Visual Scaling: Square or Rectangular Brancard watches show extra dial surface across diagonal corners—making a `25.5 × 33.7 mm` Brancard look similar in presence to a `~35–36 mm` round watch!',
-      '1:1 Calibrated Credit Card Check: Using `Test -> 1:1 Wrist Fit` with a real ISO card lets you inspect millimeter true-size right on your screen.',
+      '1:1 Calibrated Credit Card Check: Using `Test → 1:1 Wrist Fit` with a real ISO card lets you inspect millimeter true-size right on your screen.',
     ],
     keyPoints: [
       'Lug-to-Lug Ratio: `L2L / Top Span ≤ ~0.92` feels natural; `> 1.00` creates visible lug overhang.',
@@ -853,7 +853,7 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'ISO ID-1 Calib. Card Width', value: '85.60 mm exact' },
     ],
     watchmakerTip:
-      'Open `Test -> 1:1 Wrist Fit`, lay a physical payment card directly against the calibration ruler box until both widths match, and then overlay a silhouette comparison!',
+      'Open `Test → 1:1 Wrist Fit`, lay a physical payment card directly against the calibration ruler box until both widths match, and then overlay a silhouette comparison!',
     commonMisconception: {
       myth: 'A 28 mm wide rectangular Brancard watch wears tiny like a 28 mm round watch.',
       reality: 'Sharp corner geometry puts nearly 20% more visual area across the diagonal—28 × 38 mm Brancard cases carry substantial cuff-filling presence comparable to 39–40 mm round watches.',
@@ -905,9 +905,9 @@ export const DOC_LESSONS: DocLesson[] = [
       { label: 'Seconds Pipe Press Target', value: 'Flush seated, zero wobble' },
     ],
     watchmakerTip:
-      'Run `Build -> Assembly Bench (Bench Mode)` once cleanly from bare mainplate to final caseback without checking the Guided hint—your Mistake Counter immediately verifies muscle memory!',
+      'Run `Build → Assembly Bench (Bench Mode)` once cleanly from bare mainplate to final caseback without checking the Guided hint—your Mistake Counter immediately verifies muscle memory!',
     commonMisconception: {
-      myth: 'Pushing harder with hand-setting tweezers helps if a hand feels tight on the center post.',
+      myth: 'Pushing harder with hand-setting tweezers helps if a hand feels tight on the centre post.',
       reality: 'Forcing misaligned hand collets shears soft brass pipes or bends train jewel plates underneath; re-verify bore sizes (`1.50/0.89` vs `1.20/0.70 mm`) and press straight with a vertical hand press.',
     },
     diagramType: 'beginner_mistakes',
@@ -966,7 +966,7 @@ export const DOC_LESSONS: DocLesson[] = [
     },
     diagramType: 'water_resistance_seals',
     deepLink: {
-      label: 'Customize Bezel & Case Finish in Design →',
+      label: 'Customise Bezel & Case Finish in Design →',
       tab: 'design',
       designStep: 'bezel',
     },
@@ -1003,7 +1003,7 @@ export const MODEL_SCOPE_DATA = {
     },
     {
       title: 'Frequency & Beat Kinematics (`vph ↔ Hz ↔ bps`)',
-      detail: 'Supports 18,000, 21,600 (3 Hz / 6 bps), 25,200 (3.5 Hz / 7 bps), and 28,800 vph (4 Hz / 8 bps) sweeps, 1 Hz crystal stepping, 5 bps chrono sweep, and 8 rps silent EM-Glide.',
+      detail: 'Supports 18,000, 21,600 (3 Hz / 6 bps), 25,200 (3.5 Hz / 7 bps), and 28,800 vph (4 Hz / 8 bps) sweeps, 1 Hz crystal stepping, 5 bps chrono sweep, and 8 rev/s (480 rpm) continuous rotation — 0 ticks/bps EM-Glide.',
     },
     {
       title: 'Timegrapher Lift-Angle & Beat-Error Separation',
@@ -1048,9 +1048,9 @@ export const CHEAT_SHEETS_DATA = {
     },
     {
       step: '02 · Transmit',
-      mech: 'Center -> Third -> Fourth (1 RPM)',
+      mech: 'Centre → Third → Fourth (1 RPM)',
       quartz: 'CMOS Divider IC (÷ 2¹⁵)',
-      emGlide: 'Center -> Third -> Fourth -> 8 rps Glide',
+      emGlide: 'Centre → Third → Fourth → 8 rev/s (480 rpm) Glide',
     },
     {
       step: '03 · Regulate',

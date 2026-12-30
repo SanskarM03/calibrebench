@@ -3,18 +3,38 @@
  * and 4 White-Label Starter Watch Exterior Templates.
  */
 
+import {
+  findBezel,
+  findCase,
+  findCaseFinish,
+  findDial,
+  findStrap,
+  type BezelCatalogId,
+  type CaseCatalogId,
+  type CaseFinishId,
+  type DialFinishId,
+  type DialIndexStyle,
+  type HandShapeId,
+  type StrapCatalogId,
+} from './partsCatalog'
 import type {
+  ExteriorCaseShape,
+  ExteriorDialTexture,
   ExteriorEdge,
+  ExteriorFinishStyle,
   ExteriorGraphDocument,
+  ExteriorHandStyle,
+  ExteriorLugStyle,
   ExteriorNode,
   ExteriorNodeCategory,
   ExteriorNodeConfigMap,
   ExteriorNodeKind,
   ExteriorPortDef,
+  ExteriorStrapType,
 } from '../types/exteriorGraph'
 
 export const EXTERIOR_CATEGORY_LABELS: Record<ExteriorNodeCategory, string> = {
-  color: 'Colors & Palettes',
+  color: 'Colours & Palettes',
   casework: 'Casework & Crystal',
   dial: 'Dial & Typography',
   hands_strap: 'Hands & Straps',
@@ -38,7 +58,7 @@ export const EXTERIOR_NODE_CATALOG: {
 } = {
   color_swatch: {
     kind: 'color_swatch',
-    title: 'Color Swatch',
+    title: 'Colour Swatch',
     subtitle: 'Metal / pigment hex + surface finish',
     category: 'color',
     headerHex: '#B68938',
@@ -54,14 +74,14 @@ export const EXTERIOR_NODE_CATALOG: {
   two_tone_gradient: {
     kind: 'two_tone_gradient',
     title: 'Two-Tone Gradient',
-    subtitle: 'Blend two palette colors cleanly',
+    subtitle: 'Blend two palette colours cleanly',
     category: 'color',
     headerHex: '#7B4FA3',
     inputs: [
-      { id: 'primaryIn', label: 'Primary Color', socketType: 'palette', optional: true } as ExteriorPortDef & { optional?: boolean },
-      { id: 'secondaryIn', label: 'Secondary Color', socketType: 'palette', optional: true } as ExteriorPortDef & { optional?: boolean },
+      { id: 'primaryIn', label: 'Primary Colour', socketType: 'palette', optional: true } as ExteriorPortDef & { optional?: boolean },
+      { id: 'secondaryIn', label: 'Secondary Colour', socketType: 'palette', optional: true } as ExteriorPortDef & { optional?: boolean },
     ],
-    outputs: [{ id: 'textureOut', label: 'Texture Colors', socketType: 'texture' }],
+    outputs: [{ id: 'textureOut', label: 'Texture Colours', socketType: 'texture' }],
     defaultConfig: {
       primaryHex: '#183A6B',
       secondaryHex: '#2F65B2',
@@ -95,7 +115,7 @@ export const EXTERIOR_NODE_CATALOG: {
   bezel_crown: {
     kind: 'bezel_crown',
     title: 'Bezel & Crown',
-    subtitle: 'Flutes, insert colors, pip & crown style',
+    subtitle: 'Flutes, insert colours, pip & crown style',
     category: 'casework',
     headerHex: '#276A96',
     inputs: [
@@ -471,4 +491,300 @@ export function autoArrangeExteriorGraph(doc: ExteriorGraphDocument): ExteriorNo
     ...n,
     position: placed.get(n.id) ?? n.position,
   }))
+}
+
+const HAND_FINISH_PALETTE: Record<
+  string,
+  { hourMinHex: string; secondsHex: string; lumeHex: string }
+> = {
+  rhodium_lume: { hourMinHex: '#E8EEF5', secondsHex: '#F06449', lumeHex: '#BEE3F8' },
+  blued_steel: { hourMinHex: '#2563EB', secondsHex: '#DC2626', lumeHex: '#93C5FD' },
+  gilt_gold: { hourMinHex: '#DFB864', secondsHex: '#F06449', lumeHex: '#FDE68A' },
+  coral_tip: { hourMinHex: '#E8EEF5', secondsHex: '#F06449', lumeHex: '#BEE3F8' },
+  rose_gold: { hourMinHex: '#D59E8C', secondsHex: '#E75B55', lumeHex: '#FDE68A' },
+  obsidian_lume: { hourMinHex: '#24272D', secondsHex: '#7CC4FA', lumeHex: '#7CC4FA' },
+}
+
+export interface QuickCustomiserSyncInput {
+  handFinish: string
+  design: {
+    caseId: CaseCatalogId | string
+    caseFinish: CaseFinishId | string
+    dialId: DialFinishId | string
+    indexStyle: DialIndexStyle
+    showDateWindow: boolean
+    showDateMagnifier: boolean
+    handShape: HandShapeId
+    showSecondsHand: boolean
+    bezelId: BezelCatalogId | string
+    strapId: StrapCatalogId | string
+    logoDataUrl: string | null
+    dialText: {
+      line1: string
+      line2: string
+      font: 'serif' | 'sans' | 'mono' | 'script'
+      color: string
+      yOffset: number
+      arc: number
+    }
+  }
+}
+
+/**
+ * Generates a coherent 0-error Exterior Node Graph initialized directly from the
+ * active Quick Customiser studio selection.
+ */
+export function buildExteriorGraphFromDesign(
+  input: QuickCustomiserSyncInput,
+): ExteriorGraphDocument {
+  const { design, handFinish } = input
+  const c = findCase(design.caseId as CaseCatalogId)
+  const fin = findCaseFinish(design.caseFinish as CaseFinishId)
+  const dial = findDial(design.dialId as DialFinishId)
+  const bez = findBezel(design.bezelId as BezelCatalogId)
+  const str = findStrap(design.strapId as StrapCatalogId)
+  const hp = HAND_FINISH_PALETTE[handFinish] ?? HAND_FINISH_PALETTE.rhodium_lume
+
+  const shape: ExteriorCaseShape =
+    c.shape === 'rectangular'
+      ? 'brancard'
+      : c.exteriorStyle === 'fluted_classic'
+        ? 'round'
+        : c.exteriorStyle === 'observatory_dome' || c.exteriorStyle === 'scalloped_diver'
+          ? 'round'
+          : 'round'
+
+  const finish: ExteriorFinishStyle =
+    fin.id === 'black_pvd'
+      ? 'matte_pvd'
+      : fin.id === 'silver_brushed'
+        ? 'brushed'
+        : 'polished'
+
+  const lugStyle: ExteriorLugStyle =
+    c.shape === 'rectangular'
+      ? 'stepped_brancard'
+      : c.exteriorStyle === 'scalloped_diver'
+        ? 'lyre'
+        : c.supportsBezel
+          ? 'crown_guard'
+          : 'tapered'
+
+  const dialTexture: ExteriorDialTexture =
+    dial.id === 'wave_diver_blue'
+      ? 'waves'
+      : dial.id === 'waffle_slate'
+        ? 'waffle'
+        : dial.id === 'frosted_drift'
+          ? 'frosted_drift'
+          : dial.id === 'panda_chrono_white'
+            ? 'panda_subdials'
+            : dial.id === 'open_heart_onyx'
+              ? 'open_heart'
+              : dial.id === 'oxblood_lacquer' || dial.id === 'porcelain_white'
+                ? 'lacquer'
+                : dial.id === 'matte_black'
+                  ? 'matte_grain'
+                  : dial.id === 'guilloche_silver'
+                    ? 'guilloche'
+                    : 'sunburst'
+
+  const bezelStyle =
+    c.supportsFlutedBezel || bez.id === 'bezel_fluted'
+      ? 'fluted'
+      : !c.supportsBezel
+        ? 'smooth'
+        : bez.style === 'dive'
+          ? 'dive_60'
+          : bez.style === 'tachymeter'
+            ? 'tachymeter'
+            : 'smooth'
+
+  const handStyle: ExteriorHandStyle =
+    design.handShape === 'dauphine'
+      ? 'dauphine'
+      : design.handShape === 'baton'
+        ? 'baton'
+        : design.handShape === 'ring_pointer'
+          ? 'ring_pointer'
+          : 'sword'
+
+  const strapType: ExteriorStrapType =
+    str.material === 'five_link'
+      ? 'bracelet_5link'
+      : str.material === 'steel'
+        ? 'bracelet_3link'
+        : str.material === 'suede'
+          ? 'suede'
+          : str.material === 'nato'
+            ? 'canvas'
+            : 'leather'
+
+  return {
+    version: 1,
+    templateId: 'quick_customiser_sync',
+    nodes: [
+      createExteriorNodeInstance(
+        'color_swatch',
+        { x: 30, y: 30 },
+        {
+          label: fin.name,
+          hex: fin.hex,
+          accentHex: fin.id === 'gold_yg' ? '#FDE68A' : '#E2BE72',
+          finish,
+        },
+        'pal_1',
+      ),
+      createExteriorNodeInstance(
+        'case_builder',
+        { x: 310, y: 20 },
+        {
+          shape,
+          widthMm: Number((c.diameterMm ?? c.widthMm ?? 40).toFixed(1)),
+          lugToLugMm: Number(c.lugToLugMm.toFixed(1)),
+          thicknessMm: Number(c.thicknessMm.toFixed(1)),
+          cornerRadius: 0.35,
+          lugStyle,
+          lugWidthMm: c.lugWidthMm,
+          metalHex: fin.hex,
+          accentMetalHex: '#CBD5E1',
+          finish,
+        },
+        'case_1',
+      ),
+      createExteriorNodeInstance(
+        'bezel_crown',
+        { x: 310, y: 265 },
+        {
+          bezelStyle,
+          fluteCount: bezelStyle === 'fluted' ? 72 : 60,
+          widthScale: 1.0,
+          bezelHex: fin.hex,
+          insertHex: bez.insertHex,
+          lumePip: bezelStyle === 'dive_60',
+          markerHex: bez.accentHex,
+          crownStyle:
+            c.shape === 'rectangular'
+              ? 'octagonal_cabochon'
+              : c.supportsBezel
+                ? 'screw_down'
+                : 'fluted',
+          crownScale: 1.0,
+          crownHex: fin.hex,
+          cabochonHex: '#1D4ED8',
+        },
+        'bez_1',
+      ),
+      createExteriorNodeInstance(
+        'dial_surface',
+        { x: 600, y: 20 },
+        {
+          texture: dialTexture,
+          primaryHex: dial.baseHex,
+          secondaryHex: dial.accentHex,
+          patternIntensity: 0.7,
+          glossiness: dialTexture === 'matte_grain' ? 0.16 : 0.72,
+          sunburstAngleDeg: 0,
+          rehautHex: fin.hex,
+          showChapterTrack: true,
+        },
+        'dial_1',
+      ),
+      createExteriorNodeInstance(
+        'indices_date',
+        { x: 600, y: 255 },
+        {
+          style: design.indexStyle,
+          colorHex:
+            dialTexture === 'lacquer' && dial.id === 'porcelain_white'
+              ? '#1E293B'
+              : '#F1F5F9',
+          lumeHex: '#A7F3D0',
+          lumeEnabled: design.indexStyle !== 'roman' && design.indexStyle !== 'sterile',
+          scale: 1.0,
+          dateWindow: design.showDateWindow ? '3h' : 'none',
+          dateMagnifier: design.showDateMagnifier,
+        },
+        'idx_1',
+      ),
+      createExteriorNodeInstance(
+        'dial_branding',
+        { x: 890, y: 20 },
+        {
+          line1: design.dialText.line1 || 'CALIBREBENCH',
+          line2: design.dialText.line2 || 'AUTOMATIC',
+          font:
+            design.dialText.font === 'script'
+              ? 'serif'
+              : design.dialText.font || 'serif',
+          colorHex: design.dialText.color || '#E6E8EC',
+          size: 0.96,
+          yOffset: design.dialText.yOffset ?? -36,
+          arc: design.dialText.arc ?? 0,
+          logoDataUrl: design.logoDataUrl ?? '',
+        },
+        'brand_1',
+      ),
+      createExteriorNodeInstance(
+        'hands_designer',
+        { x: 890, y: 255 },
+        {
+          style: handStyle,
+          hourMinHex: hp.hourMinHex,
+          secondsHex: hp.secondsHex,
+          lumeHex: hp.lumeHex,
+          showLume: true,
+          showSeconds: design.showSecondsHand,
+          widthScale: 1.0,
+          counterpoise: 'circle',
+        },
+        'hnd_1',
+      ),
+      createExteriorNodeInstance(
+        'strap_clasp',
+        { x: 310, y: 505 },
+        {
+          type: strapType,
+          widthMm: str.widthMm,
+          taperMm: 2,
+          colorHex: str.primaryHex,
+          secondaryHex: fin.hex,
+          stitchHex: str.stitchHex,
+          showStitching:
+            strapType === 'leather' || strapType === 'suede' || strapType === 'canvas',
+          claspFinishHex: fin.hex,
+          claspStyle: strapType.startsWith('bracelet') ? 'deployant' : 'butterfly',
+        },
+        'str_1',
+      ),
+      createExteriorNodeInstance(
+        'sapphire_crystal',
+        { x: 600, y: 505 },
+        {
+          style: c.exteriorStyle === 'observatory_dome' ? 'box_dome' : 'domed',
+          domeHeightMm: c.exteriorStyle === 'observatory_dome' ? 2.4 : 1.0,
+          arTintHex: '#93c5fd',
+          opacity: 0.14,
+        },
+        'cry_1',
+      ),
+      createExteriorNodeInstance(
+        'exterior_output',
+        { x: 1210, y: 170 },
+        { name: `${c.name}` },
+        'out_1',
+      ),
+    ],
+    edges: [
+      edge('pal_1', 'paletteOut', 'case_1', 'paletteIn'),
+      edge('case_1', 'caseOut', 'out_1', 'caseIn'),
+      edge('bez_1', 'bezelCrownOut', 'out_1', 'bezelCrownIn'),
+      edge('dial_1', 'dialOut', 'out_1', 'dialIn'),
+      edge('idx_1', 'markersOut', 'out_1', 'indicesIn'),
+      edge('brand_1', 'brandingOut', 'out_1', 'brandingIn'),
+      edge('hnd_1', 'handsOut', 'out_1', 'handsIn'),
+      edge('str_1', 'strapOut', 'out_1', 'strapIn'),
+      edge('cry_1', 'crystalOut', 'out_1', 'crystalIn'),
+    ],
+  }
 }

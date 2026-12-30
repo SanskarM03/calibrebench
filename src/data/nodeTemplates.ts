@@ -1,5 +1,5 @@
 /**
- * Node catalog metadata, factory helpers, auto-arrange column layout, and 5 CB-Series starter
+ * Node catalogue metadata, factory helpers, auto-arrange column layout, and 5 CB-Series starter
  * templates + Blank Canvas for the Blender-style Node Builder.
  */
 
@@ -608,7 +608,7 @@ const COLUMN_RANK: Record<NodeCategory, number> = {
 }
 
 /**
- * Clean left-to-right column arrangement grouped by Power -> Drive/Exterior -> Regulator -> Output,
+ * Clean left-to-right column arrangement grouped by Power → Drive/Exterior → Regulator → Output,
  * chaining sequential gear stages & regulators left-to-right cleanly.
  */
 export function autoArrangeGraph(doc: NodeGraphDocument): WatchNode[] {
@@ -683,4 +683,136 @@ export function autoArrangeGraph(doc: NodeGraphDocument): WatchNode[] {
     ...n,
     position: positioned.get(n.id) ?? n.position,
   }))
+}
+
+export function mapCaliberToNodeTemplateId(caliberId: string): string {
+  switch (caliberId) {
+    case 'cb_252':
+      return 'cb_252_twin'
+    case 'cb_eg72':
+      return 'cb_eg72_glide'
+    case 'cb_q10':
+    case 'cb_q02':
+      return 'cb_q10_quartz'
+    case 'cb_hc5':
+      return 'cb_hc5_chrono'
+    case 'cb_216':
+      return 'cb_216_auto'
+    default:
+      return `cal_${caliberId}`
+  }
+}
+
+export function createTemplateGraphForCaliber(caliberId: string): NodeGraphDocument {
+  const mapped = mapCaliberToNodeTemplateId(caliberId)
+  const direct = NODE_STARTER_TEMPLATES.find((t) => t.id === mapped)
+  if (direct) return direct.create()
+
+  if (caliberId === 'cb_288') {
+    return {
+      version: 1,
+      templateId: mapped,
+      nodes: [
+        createNodeInstance('winding_rotor', { x: 40, y: 40 }, { style: 'stamped', reversingType: 'red_reversers' }, 'rotor_1'),
+        createNodeInstance('mainspring_barrel', { x: 310, y: 40 }, { count: 1, reserveHours: 70, barrelDiameterMm: 11.4, finish: 'steel' }, 'barrel_1'),
+        createNodeInstance('gear_stage', { x: 590, y: 30 }, { driverTeeth: 72, pinionTeeth: 12, material: 'brass' }, 'gear_1'),
+        createNodeInstance('gear_stage', { x: 860, y: 30 }, { driverTeeth: 64, pinionTeeth: 8, material: 'steel' }, 'gear_2'),
+        createNodeInstance('mechanical_escapement', { x: 1130, y: 30 }, { escapementType: 'hollow_lattice', bridgeColor: 'rhodium' }, 'esc_1'),
+        createNodeInstance('balance_hairspring', { x: 1410, y: 30 }, { beatRateVph: 28800, hairspring: 'blue_overcoil', bridge: 'full_traversing' }, 'bal_1'),
+        createNodeInstance('case_silhouette', { x: 860, y: 290 }, { caseId: 'case_fluted_40', finish: 'silver_brushed' }, 'case_1'),
+        createNodeInstance('dial_and_hands', { x: 1130, y: 290 }, { dialId: 'sunburst_blue', indexStyle: 'baton', handShape: 'baton', handFinish: 'rhodium_lume', showSecondsHand: true }, 'dial_1'),
+        createNodeInstance('watch_output', { x: 1700, y: 150 }, { label: 'CB-288 Overcoil Lattice' }, 'out_1'),
+      ],
+      edges: [
+        e('rotor_1', 'windOut', 'barrel_1', 'windIn'),
+        e('barrel_1', 'torqueOut', 'gear_1', 'driveIn'),
+        e('gear_1', 'driveOut', 'gear_2', 'driveIn'),
+        e('gear_2', 'driveOut', 'esc_1', 'trainIn'),
+        e('esc_1', 'pulseOut', 'bal_1', 'impulseIn'),
+        e('bal_1', 'timebaseOut', 'out_1', 'timebaseIn'),
+        e('case_1', 'exteriorOut', 'out_1', 'caseIn'),
+        e('dial_1', 'exteriorOut', 'out_1', 'dialIn'),
+      ],
+    }
+  }
+
+  if (caliberId === 'cb_33u') {
+    return {
+      version: 1,
+      templateId: mapped,
+      nodes: [
+        createNodeInstance('winding_rotor', { x: 40, y: 40 }, { style: 'skeleton_22k', reversingType: 'twin_pawl' }, 'rotor_1'),
+        createNodeInstance('mainspring_barrel', { x: 310, y: 40 }, { count: 1, reserveHours: 70, barrelDiameterMm: 10.6, finish: 'steel' }, 'barrel_1'),
+        createNodeInstance('gear_stage', { x: 590, y: 30 }, { driverTeeth: 68, pinionTeeth: 10, material: 'brass' }, 'gear_1'),
+        createNodeInstance('mechanical_escapement', { x: 860, y: 30 }, { escapementType: 'lever_15t', bridgeColor: 'rhodium' }, 'esc_1'),
+        createNodeInstance('balance_hairspring', { x: 1130, y: 30 }, { beatRateVph: 28800, hairspring: 'flat_steel', bridge: 'full_traversing' }, 'bal_1'),
+        createNodeInstance('case_silhouette', { x: 590, y: 290 }, { caseId: 'case_ultrathin_38', finish: 'rose_gold' }, 'case_1'),
+        createNodeInstance('dial_and_hands', { x: 860, y: 290 }, { dialId: 'champagne_gilt', indexStyle: 'baton', handShape: 'dauphine', handFinish: 'rose_gold', showSecondsHand: true }, 'dial_1'),
+        createNodeInstance('watch_output', { x: 1410, y: 150 }, { label: 'CB-33U Ultra-Thin Auto' }, 'out_1'),
+      ],
+      edges: [
+        e('rotor_1', 'windOut', 'barrel_1', 'windIn'),
+        e('barrel_1', 'torqueOut', 'gear_1', 'driveIn'),
+        e('gear_1', 'driveOut', 'esc_1', 'trainIn'),
+        e('esc_1', 'pulseOut', 'bal_1', 'impulseIn'),
+        e('bal_1', 'timebaseOut', 'out_1', 'timebaseIn'),
+        e('case_1', 'exteriorOut', 'out_1', 'caseIn'),
+        e('dial_1', 'exteriorOut', 'out_1', 'dialIn'),
+      ],
+    }
+  }
+
+  if (caliberId === 'cb_160r') {
+    return {
+      version: 1,
+      templateId: mapped,
+      nodes: [
+        createNodeInstance('winding_rotor', { x: 40, y: 40 }, { style: 'offcenter_guilloche', reversingType: 'twin_pawl' }, 'rotor_1'),
+        createNodeInstance('mainspring_barrel', { x: 310, y: 40 }, { count: 1, reserveHours: 160, barrelDiameterMm: 12.2, finish: 'rose_gold' }, 'barrel_1'),
+        createNodeInstance('gear_stage', { x: 590, y: 30 }, { driverTeeth: 72, pinionTeeth: 12, material: 'rose_gold' }, 'gear_1'),
+        createNodeInstance('mechanical_escapement', { x: 860, y: 30 }, { escapementType: 'lever_15t', bridgeColor: 'rose_gold' }, 'esc_1'),
+        createNodeInstance('balance_hairspring', { x: 1130, y: 30 }, { beatRateVph: 21600, hairspring: 'flat_steel', bridge: 'full_traversing' }, 'bal_1'),
+        createNodeInstance('case_silhouette', { x: 590, y: 290 }, { caseId: 'case_atelier_40', finish: 'rose_gold' }, 'case_1'),
+        createNodeInstance('dial_and_hands', { x: 860, y: 290 }, { dialId: 'guilloche_silver', indexStyle: 'arabic', handShape: 'dauphine', handFinish: 'blued_steel', showSecondsHand: true }, 'dial_1'),
+        createNodeInstance('watch_output', { x: 1410, y: 150 }, { label: 'CB-160R Five-Day Rose-Gold' }, 'out_1'),
+      ],
+      edges: [
+        e('rotor_1', 'windOut', 'barrel_1', 'windIn'),
+        e('barrel_1', 'torqueOut', 'gear_1', 'driveIn'),
+        e('gear_1', 'driveOut', 'esc_1', 'trainIn'),
+        e('esc_1', 'pulseOut', 'bal_1', 'impulseIn'),
+        e('bal_1', 'timebaseOut', 'out_1', 'timebaseIn'),
+        e('case_1', 'exteriorOut', 'out_1', 'caseIn'),
+        e('dial_1', 'exteriorOut', 'out_1', 'dialIn'),
+      ],
+    }
+  }
+
+  if (caliberId === 'cb_ot4') {
+    return {
+      version: 1,
+      templateId: mapped,
+      nodes: [
+        createNodeInstance('mainspring_barrel', { x: 40, y: 40 }, { count: 2, reserveHours: 60, barrelDiameterMm: 11.4, finish: 'rose_gold' }, 'barrel_1'),
+        createNodeInstance('gear_stage', { x: 310, y: 30 }, { driverTeeth: 72, pinionTeeth: 12, material: 'rose_gold' }, 'gear_1'),
+        createNodeInstance('mechanical_escapement', { x: 590, y: 30 }, { escapementType: 'lever_15t', bridgeColor: 'rose_gold' }, 'esc_1'),
+        createNodeInstance('balance_hairspring', { x: 860, y: 30 }, { beatRateVph: 21600, hairspring: 'flat_steel', bridge: 'full_traversing' }, 'bal_1'),
+        createNodeInstance('orbital_tourbillon_cage', { x: 1130, y: 30 }, { cagePeriodSec: 60, carrySatellites: true }, 'tourb_1'),
+        createNodeInstance('case_silhouette', { x: 590, y: 290 }, { caseId: 'case_observatory_47', finish: 'rose_gold' }, 'case_1'),
+        createNodeInstance('dial_and_hands', { x: 860, y: 290 }, { dialId: 'aventurine_cosmos', indexStyle: 'sterile', handShape: 'dauphine', handFinish: 'rose_gold', showSecondsHand: false }, 'dial_1'),
+        createNodeInstance('watch_output', { x: 1410, y: 150 }, { label: 'CB-OT4 Orbital Tourbillon' }, 'out_1'),
+      ],
+      edges: [
+        e('barrel_1', 'torqueOut', 'gear_1', 'driveIn'),
+        e('gear_1', 'driveOut', 'esc_1', 'trainIn'),
+        e('esc_1', 'pulseOut', 'bal_1', 'impulseIn'),
+        e('bal_1', 'timebaseOut', 'tourb_1', 'timebaseIn'),
+        e('tourb_1', 'timebaseOut', 'out_1', 'timebaseIn'),
+        e('case_1', 'exteriorOut', 'out_1', 'caseIn'),
+        e('dial_1', 'exteriorOut', 'out_1', 'dialIn'),
+      ],
+    }
+  }
+
+  return NODE_STARTER_TEMPLATES[0].create()
 }

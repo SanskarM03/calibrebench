@@ -7,6 +7,9 @@
   --wl-surface-alt: #15181D;
   --wl-border: #2A2F38;
   --wl-accent: #C8A96A;
+  --wl-accent-hover: #D4B77A;
+  --wl-accent-text: #C8A96A;
+  --wl-accent-ink: #121417;
   --wl-accent-tech: #7CC4FA;
   --wl-text: #E6E8EC;
   --wl-text-muted: #949BA8;
@@ -19,13 +22,16 @@
   --wl-bg: #F8F8F8;
   --wl-surface: #FFFFFF;
   --wl-surface-alt: #F1F3F6;
-  --wl-border: #E2E5E9;
-  --wl-accent: #9A7B3E;
-  --wl-accent-tech: #2563EB;
+  --wl-border: #D8DCE3;
+  --wl-accent: #B8862D;
+  --wl-accent-hover: #A07221;
+  --wl-accent-text: #7A540E;
+  --wl-accent-ink: #111317;
+  --wl-accent-tech: #1D4ED8;
   --wl-text: #181A1F;
-  --wl-text-muted: #444444;
+  --wl-text-muted: #444954;
   --wl-slider-track: #DCE1E7;
-  --wl-tech-glow: rgba(37, 99, 235, 0.28);
+  --wl-tech-glow: rgba(29, 78, 216, 0.25);
   color-scheme: light;
 }
 
@@ -79,13 +85,37 @@ body,
   overscroll-behavior: contain;
 }
 
-.wl-scroll-row {
+.wl-scroll-row,
+.no-scrollbar {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-.wl-scroll-row::-webkit-scrollbar {
+.wl-scroll-row::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Instant exclusive sub-tab pill state (never leaves stale transitioning borders or focus outlines) */
+button.wl-tab-pill {
+  outline: none;
+}
+
+button.wl-tab-pill:not(:disabled) {
+  transition: none;
+}
+
+button.wl-tab-pill:focus {
+  outline: none;
+}
+
+button.wl-tab-pill:focus-visible {
+  box-shadow: 0 0 0 2px var(--wl-accent-tech);
+}
+
+[data-theme="light"] .wl-accent-btn:hover:not(:disabled) {
+  background-color: var(--wl-accent-hover);
 }
 
 @media (max-width: 767px) {

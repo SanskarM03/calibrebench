@@ -1113,8 +1113,9 @@ function BenchSchematic2D({ reason }: { reason: string }) {
       ctx.fillStyle = updated.theme === 'dark' ? '#121417' : '#F8F8F8'
       ctx.fillRect(0, 0, rect.width, rect.height)
 
-      const scale = Math.min(rect.width, rect.height) / 38
-      ctx.translate(rect.width / 2, rect.height / 2)
+      const availH = Math.max(120, rect.height - 118)
+      const scale = Math.min(rect.width - 24, availH) / 36
+      ctx.translate(rect.width / 2, rect.height / 2 + 12)
       ctx.scale(scale, scale)
 
       // Subtle watchmaker bench cushion ring
@@ -1773,6 +1774,7 @@ export function AssemblyBench() {
     [activeCaliberId],
   )
   const activeCal = useMemo(() => findCaliber(activeCaliberId), [activeCaliberId])
+  const benchCalStripRef = useRef<HTMLDivElement | null>(null)
 
   const toggleSound = useWatchStore((s) => s.toggleSound)
   const toggleCrystalGlass = useWatchStore((s) => s.toggleCrystalGlass)
@@ -1919,27 +1921,49 @@ export function AssemblyBench() {
         {/* Top Floating HUD */}
         <div className="pointer-events-none absolute top-3 left-3 right-3 flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow backdrop-blur">
-              {SHOWCASE_CALIBERS.map((cal) => (
-                <button
-                  key={cal.id}
-                  type="button"
-                  onClick={() => {
-                    clearReplayTimers()
-                    setActiveCaliber(cal.id)
-                  }}
-                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-medium transition ${
-                    activeCaliberId === cal.id
-                      ? 'bg-[var(--wl-accent)] font-semibold text-[#121417]'
-                      : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
-                  }`}
-                >
-                  <span>{cal.shortName}</span>
-                  <span className="rounded bg-black/15 px-1 font-mono text-[8px]">
-                    {cal.categoryTag}
-                  </span>
-                </button>
-              ))}
+            <div className="pointer-events-auto flex max-w-full items-center gap-1 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow backdrop-blur">
+              <button
+                type="button"
+                aria-label="Scroll bench calibres left"
+                onClick={() => benchCalStripRef.current?.scrollBy({ left: -170, behavior: 'smooth' })}
+                className="hidden sm:inline-flex shrink-0 items-center justify-center rounded px-1 py-0.5 text-xs font-bold text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+              >
+                ‹
+              </button>
+              <div
+                ref={benchCalStripRef}
+                className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto pr-4"
+              >
+                {SHOWCASE_CALIBERS.map((cal) => (
+                  <button
+                    key={cal.id}
+                    type="button"
+                    onClick={(ev) => {
+                      ev.currentTarget.blur()
+                      clearReplayTimers()
+                      setActiveCaliber(cal.id)
+                    }}
+                    className={`wl-tab-pill inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                      activeCaliberId === cal.id
+                        ? 'bg-[var(--wl-accent)] font-semibold text-[#111317]'
+                        : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
+                    }`}
+                  >
+                    <span>{cal.shortName}</span>
+                    <span className="rounded bg-black/15 px-1 font-mono text-[8px]">
+                      {cal.categoryTag}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-label="Scroll bench calibres right"
+                onClick={() => benchCalStripRef.current?.scrollBy({ left: 170, behavior: 'smooth' })}
+                className="hidden sm:inline-flex shrink-0 items-center justify-center rounded px-1 py-0.5 text-xs font-bold text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]"
+              >
+                ›
+              </button>
             </div>
 
             <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--wl-border)] bg-[var(--wl-surface)]/92 p-1 shadow backdrop-blur">
@@ -1953,10 +1977,13 @@ export function AssemblyBench() {
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setBuildMode(mode)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+                  onClick={(ev) => {
+                    ev.currentTarget.blur()
+                    setBuildMode(mode)
+                  }}
+                  className={`wl-tab-pill rounded-md px-2.5 py-1 text-[11px] font-medium ${
                     assembly.buildMode === mode
-                      ? 'bg-[var(--wl-accent)] font-semibold text-[#121417]'
+                      ? 'bg-[var(--wl-accent)] font-semibold text-[#111317]'
                       : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
                   }`}
                 >
@@ -2052,7 +2079,7 @@ export function AssemblyBench() {
               aria-label="Toggle bench audio"
               className={`rounded p-1 ${
                 soundEnabled
-                  ? 'text-[var(--wl-accent)]'
+                  ? 'text-[var(--wl-accent-text)]'
                   : 'text-[var(--wl-text-muted)]'
               }`}
             >
@@ -2167,7 +2194,7 @@ export function AssemblyBench() {
               {activeInfoStep.materialSpec}
             </div>
             <p className="mt-1.5 text-[10px] leading-snug text-[var(--wl-text-muted)]">
-              <strong className="text-[var(--wl-accent)]">Why it matters:</strong>{' '}
+              <strong className="text-[var(--wl-accent-text)]">Why it matters:</strong>{' '}
               {activeInfoStep.whyItMatters}
             </p>
             <p className="mt-1 text-[10px] italic text-[var(--wl-text-muted)]">
@@ -2228,7 +2255,7 @@ export function AssemblyBench() {
                 onClick={() => selectTool(tool.id)}
                 className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
                   active
-                    ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent)]'
+                    ? 'border-[var(--wl-accent)] bg-[var(--wl-accent)]/18 text-[var(--wl-accent-text)]'
                     : isGuidedTarget
                       ? 'border-[var(--wl-accent-tech)]/70 bg-[var(--wl-accent-tech)]/10 text-[var(--wl-accent-tech)]'
                       : 'border-[var(--wl-border)] text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
@@ -2258,7 +2285,7 @@ export function AssemblyBench() {
         {/* Mobile Collapsible Bench Drawer Bar */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--wl-border)] bg-[var(--wl-surface-alt)] px-3 py-1.5 lg:hidden">
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            <span className="font-mono font-bold text-[var(--wl-accent)]">
+            <span className="font-mono font-bold text-[var(--wl-accent-text)]">
               {assembly.installedPartIds.length}/{calSteps.length}
             </span>
             <span className="truncate font-medium text-[var(--wl-text)]">
@@ -2291,10 +2318,12 @@ export function AssemblyBench() {
             <span className="font-medium leading-snug">
               {assembly.feedback.message}
             </span>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--wl-text-muted)]">
-              {activeCal.isMechanical && <InfoTip termId="barrel" />}
-              {activeCal.isMechanical && <InfoTip termId="pallet_fork" />}
-              {activeCal.engineType === 'quartz' && <InfoTip termId="lavet_stepper" />}
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-[var(--wl-text-muted)]">
+              {activeCal.isMechanical ? (
+                <InfoTip termId="barrel" />
+              ) : (
+                <InfoTip termId="lavet_stepper" />
+              )}
               <span>
                 {assembly.installedPartIds.length}/{calSteps.length}
               </span>
@@ -2312,7 +2341,7 @@ export function AssemblyBench() {
                   {activeCal.shortName} Build Summary
                 </h3>
               </div>
-              <span className="font-mono text-[11px] font-semibold text-[var(--wl-accent)]">
+              <span className="font-mono text-[11px] font-semibold text-[var(--wl-accent-text)]">
                 {formatStopwatch(assembly.elapsedSeconds)}
               </span>
             </div>
@@ -2400,7 +2429,7 @@ export function AssemblyBench() {
               onClick={() => setRightTab('tray')}
               className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 rightTab === 'tray'
-                  ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                  ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent-text)]'
                   : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
               }`}
             >
@@ -2411,7 +2440,7 @@ export function AssemblyBench() {
               onClick={() => setRightTab('diagnostics')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                 rightTab === 'diagnostics'
-                  ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent)]'
+                  ? 'bg-[var(--wl-accent)]/15 text-[var(--wl-accent-text)]'
                   : 'text-[var(--wl-text-muted)] hover:text-[var(--wl-text)]'
               }`}
             >
@@ -2482,7 +2511,7 @@ export function AssemblyBench() {
                 (activeExpertCheckpoints.oils.length > 0 ||
                   activeExpertCheckpoints.screws.length > 0) && (
                   <div className="rounded-lg border border-[var(--wl-accent)]/40 bg-[var(--wl-accent)]/10 p-2.5 text-xs space-y-2">
-                    <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent)]">
+                    <div className="flex items-center gap-1.5 font-semibold text-[var(--wl-accent-text)]">
                       <Sparkles className="h-3.5 w-3.5" />
                       Exposed Service Checkpoints (Click in 3D or below)
                     </div>
@@ -2589,7 +2618,7 @@ export function AssemblyBench() {
                               />
                             )}
                           </div>
-                          <p className="line-clamp-1 text-[10px] text-[var(--wl-text-muted)]">
+                          <p className="line-clamp-2 text-[10px] leading-snug text-[var(--wl-text-muted)]">
                             {step.summary}
                           </p>
                         </div>
@@ -2692,7 +2721,7 @@ export function AssemblyBench() {
                         <button
                           type="button"
                           onClick={() => stripAndFixDiagnostic(diag.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-accent)] hover:bg-[var(--wl-accent)]/25"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--wl-accent)] bg-[var(--wl-accent)]/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--wl-accent-text)] hover:bg-[var(--wl-accent)]/25"
                         >
                           <Undo2 className="h-3 w-3" />
                           {diag.kind === 'collision'

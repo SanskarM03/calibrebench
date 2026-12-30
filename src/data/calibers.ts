@@ -250,10 +250,10 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
     name: 'CB-160R Five-Day Rose-Gold',
     shortName: 'CB-160R',
     maison: 'CalibreBench Haute Atelier',
-    subtitle: '18k Rose Gold Architecture · Off-Center 22k Rotor · 160h (~Rep.)',
+    subtitle: '18k Rose Gold Architecture · Off-Centre 22k Rotor · 160h (~Rep.)',
     architectureLabel: '18k Rose Gold · 160h 5-Day',
     signatureTech:
-      'Solid 18k rose-gold mainplate & circular-grained bridges, huge ~160h single barrel dominating half the calibre, off-center 22k guilloché rotor & straight-arm inertia-weight balance bridge.',
+      'Solid 18k rose-gold mainplate & circular-grained bridges, huge ~160h single barrel dominating half the calibre, off-centre 22k guilloché rotor & straight-arm inertia-weight balance bridge.',
     categoryTag: 'AUTO',
     engineType: 'mechanical',
     shape: 'round',
@@ -329,7 +329,7 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
   {
     id: 'cb_q10',
     name: 'CB-Q10 Stepper Quartz',
-    shortName: 'CB-Q10 Quartz',
+    shortName: 'CB-Q10',
     maison: 'CalibreBench Electronic',
     subtitle: '32,768 Hz Electronic Stepper · Copper Coil & PCB (~Rep.)',
     architectureLabel: 'Electronic 1 Hz Quartz',
@@ -450,7 +450,7 @@ export const CALIBER_REGISTRY: CaliberSpec[] = [
   {
     id: 'cb_q02',
     name: 'CB-Q02 Slim Rectangular Quartz',
-    shortName: 'CB-Q02 Quartz',
+    shortName: 'CB-Q02',
     maison: 'CalibreBench Quartz Ref.',
     subtitle: 'Ultra-thin 2-hand Rectangular Quartz · 1 Hz pulse (~Rep.)',
     architectureLabel: '2-Hand 1 Hz Quartz',
